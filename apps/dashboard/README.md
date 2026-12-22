@@ -59,3 +59,7 @@ platform is the manifest's `platforms.<p>.latest`, or the newest version seen wh
 2. Add both `NEXT_PUBLIC_SUPABASE_*` variables for Production and Preview.
 3. Deploy, then add `https://<your-domain>/**` to Supabase Auth redirect URLs and set the Site URL.
    For preview deployments add `https://*-<team>.vercel.app/**` too.
+
+The hosted dashboard is https://appops-dashboard.vercel.app (project `appops-dashboard`, personal Hobby
+team). Until the Vercel GitHub app is installed for the repo it is deployed by hand from the repo root:
+`npx vercel deploy --prod --scope gugells-projects`.

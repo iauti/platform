@@ -9,3 +9,6 @@ sdks/android/local.properties
 .DS_Store
 
 **/supabase/.temp/
+
+.vercel
+.env*
