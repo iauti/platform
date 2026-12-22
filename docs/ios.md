@@ -14,13 +14,13 @@ in `spec/conformance`.
 In Xcode: **File → Add Package Dependencies…** and enter the repository URL:
 
 ```
-https://github.com/gugell/appops
+https://github.com/gugell/app-ops
 ```
 
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/gugell/appops", from: "0.1.0"),
+.package(url: "https://github.com/gugell/app-ops", from: "0.1.0"),
 // …
 .target(name: "MyApp", dependencies: [
   .product(name: "AppOps", package: "appops"),
@@ -34,9 +34,9 @@ Or in `Package.swift`:
 CocoaPods trunk is read-only, so AppOps is not published there. Install from git:
 
 ```ruby
-pod 'AppOps', :git => 'https://github.com/gugell/appops.git', :tag => 'v0.1.0'
-pod 'AppOps/Review', :git => 'https://github.com/gugell/appops.git', :tag => 'v0.1.0'
-pod 'AppOps/Sentry', :git => 'https://github.com/gugell/appops.git', :tag => 'v0.1.0'
+pod 'AppOps', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
+pod 'AppOps/Review', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
+pod 'AppOps/Sentry', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
 ```
 
 With CocoaPods every subspec lands in one `AppOps` module, so `import AppOps` is enough.

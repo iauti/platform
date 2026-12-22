@@ -19,7 +19,7 @@ subprojects {
                     pom {
                         name.set("AppOps ${project.name}")
                         description.set(project.description ?: "AppOps SDK for Android and the JVM")
-                        url.set("https://github.com/gugell/appops")
+                        url.set("https://github.com/gugell/app-ops")
                         licenses {
                             license {
                                 name.set("MIT License")
@@ -33,8 +33,8 @@ subprojects {
                             }
                         }
                         scm {
-                            url.set("https://github.com/gugell/appops")
-                            connection.set("scm:git:https://github.com/gugell/appops.git")
+                            url.set("https://github.com/gugell/app-ops")
+                            connection.set("scm:git:https://github.com/gugell/app-ops.git")
                         }
                     }
                 }

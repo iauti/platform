@@ -43,13 +43,13 @@
     "vitest": "catalog:",
     "@types/node": "catalog:"
   },
-  "homepage": "https://github.com/gugell/appops#readme",
+  "homepage": "https://github.com/gugell/app-ops#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gugell/appops.git",
+    "url": "git+https://github.com/gugell/app-ops.git",
     "directory": "sdks/js-core"
   },
   "bugs": {
-    "url": "https://github.com/gugell/appops/issues"
+    "url": "https://github.com/gugell/app-ops/issues"
   }
 }
