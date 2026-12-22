@@ -296,3 +296,94 @@ describe('review', () => {
     expect(await ops.review.moment('export_done')).toEqual({ shown: false, reason: 'update_pending' });
   });
 });
+
+describe('presence', () => {
+  const presence = () => {
+    const sent: import('../src').PresenceSnapshot[] = [];
+    let fail = false;
+    const plugin = definePlugin({
+      name: 'presence',
+      provides: {
+        presence: {
+          name: 'presence',
+          report: async (s) => {
+            if (fail) throw new Error('offline');
+            sent.push(s);
+          },
+        },
+      },
+    });
+    return { plugin, sent, setFail: (v: boolean) => (fail = v) };
+  };
+
+  it('checks in on start with version and update outcome, then not again within the interval', async () => {
+    const p = presence();
+    const storage = memoryStorage();
+    const ops = base({ storage }).use(bundledConfig(MANIFEST)).use(p.plugin);
+    await ops.start();
+    await vi.waitFor(() => expect(p.sent).toHaveLength(1));
+    expect(p.sent[0]).toMatchObject({
+      app: { id: 'test', platform: 'ios', version: '1.4.0', build: 40 },
+      update: { outcome: 'recommended', target: '1.5.0' },
+      sessions: 1,
+    });
+    expect(p.sent[0]?.identity).toBeUndefined();
+    expect(await ops.checkIn()).toBe(false);
+    const again = base({ storage }).use(bundledConfig(MANIFEST)).use(p.plugin);
+    await again.start();
+    await again.checkIn();
+    expect(p.sent).toHaveLength(1);
+  });
+
+  it('sends again after the interval and after a version change', async () => {
+    const p = presence();
+    const storage = memoryStorage();
+    let t = 1_000_000;
+    const make = (version: string) =>
+      createAppOps({ app: 'test', onError: () => {}, now: () => t, presenceIntervalMs: 1000 })
+        .use(memoryPlatform({ ...INFO, version }, { storage }))
+        .use(p.plugin);
+    await make('1.4.0').start();
+    await vi.waitFor(() => expect(p.sent).toHaveLength(1));
+    const ops = make('1.4.0');
+    await ops.start();
+    await ops.checkIn(); // settles the check-in start() fired
+    t += 2000;
+    expect(await ops.checkIn()).toBe(true);
+    await make('1.5.0').start();
+    await vi.waitFor(() => expect(p.sent.at(-1)?.app.version).toBe('1.5.0'));
+  });
+
+  it('identify merges traits, persists, and reset clears it', async () => {
+    const p = presence();
+    const storage = memoryStorage();
+    const ops = base({ storage }).use(p.plugin);
+    await ops.start();
+    await ops.identify({ userId: 'u1', traits: { plan: 'pro' } });
+    await ops.identify({ pushToken: 'tok', traits: { cohort: 'a' } });
+    expect(p.sent.at(-1)?.identity).toEqual({ userId: 'u1', pushToken: 'tok', traits: { plan: 'pro', cohort: 'a' } });
+    const relaunched = base({ storage }).use(p.plugin);
+    await relaunched.start();
+    await relaunched.checkIn({ force: true });
+    expect(p.sent.at(-1)?.identity?.userId).toBe('u1');
+    await relaunched.resetIdentity();
+    expect(p.sent.at(-1)?.identity).toBeUndefined();
+  });
+
+  it('a failed check-in is retried next time and never throws', async () => {
+    const p = presence();
+    p.setFail(true);
+    const ops = base().use(p.plugin);
+    await ops.start();
+    expect(await ops.checkIn()).toBe(false);
+    p.setFail(false);
+    expect(await ops.checkIn()).toBe(true);
+  });
+
+  it('identify without a presence plugin only stores', async () => {
+    const ops = base();
+    await ops.start();
+    await expect(ops.identify({ userId: 'x' })).resolves.toBeUndefined();
+    expect(await ops.checkIn()).toBe(false);
+  });
+});

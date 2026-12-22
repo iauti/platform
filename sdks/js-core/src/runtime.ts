@@ -1,5 +1,5 @@
 /** The runtime: resolves plugins into ports, starts modules, keeps fail-open promises. */
-import type { EvalContext } from './evaluate';
+import { evaluateUpdate, type EvalContext } from './evaluate';
 import { sha256Hex } from './hash';
 import { parseManifest, type Facts, type Manifest } from './manifest';
 import {
@@ -7,7 +7,9 @@ import {
   type AppInfo,
   type FeedbackSink,
   type Hooks,
+  type Identity,
   type KeyValueStorage,
+  type PresenceSnapshot,
   type Plugin,
   type PortName,
   type SinglePorts,
@@ -33,6 +35,8 @@ export interface AppOpsOptions {
   timeouts?: Partial<Timeouts>;
   /** Called for every error a plugin or module swallows. Default: console.warn in development. */
   onError?: (e: { plugin?: string; where: string; error: unknown }) => void;
+  /** Check in at least this often while the app runs, even when nothing changed. Default 12 h. */
+  presenceIntervalMs?: number;
   /** For tests. */
   now?: () => number;
 }
@@ -89,6 +93,16 @@ export interface AppOpsBase {
   /** Facts the app itself knows (`plan`, `documents`). Merged over plugin facts. */
   setFacts(facts: Facts): void;
   on<K extends keyof Hooks>(hook: K, listener: Listener<K>): () => void;
+  /**
+   * Tell the presence sink who this install is (after sign-in, when a push token arrives).
+   * `traits` merge with earlier ones; everything else replaces. Kept on the device and sent
+   * with every check-in. Without a presence plugin it is only stored.
+   */
+  identify(identity: Identity): Promise<void>;
+  /** Forget the identity (sign-out). The install stays counted, anonymously. */
+  resetIdentity(): Promise<void>;
+  /** Send a check-in now unless an identical one was sent within the interval. */
+  checkIn(options?: { force?: boolean }): Promise<boolean>;
 }
 
 export type AppOps<M> = AppOpsBase & M & {
@@ -96,6 +110,8 @@ export type AppOps<M> = AppOpsBase & M & {
 };
 
 const DEFAULT_TIMEOUTS: Timeouts = { config: 1500, facts: 300, storeVersion: 3000 };
+const PRESENCE_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const PRESENCE_TIMEOUT_MS = 10_000;
 
 function fallbackId(): string {
   const bytes = new Uint8Array(16);
@@ -134,6 +150,8 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
   let installId: string | undefined;
   let installHash: string | undefined;
   let starting: Promise<StartResult> | null = null;
+  let identity: Identity | null = null;
+  let checkingIn: Promise<boolean> | null = null;
 
   const error = (where: string, err: unknown, plugin?: string) => {
     try {
@@ -332,6 +350,7 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
       await storage.set('installId', installId);
     }
     installHash = sha256Hex(installId);
+    identity = await storage.get<Identity>('identity');
     const session = (await storage.get<{ sessions: number; firstSeenAt: number }>('session')) ?? {
       sessions: 0,
       firstSeenAt: now(),
@@ -350,7 +369,82 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
       }
     }
     started$.set(true);
-    return fetchRemote();
+    const result = await fetchRemote();
+    void checkIn();
+    return result;
+  };
+
+  const snapshot = async (): Promise<PresenceSnapshot | null> => {
+    if (!info || !installId) return null;
+    const session = await storage.get<{ sessions: number; firstSeenAt: number }>('session');
+    const manifest = manifest$.get();
+    const update = manifest ? evaluateUpdate(manifest, runtime.context(), facts$.get()) : null;
+    return {
+      installId,
+      app: {
+        id: info.app,
+        platform: info.platform,
+        version: info.version,
+        ...(info.build !== undefined ? { build: info.build } : {}),
+        ...(info.osVersion ? { osVersion: info.osVersion } : {}),
+        ...(info.locale ? { locale: info.locale } : {}),
+        ...(info.region ? { region: info.region } : {}),
+        ...(info.installSource ? { installSource: info.installSource } : {}),
+      },
+      sessions: session?.sessions ?? 1,
+      firstSeenAt: new Date(session?.firstSeenAt ?? now()).toISOString(),
+      ...(update
+        ? {
+            update: {
+              outcome: update.outcome,
+              ...(update.ruleId ? { ruleId: update.ruleId } : {}),
+              ...(update.target ? { target: update.target } : {}),
+            },
+          }
+        : {}),
+      ...(identity ? { identity } : {}),
+      at: new Date(now()).toISOString(),
+    };
+  };
+
+  /** What makes a check-in worth sending again before the interval: everything but counters and time. */
+  const presenceKey = (s: PresenceSnapshot) =>
+    JSON.stringify({ app: s.app, update: s.update ?? null, identity: s.identity ?? null });
+
+  const sendCheckIn = async (force: boolean): Promise<boolean> => {
+    const sink = port('presence');
+    if (!sink) return false;
+    const snap = await snapshot();
+    if (!snap) return false;
+    const key = presenceKey(snap);
+    const last = await storage.get<{ key: string; at: number }>('presence');
+    const interval = options.presenceIntervalMs ?? PRESENCE_INTERVAL_MS;
+    if (!force && last && last.key === key && now() - last.at < interval) return false;
+    const ok = await within(
+      PRESENCE_TIMEOUT_MS,
+      (async () => {
+        await sink.report(snap);
+        return true;
+      })(),
+      false,
+      'presence',
+      sink.name,
+    );
+    if (ok) await storage.set('presence', { key, at: now() });
+    return ok;
+  };
+
+  const checkIn = (opts: { force?: boolean } = {}): Promise<boolean> => {
+    // One at a time; a forced call after a running one still goes out.
+    const run = async () => {
+      if (checkingIn) await checkingIn.catch(() => false);
+      return sendCheckIn(opts.force ?? false);
+    };
+    const p = run();
+    checkingIn = p;
+    return p.finally(() => {
+      if (checkingIn === p) checkingIn = null;
+    });
   };
 
   const self = {
@@ -387,8 +481,26 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
     async refresh() {
       if (!info) return self.start();
       await collectFacts();
-      return fetchRemote();
+      const result = await fetchRemote();
+      void checkIn();
+      return result;
     },
+    async identify(next: Identity) {
+      const merged: Identity = {
+        ...(identity ?? {}),
+        ...next,
+        ...(identity?.traits || next.traits ? { traits: { ...identity?.traits, ...next.traits } } : {}),
+      };
+      identity = merged;
+      await storage.set('identity', merged);
+      if (info) await checkIn({ force: true });
+    },
+    async resetIdentity() {
+      identity = null;
+      await storage.remove('identity');
+      if (info) await checkIn({ force: true });
+    },
+    checkIn,
     setFacts(facts: Facts) {
       appFacts = { ...appFacts, ...facts };
       facts$.set({ ...pluginFacts, ...appFacts });

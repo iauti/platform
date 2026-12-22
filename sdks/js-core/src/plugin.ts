@@ -127,6 +127,34 @@ export interface BoardSource {
   propose?(idea: { title: string; body?: string }, voterId: string): Promise<Idea>;
 }
 
+/** Who this install is, as far as the developer chose to tell (`identify`). */
+export interface Identity {
+  /** Your own user id. Leave unset for anonymous installs. */
+  userId?: string;
+  /** Short, flat values: plan, cohort, email if your privacy policy covers it. */
+  traits?: Record<string, string | number | boolean | null>;
+  /** APNs / FCM token, so the dashboard can tell outdated installs to update. */
+  pushToken?: string;
+}
+
+/** A check-in: what this install runs, so the dashboard can count installs per version. */
+export interface PresenceSnapshot {
+  installId: string;
+  app: ReportApp & { installSource?: string; region?: string };
+  sessions: number;
+  firstSeenAt: string;
+  /** The last update decision, so outdated installs can be counted by outcome. */
+  update?: { outcome: string; ruleId?: string; target?: string };
+  identity?: Identity;
+  at: string;
+}
+
+/** Receives check-ins (on start, on version change, after `identify`, at most every `interval`). */
+export interface PresenceSink {
+  name: string;
+  report(snapshot: PresenceSnapshot): Promise<void>;
+}
+
 export interface ReviewPresenter {
   name: string;
   isAvailable(): Promise<boolean>;
@@ -142,6 +170,7 @@ export interface SinglePorts {
   threadSource: ThreadSource;
   boardSource: BoardSource;
   reviewPresenter: ReviewPresenter;
+  presence: PresenceSink;
 }
 export type PortName = keyof SinglePorts | 'feedbackSinks';
 
