@@ -1,0 +1,11 @@
+import type { NextConfig } from 'next';
+
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
+  // The workspace pins TypeScript 7 (native, no JS API), which `next build` cannot drive.
+  // Types are checked by `pnpm typecheck` (tsc) instead.
+  typescript: { ignoreBuildErrors: true },
+};
+
+export default nextConfig;
