@@ -635,7 +635,7 @@ public final class IautiPlatform {
       attachments: state.feedback.screenshot || draft.attachments.isEmpty ? draft.attachments : [],
       app: .init(
         id: app, platform: info.platform, version: info.version, build: info.build,
-        osVersion: info.osVersion, locale: info.locale),
+        osVersion: info.osVersion, locale: info.locale, installSource: info.installSource),
       update: .init(ruleId: update.ruleId, outcome: update.outcome, manifestVersion: manifest?.manifestVersion),
       createdAt: now())
   }

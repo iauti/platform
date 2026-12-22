@@ -503,7 +503,7 @@ public class IautiPlatform private constructor(
                 email = if (config.email == "hidden") null else draft.email?.trim()?.takeIf { it.isNotEmpty() },
                 context = context,
                 attachments = if (config.screenshot) draft.attachments else draft.attachments.filterNot { it.contentType.startsWith("image/") },
-                app = ReportApp(app, info.platform, info.version, info.build, info.osVersion, info.locale),
+                app = ReportApp(app, info.platform, info.version, info.build, info.osVersion, info.locale, info.installSource),
                 update = if (m == null) null else ReportUpdate(update.ruleId, update.outcome, m.manifestVersion),
                 createdAt = Instant.ofEpochMilli(clock()).toString(),
             )

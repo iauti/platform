@@ -28,6 +28,8 @@ public data class ReportApp(
     val build: Long? = null,
     val osVersion: String? = null,
     val locale: String? = null,
+    /** Where this build came from (`play`, `sideload`, `dev`…). Left out of the JSON when unknown. */
+    val installSource: String? = null,
 )
 
 public data class ReportUpdate(val ruleId: String?, val outcome: Outcome, val manifestVersion: Long?)
@@ -70,6 +72,7 @@ public data class FeedbackReport(
             put("build", app.build)
             put("osVersion", app.osVersion)
             put("locale", app.locale)
+            app.installSource?.let { put("installSource", it) }
         })
         put("update", update?.let { u ->
             buildJsonObject {
@@ -104,7 +107,7 @@ public data class FeedbackReport(
                     val ao = a.jsonObject
                     Attachment(ao.s("filename")!!, ao.s("contentType")!!, ao.s("data"), ao.s("url"), ao.l("bytes") ?: 0)
                 } ?: emptyList(),
-                app = ReportApp(app.s("id")!!, app.s("platform")!!, app.s("version")!!, app.l("build"), app.s("osVersion"), app.s("locale")),
+                app = ReportApp(app.s("id")!!, app.s("platform")!!, app.s("version")!!, app.l("build"), app.s("osVersion"), app.s("locale"), app.s("installSource")),
                 update = update?.let { ReportUpdate(it.s("ruleId"), Outcome.fromWire(it.s("outcome") ?: "none") ?: Outcome.NONE, it.l("manifestVersion")) },
                 createdAt = o.s("createdAt")!!,
             )

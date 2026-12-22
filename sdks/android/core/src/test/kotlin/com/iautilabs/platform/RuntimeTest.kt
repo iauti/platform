@@ -33,7 +33,7 @@ private val MANIFEST = """
 }
 """.trimIndent()
 
-private fun info(version: String = "1.2.0") = AppInfo(platform = "android", version = version, build = 12, osVersion = "14", locale = "de-AT")
+private fun info(version: String = "1.2.0") = AppInfo(platform = "android", version = version, build = 12, osVersion = "14", locale = "de-AT", installSource = "play")
 
 private class RecordingSink(
     override val name: String,
@@ -314,7 +314,7 @@ class RuntimeTest {
         val report = ops.feedback.preview(FeedbackDraft("  Export is broken ", kind = "bug", email = "me@example.com"))
         assertEquals("Export is broken", report.message)
         assertEquals(mapOf("screen" to "export", "sentry.event" to "abc123"), report.context)
-        assertEquals(ReportApp("suitcase", "android", "1.1.0", 12, "14", "de-AT"), report.app)
+        assertEquals(ReportApp("suitcase", "android", "1.1.0", 12, "14", "de-AT", "play"), report.app)
         assertEquals(ReportUpdate("kill-1.1.0", Outcome.BLOCK, 7), report.update)
         assertEquals("2025-12-22T10:00:00Z", report.createdAt)
         assertEquals(report, FeedbackReport.fromJson(report.toJson()))

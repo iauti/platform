@@ -61,10 +61,12 @@ public struct FeedbackReport: Sendable, Hashable, Codable, Identifiable {
     public var build: Int?
     public var osVersion: String?
     public var locale: String?
+    /// Where this build came from (`appstore`, `testflight`, `dev`…). Left out when unknown.
+    public var installSource: String?
 
     public init(
       id: String, platform: String, version: String, build: Int? = nil, osVersion: String? = nil,
-      locale: String? = nil
+      locale: String? = nil, installSource: String? = nil
     ) {
       self.id = id
       self.platform = platform
@@ -72,9 +74,10 @@ public struct FeedbackReport: Sendable, Hashable, Codable, Identifiable {
       self.build = build
       self.osVersion = osVersion
       self.locale = locale
+      self.installSource = installSource
     }
 
-    enum CodingKeys: String, CodingKey { case id, platform, version, build, osVersion, locale }
+    enum CodingKeys: String, CodingKey { case id, platform, version, build, osVersion, locale, installSource }
 
     public func encode(to encoder: Encoder) throws {
       var c = encoder.container(keyedBy: CodingKeys.self)
@@ -84,6 +87,7 @@ public struct FeedbackReport: Sendable, Hashable, Codable, Identifiable {
       try c.encode(build, forKey: .build)
       try c.encode(osVersion, forKey: .osVersion)
       try c.encode(locale, forKey: .locale)
+      try c.encodeIfPresent(installSource, forKey: .installSource)
     }
   }
 

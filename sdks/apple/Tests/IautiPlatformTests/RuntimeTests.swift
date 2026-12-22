@@ -246,6 +246,9 @@ struct RuntimeTests {
     #expect(report.context == ["screen": "export", "plan": "pro"])
     #expect(report.app.id == "test" && report.app.version == "1.0.0" && report.app.build == 10)
     #expect(report.app.locale == "de-AT" && report.app.osVersion == "17.4")
+    #expect(report.app.installSource == "appstore")
+    let roundTrip = try JSONDecoder().decode(FeedbackReport.self, from: JSONEncoder().encode(report))
+    #expect(roundTrip.app == report.app)
     #expect(report.update.outcome == .recommended && report.update.manifestVersion == 7)
 
     let json = try #require(JSONValue.parse(report.jsonData()))
