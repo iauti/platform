@@ -64,6 +64,8 @@ export function FindStep({ query, country, result, onQuery, onCountry, onResult,
           <input
             className="min-w-0 flex-1 bg-transparent py-2 text-body font-medium text-ink outline-none placeholder:font-normal placeholder:text-faint"
             name="q"
+            // The label also wraps the search button; name the field itself.
+            aria-label="App name, store link or bundle id"
             value={query}
             onChange={(e) => onQuery(e.target.value)}
             placeholder="Suitcase · https://apps.apple.com/app/id… · com.example.app"

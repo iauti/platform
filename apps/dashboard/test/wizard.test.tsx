@@ -26,6 +26,8 @@ describe('add-an-app wizard', () => {
     expect(html).toContain('Search stores');
     expect(html).toContain('Skip, enter by hand');
     expect(html).toContain('App Store country');
+    // The field's name is its own, not "… Search stores" from the button inside the same label.
+    expect(html).toMatch(/<input[^>]*aria-label="App name, store link or bundle id"/);
   });
 
   it('lists matches as buttons with icon, developer, platform and version', () => {
