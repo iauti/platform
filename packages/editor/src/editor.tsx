@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
 import { markdownToPlainText, parseMarkdown, textExtensions, toMarkdown } from './schema';
@@ -14,6 +14,8 @@ export interface RichTextEditorProps {
   name?: string;
   /** Minimum height of the editing area in lines. */
   minLines?: number;
+  /** It grows with the text up to this many lines, then scrolls. Dragging the corner resizes it past this. */
+  maxLines?: number;
   /** Submit the surrounding form on Cmd/Ctrl+Enter. */
   submitOnModEnter?: boolean;
   autoFocus?: boolean;
@@ -25,10 +27,12 @@ export interface RichTextEditorProps {
  * WYSIWYG editing of IAUTI Platform text: bold, italic, links and lists, stored as Markdown.
  * Cmd/Ctrl+B, I and K work as usual.
  */
-export function RichTextEditor({ value = '', onChange, placeholder, name, minLines = 3, submitOnModEnter, autoFocus, ariaLabel, className }: RichTextEditorProps) {
+export function RichTextEditor({ value = '', onChange, placeholder, name, minLines = 3, maxLines = 16, submitOnModEnter, autoFocus, ariaLabel, className }: RichTextEditorProps) {
   const [markdown, setMarkdown] = useState(value);
   const last = useRef(value);
   const host = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const resized = useUserResized(body);
   const plainPlaceholder = placeholder ? markdownToPlainText(placeholder) : '';
   const placeholderRef = useRef(plainPlaceholder);
   placeholderRef.current = plainPlaceholder;
@@ -40,7 +44,6 @@ export function RichTextEditor({ value = '', onChange, placeholder, name, minLin
     editorProps: {
       attributes: {
         class: 'platform-text outline-none',
-        style: `min-height: ${minLines * 1.5}em`,
         ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
         role: 'textbox',
         'aria-multiline': 'true',
@@ -83,10 +86,39 @@ export function RichTextEditor({ value = '', onChange, placeholder, name, minLin
   return (
     <div ref={host} className={`overflow-hidden rounded-field border border-line-strong bg-surface focus-within:border-accent focus-within:shadow-focus ${className ?? ''}`}>
       <Toolbar editor={editor} />
-      <EditorContent editor={editor} className="px-4 py-3 text-body text-ink" />
+      {/* Grows with the text between minLines and maxLines, then scrolls; resizable like a textarea. */}
+      <div
+        ref={body}
+        className="resize-y overflow-y-auto px-4 py-3 text-body text-ink"
+        style={{ minHeight: `calc(${minLines * 1.5}em + 1.5rem)`, maxHeight: resized ? 'none' : `calc(${maxLines * 1.5}em + 1.5rem)` }}
+        onMouseDown={(e) => {
+          // A click in the empty space below the text (after a resize) puts the cursor at the end.
+          if (e.target === e.currentTarget && editor) {
+            e.preventDefault();
+            editor.commands.focus('end');
+          }
+        }}
+      >
+        <EditorContent editor={editor} />
+      </div>
       {name ? <input type="hidden" name={name} value={markdown} /> : null}
     </div>
   );
+}
+
+/** True once the user drags the resize handle (the browser then sets an inline height). */
+function useUserResized(ref: RefObject<HTMLDivElement | null>) {
+  const [resized, setResized] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || resized) return;
+    const watch = new MutationObserver(() => {
+      if (el.style.height) setResized(true);
+    });
+    watch.observe(el, { attributes: true, attributeFilter: ['style'] });
+    return () => watch.disconnect();
+  }, [ref, resized]);
+  return resized;
 }
 
 function promptLink(editor: Editor) {
