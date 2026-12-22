@@ -63,6 +63,6 @@ jobs:
       - name: Check production answers
         if: inputs.environment == 'production'
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" https://appops-dashboard.vercel.app/login)
-          echo "GET https://appops-dashboard.vercel.app/login → $code"
+          code=$(curl -s -o /dev/null -w "%{http_code}" https://platform.iautilabs.com/login)
+          echo "GET https://platform.iautilabs.com/login → $code"
           [ "$code" = "200" ]
