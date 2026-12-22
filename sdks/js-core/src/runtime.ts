@@ -14,6 +14,7 @@ import {
   type PortName,
   type SinglePorts,
 } from './plugin';
+import { checkInDue, presenceKey, presenceSnapshot } from './presence';
 import { createStore, type Store, type WritableStore } from './store';
 
 export class PlatformSetupError extends Error {
@@ -421,37 +422,25 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
       : current && current.reason !== 'no_manifest'
         ? current
         : evaluateUpdate(manifest, runtime.context(), facts$.get());
-    return {
+    return presenceSnapshot({
       installId,
       app: {
         id: info.app,
         platform: info.platform,
         version: info.version,
-        ...(info.build !== undefined ? { build: info.build } : {}),
-        ...(info.osVersion ? { osVersion: info.osVersion } : {}),
-        ...(info.locale ? { locale: info.locale } : {}),
-        ...(info.region ? { region: info.region } : {}),
-        ...(info.installSource ? { installSource: info.installSource } : {}),
+        build: info.build,
+        osVersion: info.osVersion,
+        locale: info.locale,
+        region: info.region,
+        installSource: info.installSource,
       },
       sessions: session?.sessions ?? 1,
-      firstSeenAt: new Date(session?.firstSeenAt ?? now()).toISOString(),
-      ...(update
-        ? {
-            update: {
-              outcome: update.outcome,
-              ...(update.ruleId ? { ruleId: update.ruleId } : {}),
-              ...(update.target ? { target: update.target } : {}),
-            },
-          }
-        : {}),
-      ...(identity ? { identity } : {}),
-      at: new Date(now()).toISOString(),
-    };
+      firstSeenAt: session?.firstSeenAt ?? now(),
+      now: now(),
+      update: update ? { outcome: update.outcome, ruleId: update.ruleId, target: update.target } : null,
+      identity,
+    });
   };
-
-  /** What makes a check-in worth sending again before the interval: everything but counters and time. */
-  const presenceKey = (s: PresenceSnapshot) =>
-    JSON.stringify({ app: s.app, update: s.update ?? null, identity: s.identity ?? null });
 
   const sendCheckIn = async (force: boolean): Promise<boolean> => {
     const sink = port('presence');
@@ -461,7 +450,7 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
     const key = presenceKey(snap);
     const last = await storage.get<{ key: string; at: number }>('presence');
     const interval = options.presenceIntervalMs ?? PRESENCE_INTERVAL_MS;
-    if (!force && last && last.key === key && now() - last.at < interval) return false;
+    if (!checkInDue(last, key, now(), interval, force)) return false;
     const ok = await within(
       PRESENCE_TIMEOUT_MS,
       (async () => {

@@ -277,3 +277,30 @@ render it with native text views.
 
 Everything in a report is shown to the user before sending. Sinks must treat `id` as an
 idempotency key: the offline queue may deliver the same report twice.
+
+## 12. Check-in (what a presence sink receives)
+
+An install tells the server what it runs, so the dashboard can count installs per version and
+outcome. Every SDK builds the same JSON (`spec/conformance/presence.json`):
+
+```jsonc
+{
+  "installId": "7f0c…",           // random, made on first launch; not an advertising or device id
+  "app": { "id": "suitcase", "platform": "ios", "version": "1.2.0", "build": 41,
+           "osVersion": "26.1", "locale": "de-AT", "region": "AT", "installSource": "testflight" },
+  "sessions": 12,
+  "firstSeenAt": "2026-11-01T08:00:00Z",
+  "update": { "outcome": "recommended", "ruleId": "nudge-half", "target": "1.3.0" },  // without a manifest: left out
+  "identity": { "userId": "u_42", "traits": { "plan": "pro" }, "pushToken": "…" },    // only after identify
+  "at": "2026-12-22T10:00:00Z"
+}
+```
+
+Unknown fields are left out, never sent as `null`. `update` is the final decision the app acts
+on (after the store version lookup).
+
+When to send: on start, on refresh (app foreground), when the final update decision changes,
+and forced after `identify` and `resetIdentity`. A check-in is skipped when the last one sent
+had the same key and is younger than the interval (default 12 h). The key is `app`, `update`
+and `identity` with object keys sorted; sessions and timestamps are not part of it. A failed
+check-in is not queued: the next start or refresh sends a fresh one.

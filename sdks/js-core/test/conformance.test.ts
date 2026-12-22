@@ -16,6 +16,9 @@ import {
   resolveFeedbackConfig,
   rolloutBucket,
   sha256Hex,
+  presenceSnapshot,
+  presenceKey,
+  checkInDue,
 } from '../src';
 
 const dir = join(import.meta.dirname, '../../../spec/conformance');
@@ -105,4 +108,27 @@ describe('markdown', () => {
   for (const c of load('markdown.json').cases) it(c.name, () => expect(parseText(c.input)).toEqual(c.expect));
   it('reads as plain text', () =>
     expect(textToPlain(parseText('**Hi** [there](https://x.y)\n\n- a\n- b\n\n2. c'))).toBe('Hi there\n\n• a\n• b\n\n2. c'));
+});
+
+describe('presence snapshot', () => {
+  for (const c of load('presence.json').snapshot)
+    it(c.name, () => {
+      const i = c.input;
+      const snap = presenceSnapshot({ ...i, firstSeenAt: Date.parse(i.firstSeenAt), now: Date.parse(i.now) });
+      const norm = (s: Record<string, unknown>) => ({
+        ...s,
+        firstSeenAt: Date.parse(s.firstSeenAt as string),
+        at: Date.parse(s.at as string),
+      });
+      expect(norm(snap as never)).toEqual(norm(c.expect));
+    });
+});
+
+describe('presence due', () => {
+  for (const c of load('presence.json').due)
+    it(c.name, () => {
+      const now = 1_800_000_000_000;
+      const last = c.previous ? { key: presenceKey(c.previous), at: now - c.elapsedSeconds * 1000 } : null;
+      expect(checkInDue(last, presenceKey(c.current), now, c.intervalSeconds * 1000, c.force)).toBe(c.expect);
+    });
 });

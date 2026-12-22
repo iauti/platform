@@ -5,6 +5,7 @@ export * from './evaluate';
 export * from './plugin';
 export * from './store';
 export * from './runtime';
+export * from './presence';
 export * from './modules/updates';
 export * from './modules/notices';
 export * from './modules/feedback';
