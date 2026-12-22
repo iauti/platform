@@ -115,9 +115,9 @@ export async function applyStripeEvent(
   switch (event.type) {
     case 'checkout.session.completed': {
       patch = { stripeCustomerId: idOf(o.customer) ?? account.stripeCustomerId, stripeSubscriptionId: idOf(o.subscription) ?? account.stripeSubscriptionId };
-      // The subscription events carry the real status; before the first one arrives, a completed
-      // subscription checkout means Pro is on.
-      if (!account.subscriptionStatus && o.mode === 'subscription' && o.status === 'complete') {
+      // The subscription events carry the real status; until one says otherwise, a completed
+      // subscription checkout means Pro is on (also when coming back after a cancellation).
+      if (!isPaying(account.subscriptionStatus) && o.mode === 'subscription' && o.status === 'complete') {
         patch = { ...patch, plan: 'pro', subscriptionStatus: 'active' };
       }
       break;

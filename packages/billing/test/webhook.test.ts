@@ -60,6 +60,17 @@ describe('applyStripeEvent', () => {
     expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'free', subscriptionStatus: 'canceled', stripeSubscriptionId: null, stripeCustomerId: 'cus_1' });
   });
 
+  it('coming back after a cancellation turns Pro on again', async () => {
+    const store = setup();
+    await applyStripeEvent(ev(checkoutCompleted), store);
+    await applyStripeEvent(ev(subscriptionEvent('customer.subscription.deleted', 'canceled', 1_766_500_000)), store);
+    const back = { ...checkoutCompleted, id: 'evt_checkout_2', created: 1_766_600_000, data: { object: { ...checkoutCompleted.data.object, subscription: 'sub_9' } } };
+    expect(await applyStripeEvent(ev(back), store)).toMatchObject({ planBefore: 'free', planAfter: 'pro' });
+    expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'pro', stripeSubscriptionId: 'sub_9', subscriptionStatus: 'active' });
+    await applyStripeEvent(ev(subscriptionEvent('customer.subscription.created', 'active', 1_766_600_000, 'e9', { id: 'sub_9' })), store);
+    expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'pro', stripeSubscriptionId: 'sub_9' });
+  });
+
   it('unpaid falls back to Free; past_due keeps Pro', async () => {
     const store = setup();
     await applyStripeEvent(ev(checkoutCompleted), store);
