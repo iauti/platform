@@ -5,3 +5,4 @@ export * from './templates';
 export * from './mailer';
 export * from './brevo';
 export * from './fake';
+export * from './auth';

@@ -247,10 +247,14 @@ pass = "env(BREVO_SMTP_KEY)"
 admin_email = "no-reply@iautilabs.com"
 sender_name = "IAUTI Platform"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# Branded auth mail, generated from packages/mail (src/auth.ts): `pnpm --filter @iauti/platform-mail generate`.
+[auth.email.template.magic_link]
+subject = "Your IAUTI Platform sign-in link"
+content_path = "./supabase/templates/magic-link.html"
+
+[auth.email.template.invite]
+subject = "You are invited to IAUTI Platform"
+content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

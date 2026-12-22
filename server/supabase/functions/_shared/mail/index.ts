@@ -6,3 +6,4 @@ export * from './templates.ts';
 export * from './mailer.ts';
 export * from './brevo.ts';
 export * from './fake.ts';
+export * from './auth.ts';
