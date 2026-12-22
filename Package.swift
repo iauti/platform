@@ -10,6 +10,7 @@ let package = Package(
     .library(name: "AppOps", targets: ["AppOps"]),
     .library(name: "AppOpsReview", targets: ["AppOpsReview"]),
     .library(name: "AppOpsSentry", targets: ["AppOpsSentry"]),
+    .library(name: "AppOpsUI", targets: ["AppOpsUI"]),
   ],
   targets: [
     .target(
@@ -26,6 +27,16 @@ let package = Package(
       name: "AppOpsSentry",
       dependencies: ["AppOps"],
       path: "sdks/apple/Sources/AppOpsSentry"
+    ),
+    .target(
+      name: "AppOpsUI",
+      dependencies: ["AppOps"],
+      path: "sdks/apple/Sources/AppOpsUI"
+    ),
+    .testTarget(
+      name: "AppOpsUITests",
+      dependencies: ["AppOps", "AppOpsUI"],
+      path: "sdks/apple/Tests/AppOpsUITests"
     ),
     .testTarget(
       name: "AppOpsTests",

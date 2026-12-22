@@ -1,0 +1,136 @@
+import AppOps
+import SwiftUI
+
+/// The words the update prompt uses when the manifest gives none. Pass your own translations.
+public struct UpdatePromptStrings: Sendable {
+  public var recommendedTitle = "Update available"
+  public var requiredTitle = "Update required"
+  public var blockedTitle = "This version no longer works"
+  public var update = "Update"
+  public var later = "Later"
+
+  public init() {}
+}
+
+extension View {
+  /// Shows the update decision (spec §6):
+  ///
+  /// - `recommended`, plain text: a system alert with Update and Later.
+  /// - `recommended`, formatted text: a sheet with the rendered message.
+  /// - `required` and `block`: a screen that cannot be dismissed, whatever the format.
+  ///
+  /// Later (or swiping the sheet away) calls `ops.updates.dismiss()`.
+  public func appOpsUpdatePrompt(_ ops: AppOps, strings: UpdatePromptStrings = .init()) -> some View {
+    modifier(UpdatePromptModifier(ops: ops, strings: strings))
+  }
+}
+
+struct UpdatePromptModifier: ViewModifier {
+  @ObservedObject var ops: AppOps
+  let strings: UpdatePromptStrings
+  @Environment(\.openURL) private var openURL
+  /// Update was tapped: do not ask again until the app is launched again.
+  @State private var handled = false
+
+  private var update: UpdateResult { ops.updates.current }
+  private var format: TextFormat { update.format ?? .plain }
+  private var recommended: Bool { update.outcome == .recommended && !ops.updates.isDismissed && !handled }
+  private var mandatory: Bool { update.outcome == .required || update.outcome == .block }
+
+  private var content: UpdateContent {
+    let text = ops.updates.text
+    let title =
+      text?.title
+      ?? (update.outcome == .block
+        ? strings.blockedTitle : update.outcome == .required ? strings.requiredTitle : strings.recommendedTitle)
+    return UpdateContent(
+      title: title, body: text?.body, format: format, action: text?.action ?? strings.update,
+      later: mandatory ? nil : strings.later)
+  }
+
+  private func openStore() {
+    if update.outcome == .recommended { handled = true }
+    let target = update.url ?? update.storeUrl
+    if let target, let url = URL(string: target) { openURL(url) }
+  }
+
+  func body(content view: Content) -> some View {
+    view
+      .alert(
+        content.title,
+        isPresented: .constant(recommended && format == .plain),
+        actions: {
+          Button(content.action) { openStore() }
+          Button(strings.later, role: .cancel) { ops.updates.dismiss() }
+        },
+        message: { content.body.map { Text(verbatim: $0) } }
+      )
+      .sheet(isPresented: swipeIsLater(recommended && format == .markdown)) {
+        UpdateSheet(content: content, onUpdate: openStore, onLater: { ops.updates.dismiss() })
+      }
+      .mandatoryCover(isPresented: mandatory) {
+        UpdateSheet(content: content, onUpdate: openStore, onLater: nil)
+          .interactiveDismissDisabled()
+      }
+  }
+
+  /// Presented while `shown`; swiping the sheet away counts as Later.
+  private func swipeIsLater(_ shown: Bool) -> Binding<Bool> {
+    Binding(get: { shown }, set: { if !$0, shown { ops.updates.dismiss() } })
+  }
+}
+
+struct UpdateContent {
+  let title: String
+  let body: String?
+  let format: TextFormat
+  let action: String
+  let later: String?
+}
+
+/// The prompt's own screen: title, message and buttons. Also used for `required` and `block`.
+struct UpdateSheet: View {
+  let content: UpdateContent
+  let onUpdate: () -> Void
+  let onLater: (() -> Void)?
+
+  init(content: UpdateContent, onUpdate: @escaping () -> Void, onLater: (() -> Void)?) {
+    self.content = content
+    self.onUpdate = onUpdate
+    self.onLater = onLater
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Text(content.title).font(.title2.bold())
+      if let body = content.body {
+        ScrollView {
+          AppOpsText(body, format: content.format)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+      }
+      Spacer(minLength: 0)
+      Button(action: onUpdate) {
+        Text(content.action).frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.borderedProminent)
+      .controlSize(.large)
+      if let later = content.later, let onLater {
+        Button(later, action: onLater).frame(maxWidth: .infinity)
+      }
+    }
+    .padding(24)
+  }
+}
+
+extension View {
+  /// Full screen on iOS and tvOS, a sheet on macOS (which has no full-screen cover).
+  @ViewBuilder
+  func mandatoryCover(isPresented: Bool, @ViewBuilder content: @escaping () -> some View) -> some View {
+    #if os(iOS) || os(tvOS)
+      fullScreenCover(isPresented: .constant(isPresented), content: content)
+    #else
+      sheet(isPresented: .constant(isPresented), content: content)
+    #endif
+  }
+}
