@@ -13,5 +13,5 @@ import '@iauti/platform-editor/text.css';                            // list/lin
 <Markdown source={md} />
 ```
 
-Styling uses Tailwind classes and the dashboard's `line` / `accent` colour tokens; add
+Styling uses Tailwind classes named after the `@iauti/platform-theme` tokens (`line`, `accent`, `ink`, …); import its `theme.css` and add
 `@source` for this package's `src` in the app's CSS.

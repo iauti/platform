@@ -1,13 +1,18 @@
-/* Shared look for edited and rendered IAUTI Platform text. Import once (the dashboard's globals.css does). */
+/*
+ * Shared look for edited and rendered IAUTI Platform text. Import once (the dashboard's globals.css
+ * does). Colours are @iauti/platform-theme variables: import its theme.css first.
+ */
 .platform-text p { margin: 0 0 0.5em; }
 .platform-text p:last-child { margin-bottom: 0; }
 .platform-text ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.5em; }
 .platform-text ol { list-style: decimal; padding-left: 1.6em; margin: 0 0 0.5em; }
 .platform-text li > p { margin: 0; }
-.platform-text a { color: var(--color-accent, #4f46e5); text-decoration: underline; text-underline-offset: 2px; }
+.platform-text strong { font-weight: 700; }
+.platform-text a { color: var(--color-accent-text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.platform-text a:hover { color: var(--color-accent-text-hover); }
 .platform-text p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  color: #9ca3af;
+  color: var(--color-faint);
   float: left;
   height: 0;
   pointer-events: none;
