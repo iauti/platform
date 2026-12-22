@@ -1,0 +1,56 @@
+{
+  "name": "@appops/react-native",
+  "version": "0.1.0",
+  "description": "AppOps for React Native and Expo: the platform plugin, store review, mail sink and React hooks. Works in Expo Go.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist", "src", "README.md"],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "react-native": "./src/index.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "react-native": "./src/index.ts",
+      "import": { "types": "./dist/index.d.mts", "default": "./dist/index.mjs" },
+      "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": { "@appops/core": "workspace:^" },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.74",
+    "expo-application": "*",
+    "expo-constants": "*",
+    "expo-localization": "*",
+    "expo-sensors": "*",
+    "expo-store-review": "*",
+    "react-native-view-shot": "*"
+  },
+  "peerDependenciesMeta": {
+    "expo-application": { "optional": true },
+    "expo-constants": { "optional": true },
+    "expo-localization": { "optional": true },
+    "expo-sensors": { "optional": true },
+    "expo-store-review": { "optional": true },
+    "react-native-view-shot": { "optional": true }
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "react-native": "0.88.1",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

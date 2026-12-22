@@ -1,0 +1,65 @@
+# AppOps
+
+Decide which app versions may run, tell users about it, hear back from them, and ask for a
+review at the right moment. One SDK for React Native, iOS and Android, and **every backend
+piece is a plugin**: AppOps cloud, your own Supabase or Firebase, Sentry, a static file, a webhook.
+
+```ts
+import { createAppOps, reactNativePlatform, staticConfig, mailSink, storeReview,
+         updates, notices, feedback, review } from '@appops/react-native';
+
+export const ops = createAppOps({ app: 'suitcase' })
+  .use(reactNativePlatform())
+  .use(staticConfig({ url: 'https://example.com/appops/suitcase.json' }))
+  .use(mailSink({ to: 'support@example.com' }))
+  .use(storeReview())
+  .with(updates()).with(notices()).with(feedback()).with(review());
+
+await ops.start();               // never blocks longer than 1.5 s, never throws on network errors
+ops.updates.get();               // { outcome: 'recommended', target: '0.3.0', visible: true, … }
+await ops.review.moment('export_done');
+```
+
+| | |
+|---|---|
+| **Update rules** | minimum / latest per platform, ordered rules (version, build, OS, region, install source, rollout %, allowlist, time window, facts), kill switch, store check |
+| **Notices** | banners and sheets targeted by the same rules |
+| **Feedback** | report with preview of everything sent, screenshot, offline queue, reply threads |
+| **Review moments** | the store review prompt, only after something the user did, with caps and cooldowns |
+| **Ideas board** | list, vote, propose (with a BoardSource plugin) |
+
+## Packages
+
+| Package | What |
+|---|---|
+| [`@appops/core`](sdks/js-core) | Pure TypeScript: evaluation, runtime, plugin API, built-in plugins. No dependencies. |
+| [`@appops/react-native`](sdks/react-native) | Platform plugin, store review, mail sink, React hooks. Works in Expo Go. |
+| [`@appops/plugin-sentry`](plugins/sentry) | Tag Sentry events with rules, link reports to crashes, mirror feedback |
+| [`@appops/plugin-supabase`](plugins/supabase) | Manifest, reports, threads, board and screenshots in your Supabase project |
+| [`@appops/plugin-firebase`](plugins/firebase) | Remote Config manifest, Firestore reports, Storage screenshots |
+| [Swift package](sdks/apple) | `AppOps`, `AppOpsReview`, `AppOpsSentry` — SPM (root `Package.swift`), CocoaPods `:git` |
+| [Android](sdks/android) | `dev.appops:core`, `:android`, `:review`, `:sentry` |
+
+## Docs
+
+- [Concepts](docs/concepts.md): manifest, modules, plugins, outcomes, privacy
+- Integrate: [React Native / Expo](docs/react-native.md) · [iOS](docs/ios.md) · [Android](docs/android.md)
+- [Host the manifest](docs/hosting.md)
+- Plugins: [write your own](docs/plugins/writing-plugins.md) · [ports reference](docs/plugins/ports.md) ·
+  [built-in](docs/plugins/builtin.md) · [Sentry](docs/plugins/sentry.md) · [Supabase](docs/plugins/supabase.md) ·
+  [Firebase](docs/plugins/firebase.md)
+- [Spec](spec/README.md): the contract every SDK implements, with [conformance cases](spec/conformance)
+
+## Develop
+
+```bash
+pnpm install
+pnpm check            # typecheck + tests of every TypeScript package
+swift test            # the Swift package, including the conformance cases
+pnpm test:android     # the Kotlin modules
+python3 scripts/gen-conformance.py   # regenerate spec/conformance after editing the cases
+```
+
+A behaviour change starts in `spec/`: change the document and the cases, then every SDK.
+
+MIT licensed.

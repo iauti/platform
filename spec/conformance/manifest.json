@@ -1,5 +1,5 @@
 {
-  "note": "parseManifest: null means 'treated as absent'; otherwise the counts after dropping malformed entries.",
+  "note": "parseManifest: null means 'treated as absent'; otherwise the counts after dropping malformed entries (moments = review.moments, when given).",
   "cases": [
     {
       "name": "not json",
@@ -71,6 +71,92 @@
       "expect": {
         "rules": 1,
         "notices": 1
+      }
+    },
+    {
+      "name": "drops entries whose condition has a wrong type (never match-everyone)",
+      "input": {
+        "schemaVersion": 1,
+        "rules": [
+          {
+            "id": "typo",
+            "when": {
+              "version": "1.0"
+            },
+            "outcome": "block"
+          },
+          {
+            "id": "bad-region",
+            "when": {
+              "region": "DE"
+            },
+            "outcome": "block"
+          },
+          {
+            "id": "bad-rollout",
+            "when": {
+              "rollout": "50"
+            },
+            "outcome": "block"
+          },
+          {
+            "id": "bad-fact",
+            "when": {
+              "facts": [
+                {
+                  "eq": "pro"
+                }
+              ]
+            },
+            "outcome": "block"
+          },
+          {
+            "id": "bad-when",
+            "when": "always",
+            "outcome": "block"
+          },
+          {
+            "id": "unknown-key-is-fine",
+            "when": {
+              "future": {
+                "x": 1
+              }
+            },
+            "outcome": "notice"
+          }
+        ],
+        "notices": [
+          {
+            "id": "n",
+            "when": {
+              "window": {
+                "from": 5
+              }
+            },
+            "text": {
+              "en": {
+                "title": "x"
+              }
+            }
+          }
+        ],
+        "review": {
+          "moments": [
+            {
+              "id": "m",
+              "when": {
+                "build": {
+                  "lt": "40"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "rules": 1,
+        "notices": 0,
+        "moments": 0
       }
     }
   ]

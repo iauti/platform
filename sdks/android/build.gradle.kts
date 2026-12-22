@@ -1,0 +1,51 @@
+plugins {
+    alias(libs.plugins.android.library) apply false
+    alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.kotlin.android) apply false
+}
+
+// Maven Central-ready publishing for every module. Nothing is published from here yet:
+// `./gradlew publishToMavenLocal` works; Central needs credentials and a signing key
+// (signingInMemoryKey / signingInMemoryKeyPassword Gradle properties).
+subprojects {
+    group = property("GROUP") as String
+    version = property("VERSION_NAME") as String
+
+    plugins.withId("maven-publish") {
+        apply(plugin = "signing")
+        afterEvaluate {
+            extensions.configure<PublishingExtension> {
+                publications.withType<MavenPublication>().configureEach {
+                    pom {
+                        name.set("AppOps ${project.name}")
+                        description.set(project.description ?: "AppOps SDK for Android and the JVM")
+                        url.set("https://github.com/gugell/appops")
+                        licenses {
+                            license {
+                                name.set("MIT License")
+                                url.set("https://opensource.org/licenses/MIT")
+                            }
+                        }
+                        developers {
+                            developer {
+                                id.set("gugell")
+                                name.set("Ilia Gutu")
+                            }
+                        }
+                        scm {
+                            url.set("https://github.com/gugell/appops")
+                            connection.set("scm:git:https://github.com/gugell/appops.git")
+                        }
+                    }
+                }
+            }
+            extensions.configure<SigningExtension> {
+                val key = findProperty("signingInMemoryKey") as String?
+                if (key != null) {
+                    useInMemoryPgpKeys(key, findProperty("signingInMemoryKeyPassword") as String?)
+                    sign(extensions.getByType<PublishingExtension>().publications)
+                }
+            }
+        }
+    }
+}

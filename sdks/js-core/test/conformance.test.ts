@@ -44,6 +44,7 @@ describe('manifest', () => {
       else {
         expect(m?.rules).toHaveLength(c.expect.rules);
         expect(m?.notices).toHaveLength(c.expect.notices);
+        if ('moments' in c.expect) expect(m?.review?.moments ?? []).toHaveLength(c.expect.moments);
       }
     });
 });

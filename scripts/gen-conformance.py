@@ -148,6 +148,7 @@ dump("feedback.json", {"cases": [
     {"name": "configured", "manifest": {"schemaVersion": 1, "feedback": {"shake": True, "email": "hidden", "kinds": ["bug"], "maxLength": 500}}, "context": ctx("1.0.0"), "expect": {"enabled": True, "shake": True, "screenshot": True, "email": "hidden", "kinds": ["bug"], "maxLength": 500}},
     {"name": "off by condition", "manifest": {"schemaVersion": 1, "feedback": {"when": {"platform": "android"}}}, "context": ctx("1.0.0"), "expect": {"enabled": False}},
     {"name": "off", "manifest": {"schemaVersion": 1, "feedback": {"enabled": False}}, "context": ctx("1.0.0"), "expect": {"enabled": False}},
+    {"name": "malformed condition hides feedback", "manifest": {"schemaVersion": 1, "feedback": {"when": {"platform": 5}}}, "context": ctx("1.0.0"), "expect": {"enabled": False}},
 ]})
 
 T = {"en": {"title": "Update"}, "de": {"title": "Aktualisieren"}, "pt-BR": {"title": "Atualizar"}}
@@ -159,7 +160,7 @@ dump("text.json", {"cases": [
     {"text": {"ru": {"title": "Обновить"}}, "locale": "fr", "expect": "Обновить"},
 ]})
 
-dump("manifest.json", {"note": "parseManifest: null means 'treated as absent'; otherwise the counts after dropping malformed entries.", "cases": [
+dump("manifest.json", {"note": "parseManifest: null means 'treated as absent'; otherwise the counts after dropping malformed entries (moments = review.moments, when given).", "cases": [
     {"name": "not json", "input": "{oops", "expect": None},
     {"name": "wrong schema version", "input": {"schemaVersion": 2}, "expect": None},
     {"name": "not an object", "input": [1, 2], "expect": None},
@@ -168,5 +169,15 @@ dump("manifest.json", {"note": "parseManifest: null means 'treated as absent'; o
         "rules": [{"id": "ok", "outcome": "block"}, {"id": "", "outcome": "block"}, {"id": "bad-outcome", "outcome": "explode"}, {"outcome": "none"}, "junk"],
         "notices": [{"id": "ok", "text": {"en": {"title": "x"}}}, {"id": "no-text"}],
         "unknownKey": True}, "expect": {"rules": 1, "notices": 1}},
+    {"name": "drops entries whose condition has a wrong type (never match-everyone)", "input": {"schemaVersion": 1,
+        "rules": [{"id": "typo", "when": {"version": "1.0"}, "outcome": "block"},
+                  {"id": "bad-region", "when": {"region": "DE"}, "outcome": "block"},
+                  {"id": "bad-rollout", "when": {"rollout": "50"}, "outcome": "block"},
+                  {"id": "bad-fact", "when": {"facts": [{"eq": "pro"}]}, "outcome": "block"},
+                  {"id": "bad-when", "when": "always", "outcome": "block"},
+                  {"id": "unknown-key-is-fine", "when": {"future": {"x": 1}}, "outcome": "notice"}],
+        "notices": [{"id": "n", "when": {"window": {"from": 5}}, "text": {"en": {"title": "x"}}}],
+        "review": {"moments": [{"id": "m", "when": {"build": {"lt": "40"}}}]}},
+     "expect": {"rules": 1, "notices": 0, "moments": 0}},
 ]})
 print("ok")

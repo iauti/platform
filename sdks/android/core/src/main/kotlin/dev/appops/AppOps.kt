@@ -1,0 +1,668 @@
+package dev.appops
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * The AppOps runtime: reads the manifest, evaluates it on the device and exposes the results.
+ *
+ * ```
+ * val appOps = AppOps.builder(app = "suitcase", info = AndroidPlatform.info(context))
+ *     .use(StaticConfig("https://cdn.example.com/suitcase.json"))
+ *     .use(SharedPreferencesStorage(context))
+ *     .build()
+ * lifecycleScope.launch { appOps.start() }
+ * ```
+ */
+public class AppOps private constructor(
+    public val app: String,
+    public val info: AppInfo,
+    private val configSource: ConfigSource?,
+    private val storeVersionSource: StoreVersionSource?,
+    private val reviewPresenter: ReviewPresenter?,
+    private val storage: KeyValueStorage,
+    private val factsProviders: List<FactsProvider>,
+    private val contextProviders: List<ReportContextProvider>,
+    private val hooks: List<Hooks>,
+    sinks: List<FeedbackSink>,
+    private val staticFacts: Facts,
+    private val configTimeoutMs: Long,
+    private val factsTimeoutMs: Long,
+    private val clock: () -> Long,
+    private val newId: () -> String,
+    private val scope: CoroutineScope,
+    private val autoRetry: Boolean,
+) {
+    public companion object {
+        public fun builder(app: String, info: AppInfo): Builder = Builder(app, info)
+    }
+
+    private val key = "appops.$app."
+    private val startMutex = Mutex()
+    private var started = false
+    private var installId: String? = null
+    private var installHash: String? = null
+    private var facts: Facts = staticFacts
+    private var history = ReviewHistory(sessions = 0, firstSeenAt = clock())
+    private var rawUpdate: UpdateResult = UpdateResult.NO_MANIFEST
+
+    private val _manifest = MutableStateFlow<Manifest?>(null)
+
+    /** The manifest in use (cached or fresh), or null when there is none. */
+    public val manifest: StateFlow<Manifest?> = _manifest.asStateFlow()
+
+    public val updates: Updates = Updates()
+    public val notices: Notices = Notices()
+    public val feedback: Feedback = Feedback(sinks)
+    public val review: Review = Review()
+
+    /**
+     * Cached manifest → facts → fetch → validate → cache → evaluate. Never throws: every failure
+     * goes to `onError` and the SDK keeps (or falls back to) the cached manifest, or none.
+     * Safe to call again (on resume, say); sessions are counted once per instance.
+     */
+    public suspend fun start() {
+        try {
+            startMutex.withLock { startLocked() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            error("start", e)
+        }
+        if (autoRetry) scope.launchSafely("flush") { feedback.flush() }
+    }
+
+    private suspend fun startLocked() {
+        if (!started) {
+            loadIdentity()
+            feedback.loadQueue()
+            started = true
+            guard("cache") {
+                storage.get(key + "manifest")?.let { Manifest.parse(it) }?.let { cached ->
+                    _manifest.value = cached
+                    emit { it.onConfig?.invoke(ConfigEvent(cached.manifestVersion, ConfigOrigin.CACHE)) }
+                }
+            }
+        }
+        facts = collectFacts()
+        evaluate(lookupStore = false)
+        val source = configSource ?: return
+        val text = bounded("config", configTimeoutMs) { source.load(info) }
+        if (text != null) {
+            val fresh = Manifest.parse(text)
+            if (fresh == null) {
+                error("config", IllegalArgumentException("manifest rejected: not JSON or schemaVersion != 1"))
+            } else {
+                guard("cache") { storage.set(key + "manifest", text) }
+                _manifest.value = fresh
+                emit { it.onConfig?.invoke(ConfigEvent(fresh.manifestVersion, ConfigOrigin.NETWORK)) }
+            }
+        }
+        evaluate(lookupStore = true)
+    }
+
+    /** The lowercase hex SHA-256 of this install's id, for `installAllowlist` (show it on a debug screen). */
+    public suspend fun installHash(): String {
+        startMutex.withLock { if (installId == null) loadIdentity() }
+        return installHash!!
+    }
+
+    /** Stops retry timers. The instance is unusable afterwards. */
+    public fun close() {
+        scope.cancel()
+    }
+
+    private suspend fun loadIdentity() {
+        val id = guard("storage") { storage.get(key + "installId") } ?: newId().also { guard("storage") { storage.set(key + "installId", it) } }
+        installId = id
+        installHash = sha256Hex(id)
+        val now = clock()
+        val firstSeen = guard("storage") { storage.get(key + "firstSeenAt")?.toLongOrNull() }
+            ?: now.also { guard("storage") { storage.set(key + "firstSeenAt", it.toString()) } }
+        val sessions = (guard("storage") { storage.get(key + "sessions")?.toIntOrNull() } ?: 0) + 1
+        guard("storage") { storage.set(key + "sessions", sessions.toString()) }
+        history = ReviewHistory(sessions, firstSeen, readPrompts())
+        notices.loadDismissed()
+        updates.loadDismissed()
+    }
+
+    private fun context(): EvalContext = EvalContext(
+        platform = info.platform,
+        version = info.version,
+        build = info.build,
+        osVersion = info.osVersion,
+        region = info.region?.uppercase(),
+        locale = info.locale,
+        installSource = info.installSource,
+        installId = installId,
+        installHash = installHash,
+        now = clock(),
+    )
+
+    private suspend fun collectFacts(): Facts {
+        if (factsProviders.isEmpty()) return staticFacts
+        val results = factsProviders.mapIndexed { i, provider ->
+            scope.async { bounded("facts[$i]", factsTimeoutMs) { provider() } }
+        }.awaitAll()
+        val merged = LinkedHashMap(staticFacts)
+        for (r in results) if (r != null) merged.putAll(r)
+        return merged
+    }
+
+    private suspend fun evaluate(lookupStore: Boolean) {
+        val m = _manifest.value
+        val ctx = context()
+        var result = evaluateUpdate(m, ctx, facts)
+        val source = storeVersionSource
+        if (lookupStore && source != null && (result.outcome == Outcome.REQUIRED || result.outcome == Outcome.RECOMMENDED)) {
+            val store = bounded("storeVersion", configTimeoutMs) { source.latestVersion(info) }
+            if (store != null) result = evaluateUpdate(m, ctx, facts, store)
+        }
+        rawUpdate = result
+        updates.publish()
+        notices.publish(m, ctx)
+        feedback.publishConfig(m, ctx)
+        emit { it.onUpdateOutcome?.invoke(UpdateOutcomeEvent(result, m?.manifestVersion)) }
+    }
+
+    // ---- sub-APIs ---------------------------------------------------------------------------
+
+    public inner class Updates internal constructor() {
+        private val _state = MutableStateFlow(UpdateResult.NO_MANIFEST)
+        private var dismissedTarget: String? = null
+
+        /** The update outcome to show. A dismissed recommended update reads `none` / `dismissed`. */
+        public val state: StateFlow<UpdateResult> = _state.asStateFlow()
+
+        /** Re-evaluates now, with fresh facts and the store version when a source is installed. */
+        public suspend fun check(): UpdateResult {
+            try {
+                startMutex.withLock {
+                    if (!started) loadIdentity().also { started = true }
+                    facts = collectFacts()
+                    evaluate(lookupStore = true)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                error("updates.check", e)
+            }
+            return _state.value
+        }
+
+        /** Hides the current recommended update until the manifest recommends a different target. */
+        public suspend fun dismiss() {
+            val current = rawUpdate
+            if (current.outcome != Outcome.RECOMMENDED) return
+            dismissedTarget = current.target ?: ""
+            guard("storage") { storage.set(key + "dismissedUpdate", dismissedTarget!!) }
+            publish()
+        }
+
+        internal suspend fun loadDismissed() {
+            dismissedTarget = guard("storage") { storage.get(key + "dismissedUpdate") }
+        }
+
+        internal fun publish() {
+            val r = rawUpdate
+            _state.value = if (r.outcome == Outcome.RECOMMENDED && dismissedTarget != null && dismissedTarget == (r.target ?: "")) {
+                UpdateResult(Outcome.NONE, UpdateReason.DISMISSED, target = r.target, storeUrl = r.storeUrl)
+            } else {
+                r
+            }
+        }
+    }
+
+    public inner class Notices internal constructor() {
+        private val _state = MutableStateFlow<List<Notice>>(emptyList())
+        private val dismissed = LinkedHashSet<String>()
+
+        /** Notices to show now, in manifest order. */
+        public val state: StateFlow<List<Notice>> = _state.asStateFlow()
+
+        /** Hides a dismissible notice for good (persisted). */
+        public suspend fun dismiss(id: String) {
+            val notice = _manifest.value?.notices?.firstOrNull { it.id == id }
+            if (notice != null && !notice.dismissible) return
+            dismissed += id
+            guard("storage") {
+                storage.set(key + "dismissedNotices", JsonArray(dismissed.map { JsonPrimitive(it) }).toString())
+            }
+            _state.value = _state.value.filter { it.id != id }
+        }
+
+        internal suspend fun loadDismissed() {
+            guard("storage") {
+                storage.get(key + "dismissedNotices")?.let { text ->
+                    Json.parseToJsonElement(text).let { it as? JsonArray }?.forEach { dismissed += it.jsonPrimitive.content }
+                }
+            }
+        }
+
+        internal fun publish(m: Manifest?, ctx: EvalContext) {
+            _state.value = evaluateNotices(m, ctx, facts, dismissed)
+        }
+    }
+
+    public data class ReviewMomentResult(val shown: Boolean, val reason: ReviewReason)
+
+    public inner class Review internal constructor() {
+        /**
+         * Call when the user finished something worth a review prompt. Shows the store's prompt when
+         * the manifest allows it (spec §8) and no required/block update is pending.
+         */
+        public suspend fun moment(id: String): ReviewMomentResult {
+            val result = try {
+                decide(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                error("review", e)
+                ReviewMomentResult(false, ReviewReason.PRESENTER_FAILED)
+            }
+            emit { it.onReviewMoment?.invoke(id, result.shown, result.reason) }
+            return result
+        }
+
+        private suspend fun decide(id: String): ReviewMomentResult {
+            val pending = rawUpdate.outcome
+            if (pending == Outcome.REQUIRED || pending == Outcome.BLOCK) return ReviewMomentResult(false, ReviewReason.UPDATE_PENDING)
+            val ctx = context()
+            val decision = evaluateReview(_manifest.value, ctx, facts, id, history)
+            if (!decision.show) return ReviewMomentResult(false, decision.reason)
+            val presenter = reviewPresenter ?: return ReviewMomentResult(false, ReviewReason.NO_PRESENTER)
+            try {
+                presenter.requestReview()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                error("review.presenter", e)
+                return ReviewMomentResult(false, ReviewReason.PRESENTER_FAILED)
+            }
+            history = history.copy(prompts = history.prompts + ReviewPrompt(ctx.now, info.version))
+            guard("storage") {
+                storage.set(key + "reviewPrompts", buildJsonArray {
+                    for (p in history.prompts) add(buildJsonObject { put("at", p.at); put("version", p.version) })
+                }.toString())
+            }
+            return ReviewMomentResult(true, ReviewReason.OK)
+        }
+    }
+
+    private suspend fun readPrompts(): List<ReviewPrompt> = guard("storage") {
+        storage.get(key + "reviewPrompts")?.let { text ->
+            (Json.parseToJsonElement(text) as? JsonArray)?.map {
+                val o = it.jsonObject
+                ReviewPrompt(o.getValue("at").jsonPrimitive.long, o.getValue("version").jsonPrimitive.content)
+            }
+        }
+    } ?: emptyList()
+
+    public inner class Feedback internal constructor(private val sinks: List<FeedbackSink>) {
+        private val _config = MutableStateFlow(resolveFeedbackConfig(null, EvalContext(info.platform, info.version, now = 0)))
+        private val _pending = MutableStateFlow(0)
+        private val queueMutex = Mutex()
+        private var queue: MutableList<QueueItem> = mutableListOf()
+        private var queueLoaded = false
+        private val appContext = LinkedHashMap<String, String>()
+        private var retryJob: Job? = null
+
+        /** Whether feedback shows and how the form looks (spec §9). */
+        public val config: StateFlow<FeedbackConfig> = _config.asStateFlow()
+
+        /** Reports the primary sink has not taken yet. */
+        public val pending: StateFlow<Int> = _pending.asStateFlow()
+
+        /** Adds (or with null removes) a context entry for later reports, e.g. `setContext("screen", "export")`. */
+        public fun setContext(key: String, value: String?) {
+            synchronized(appContext) { if (value == null) appContext.remove(key) else appContext[key] = value }
+        }
+
+        /** The exact report [submit] would send, to show the user first. */
+        public suspend fun preview(draft: FeedbackDraft): FeedbackReport {
+            val context = LinkedHashMap(synchronized(appContext) { LinkedHashMap(appContext) })
+            contextProviders.forEachIndexed { i, provider ->
+                bounded("reportContext[$i]", factsTimeoutMs) { provider() }?.let { context.putAll(it) }
+            }
+            val config = _config.value
+            val m = _manifest.value
+            val update = rawUpdate
+            return FeedbackReport(
+                id = newId(),
+                kind = draft.kind,
+                message = draft.message.trim(),
+                email = if (config.email == "hidden") null else draft.email?.trim()?.takeIf { it.isNotEmpty() },
+                context = context,
+                attachments = if (config.screenshot) draft.attachments else draft.attachments.filterNot { it.contentType.startsWith("image/") },
+                app = ReportApp(app, info.platform, info.version, info.build, info.osVersion, info.locale),
+                update = if (m == null) null else ReportUpdate(update.ruleId, update.outcome, m.manifestVersion),
+                createdAt = Instant.ofEpochMilli(clock()).toString(),
+            )
+        }
+
+        /** Validates, queues (persisted) and tries to send at once. */
+        public suspend fun submit(draft: FeedbackDraft): SubmitResult {
+            validate(draft.message, draft.email)?.let { return SubmitResult.Invalid(it) }
+            return submit(preview(draft))
+        }
+
+        /** Sends a report from [preview] as it was shown. */
+        public suspend fun submit(report: FeedbackReport): SubmitResult {
+            validate(report.message, report.email)?.let { return SubmitResult.Invalid(it) }
+            val now = clock()
+            val item = QueueItem(report, sinks.first().name, sinks.associate { it.name to SinkState(0, now) }.toMutableMap(), false)
+            queueMutex.withLock {
+                ensureQueue()
+                queue.removeAll { it.report.id == report.id }
+                queue += item
+                saveQueue()
+            }
+            emit { it.onReportQueued?.invoke(report.id) }
+            flush()
+            return SubmitResult.Queued(report.id, item.primarySent)
+        }
+
+        private fun validate(message: String, email: String?): FeedbackError? {
+            val config = _config.value
+            if (!config.enabled) return FeedbackError.DISABLED
+            if (sinks.isEmpty()) return FeedbackError.NO_SINK
+            val text = message.trim()
+            if (text.isEmpty()) return FeedbackError.EMPTY
+            if (text.length > config.maxLength) return FeedbackError.TOO_LONG
+            val mail = email?.trim().orEmpty()
+            if (config.email == "required" && mail.isEmpty()) return FeedbackError.EMAIL_REQUIRED
+            if (config.email != "hidden" && mail.isNotEmpty() && !EMAIL.matches(mail)) return FeedbackError.INVALID_EMAIL
+            return null
+        }
+
+        /**
+         * Tries every due delivery now. Each sink retries on its own with exponential backoff
+         * (30 s doubling, capped at 1 h, at most [MAX_ATTEMPTS] tries). Returns the reports still pending.
+         */
+        public suspend fun flush(): Int {
+            queueMutex.withLock {
+                ensureQueue()
+                val byName = sinks.associateBy { it.name }
+                for (item in queue.toList()) {
+                    val order = item.sinks.keys.sortedBy { if (it == item.primary) 0 else 1 }
+                    for (name in order) {
+                        val state = item.sinks[name] ?: continue
+                        if (state.nextAt > clock()) continue
+                        val sink = byName[name]
+                        if (sink == null) {
+                            item.sinks.remove(name)
+                            continue
+                        }
+                        val report = if (sink.acceptsAttachments) item.report else item.report.copy(attachments = emptyList())
+                        try {
+                            sink.submit(report)
+                            item.sinks.remove(name)
+                            if (name == item.primary) item.primarySent = true
+                            emit { it.onReportSent?.invoke(item.report.id, name) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: RetryableException) {
+                            val attempts = state.attempts + 1
+                            if (attempts >= MAX_ATTEMPTS) {
+                                item.sinks.remove(name)
+                                emit { it.onReportFailed?.invoke(item.report.id, name, true) }
+                            } else {
+                                item.sinks[name] = SinkState(attempts, clock() + backoff(attempts))
+                                emit { it.onReportFailed?.invoke(item.report.id, name, false) }
+                            }
+                        } catch (e: Throwable) {
+                            item.sinks.remove(name)
+                            emit { it.onReportFailed?.invoke(item.report.id, name, true) }
+                        }
+                    }
+                    if (item.sinks.isEmpty()) queue.remove(item)
+                }
+                saveQueue()
+                scheduleRetry()
+                return _pending.value
+            }
+        }
+
+        internal suspend fun loadQueue() {
+            queueMutex.withLock { ensureQueue() }
+        }
+
+        private suspend fun ensureQueue() {
+            if (queueLoaded) return
+            queueLoaded = true
+            queue = guard("queue") {
+                storage.get(key + "queue")?.let { text ->
+                    (Json.parseToJsonElement(text) as? JsonArray)?.mapNotNull { QueueItem.fromJson(it as? JsonObject) }?.toMutableList()
+                }
+            } ?: mutableListOf()
+            updatePending()
+        }
+
+        private suspend fun saveQueue() {
+            guard("queue") {
+                if (queue.isEmpty()) storage.remove(key + "queue")
+                else storage.set(key + "queue", JsonArray(queue.map { it.toJson() }).toString())
+            }
+            updatePending()
+        }
+
+        private fun updatePending() {
+            _pending.value = queue.count { !it.primarySent && it.sinks.containsKey(it.primary) }
+        }
+
+        private fun scheduleRetry() {
+            if (!autoRetry) return
+            val next = queue.flatMap { it.sinks.values }.minOfOrNull { it.nextAt } ?: return
+            retryJob?.cancel()
+            retryJob = scope.launchSafely("flush") {
+                kotlinx.coroutines.delay((next - clock()).coerceAtLeast(1_000))
+                flush()
+            }
+        }
+
+        internal fun publishConfig(m: Manifest?, ctx: EvalContext) {
+            _config.value = resolveFeedbackConfig(m, ctx, facts)
+        }
+    }
+
+    // ---- helpers ----------------------------------------------------------------------------
+
+    private suspend fun <T> bounded(where: String, timeoutMs: Long, block: suspend () -> T?): T? {
+        // Detached from the caller so a source that ignores cancellation cannot hold start() up.
+        val job = scope.async { block() }
+        return try {
+            withTimeoutOrNull(timeoutMs) { job.await() } ?: run {
+                if (job.isActive) error(where, IllegalStateException("timed out after $timeoutMs ms"))
+                job.cancel()
+                null
+            }
+        } catch (e: CancellationException) {
+            job.cancel()
+            // The caller was cancelled: propagate. A source that threw its own cancellation: an error.
+            if (!currentCoroutineContext().isActive) throw e
+            error(where, e)
+            null
+        } catch (e: Throwable) {
+            error(where, e)
+            null
+        }
+    }
+
+    private suspend fun <T> guard(where: String, block: suspend () -> T?): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        error(where, e)
+        null
+    }
+
+    private fun CoroutineScope.launchSafely(where: String, block: suspend () -> Unit): Job =
+        launch { guard(where) { block() } }
+
+    private inline fun emit(call: (Hooks) -> Unit) {
+        for (h in hooks) {
+            try {
+                call(h)
+            } catch (e: Throwable) {
+                error("hook", e)
+            }
+        }
+    }
+
+    private fun error(where: String, e: Throwable) {
+        for (h in hooks) {
+            try {
+                h.onError?.invoke(where, e)
+            } catch (_: Throwable) {
+                // An error hook that throws is ignored.
+            }
+        }
+    }
+
+    /** Collects plugins. Ports with one owner: last `use()` wins. Sinks, facts, context and hooks add up. */
+    public class Builder internal constructor(private val app: String, private val info: AppInfo) {
+        private var configSource: ConfigSource? = null
+        private var storeVersionSource: StoreVersionSource? = null
+        private var reviewPresenter: ReviewPresenter? = null
+        private var storage: KeyValueStorage? = null
+        private val sinks = mutableListOf<FeedbackSink>()
+        private val factsProviders = mutableListOf<FactsProvider>()
+        private val contextProviders = mutableListOf<ReportContextProvider>()
+        private val hooks = mutableListOf<Hooks>()
+        private var facts: Facts = emptyMap()
+        private var configTimeoutMs = 1_500L
+        private var factsTimeoutMs = 300L
+        private var clock: () -> Long = System::currentTimeMillis
+        private var newId: () -> String = { UUID.randomUUID().toString() }
+        private var scope: CoroutineScope? = null
+        private var autoRetry = true
+
+        /** @throws IllegalArgumentException when the plugin needs a newer plugin API than this SDK has. */
+        public fun use(plugin: Plugin): Builder = apply {
+            require(plugin.apiVersion <= Plugin.API_VERSION) {
+                "AppOps plugin '${plugin.name}' needs plugin API ${plugin.apiVersion}; this SDK speaks ${Plugin.API_VERSION}"
+            }
+            plugin.configSource?.let { configSource = it }
+            plugin.storeVersionSource?.let { storeVersionSource = it }
+            plugin.reviewPresenter?.let { reviewPresenter = it }
+            plugin.storage?.let { storage = it }
+            sinks += plugin.feedbackSinks
+            plugin.facts?.let { factsProviders += it }
+            plugin.reportContext?.let { contextProviders += it }
+            plugin.hooks?.let { hooks += it }
+        }
+
+        public fun use(source: ConfigSource): Builder = use(Plugin(name = "config", configSource = source))
+        public fun use(sink: FeedbackSink): Builder = use(Plugin(name = sink.name, feedbackSinks = listOf(sink)))
+        public fun use(source: StoreVersionSource): Builder = use(Plugin(name = "store", storeVersionSource = source))
+        public fun use(presenter: ReviewPresenter): Builder = use(Plugin(name = "review", reviewPresenter = presenter))
+        public fun use(storage: KeyValueStorage): Builder = use(Plugin(name = "storage", storage = storage))
+        public fun use(hooks: Hooks): Builder = use(Plugin(name = "hooks", hooks = hooks))
+        public fun facts(provider: FactsProvider): Builder = use(Plugin(name = "facts", facts = provider))
+        public fun reportContext(provider: ReportContextProvider): Builder = use(Plugin(name = "context", reportContext = provider))
+
+        /** Facts the app knows up front (`plan`, `trial`). Providers override them. */
+        public fun facts(values: Facts): Builder = apply { facts = values }
+
+        public fun configTimeout(ms: Long): Builder = apply { configTimeoutMs = ms }
+        public fun factsTimeout(ms: Long): Builder = apply { factsTimeoutMs = ms }
+        public fun clock(clock: () -> Long): Builder = apply { this.clock = clock }
+        public fun idGenerator(newId: () -> String): Builder = apply { this.newId = newId }
+
+        /** Where background work runs (fetch, retries). Defaults to a private Dispatchers.Default scope. */
+        public fun scope(scope: CoroutineScope): Builder = apply { this.scope = scope }
+
+        /** Retry queued reports on a timer. On by default; turn off to only send on start/submit/flush. */
+        public fun autoRetry(enabled: Boolean): Builder = apply { autoRetry = enabled }
+
+        public fun build(): AppOps = AppOps(
+            app = app,
+            info = info,
+            configSource = configSource,
+            storeVersionSource = storeVersionSource,
+            reviewPresenter = reviewPresenter,
+            storage = storage ?: MemoryStorage(),
+            factsProviders = factsProviders.toList(),
+            contextProviders = contextProviders.toList(),
+            hooks = hooks.toList(),
+            sinks = sinks.distinctBy { it.name },
+            staticFacts = facts,
+            configTimeoutMs = configTimeoutMs,
+            factsTimeoutMs = factsTimeoutMs,
+            clock = clock,
+            newId = newId,
+            scope = scope ?: CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            autoRetry = autoRetry,
+        )
+    }
+}
+
+/** Tries per sink before the report is given up for that sink. */
+public const val MAX_ATTEMPTS: Int = 8
+
+internal fun backoff(attempts: Int): Long = (30_000L shl (attempts - 1).coerceIn(0, 7)).coerceAtMost(3_600_000L)
+
+private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+
+internal data class SinkState(val attempts: Int, val nextAt: Long)
+
+internal class QueueItem(
+    val report: FeedbackReport,
+    val primary: String,
+    val sinks: MutableMap<String, SinkState>,
+    var primarySent: Boolean,
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("report", report.toJsonObject())
+        put("primary", primary)
+        put("primarySent", primarySent)
+        put("sinks", buildJsonObject {
+            for ((name, s) in sinks) put(name, buildJsonObject { put("attempts", s.attempts); put("nextAt", s.nextAt) })
+        })
+    }
+
+    companion object {
+        fun fromJson(o: JsonObject?): QueueItem? = try {
+            o!!
+            QueueItem(
+                report = FeedbackReport.fromJsonObject(o.getValue("report").jsonObject),
+                primary = o.getValue("primary").jsonPrimitive.content,
+                sinks = o.getValue("sinks").jsonObject.mapValues { (_, v) ->
+                    val so = v.jsonObject
+                    SinkState(so.getValue("attempts").jsonPrimitive.content.toInt(), so.getValue("nextAt").jsonPrimitive.long)
+                }.toMutableMap(),
+                primarySent = o["primarySent"]?.jsonPrimitive?.content == "true",
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+}

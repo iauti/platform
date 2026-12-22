@@ -115,6 +115,55 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 const isString = (v: unknown): v is string => typeof v === 'string';
 
+
+const isStringArray = (v: unknown) => Array.isArray(v) && v.every(isString);
+const isRange = (v: unknown, item: (x: unknown) => boolean) =>
+  isObject(v) &&
+  Object.entries(v).every(([k, x]) =>
+    k === 'in' ? Array.isArray(x) && x.every(item) : ['eq', 'ne', 'lt', 'lte', 'gt', 'gte'].includes(k) ? item(x) : true,
+  );
+const isFactValue = (v: unknown) =>
+  v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
+
+/**
+ * A `when` with a known key of the wrong type is malformed (spec §1): the whole rule, notice or
+ * moment is dropped. Treating it as "no condition" would match everyone — a block for all users.
+ */
+export function isValidCondition(when: unknown): boolean {
+  if (when === undefined) return true;
+  if (!isObject(when)) return false;
+  const w = when;
+  if (w.platform !== undefined && !isString(w.platform) && !isStringArray(w.platform)) return false;
+  if (w.version !== undefined && !isRange(w.version, isString)) return false;
+  if (w.os !== undefined && !isRange(w.os, isString)) return false;
+  if (w.build !== undefined && !isRange(w.build, (x) => typeof x === 'number')) return false;
+  for (const key of ['installSource', 'region', 'installAllowlist'] as const)
+    if (w[key] !== undefined && !isStringArray(w[key])) return false;
+  if (w.rollout !== undefined && typeof w.rollout !== 'number') return false;
+  if (
+    w.window !== undefined &&
+    !(isObject(w.window) && [w.window.from, w.window.until].every((x) => x === undefined || isString(x)))
+  )
+    return false;
+  if (
+    w.facts !== undefined &&
+    !(
+      Array.isArray(w.facts) &&
+      w.facts.every(
+        (f) =>
+          isObject(f) &&
+          isString(f.fact) &&
+          ['eq', 'ne'].every((k) => f[k] === undefined || isFactValue(f[k])) &&
+          (f.in === undefined || (Array.isArray(f.in) && f.in.every(isFactValue))) &&
+          ['lt', 'lte', 'gt', 'gte'].every((k) => f[k] === undefined || typeof f[k] === 'number') &&
+          (f.exists === undefined || typeof f.exists === 'boolean'),
+      )
+    )
+  )
+    return false;
+  return true;
+}
+
 /**
  * Lenient read: `null` when this is not a v1 manifest; otherwise a manifest with malformed rules
  * and notices dropped (spec §1). Accepts a JSON string or a parsed value.
@@ -142,7 +191,7 @@ export function parseManifest(input: unknown): Manifest | null {
           isString(r.id) &&
           r.id.length > 0 &&
           OUTCOMES.includes(r.outcome as Outcome) &&
-          (r.when === undefined || isObject(r.when)),
+          isValidCondition(r.when),
       ) as Rule[])
     : [];
   manifest.notices = Array.isArray(value.notices)
@@ -152,16 +201,18 @@ export function parseManifest(input: unknown): Manifest | null {
           isString(n.id) &&
           n.id.length > 0 &&
           isObject(n.text) &&
-          (n.when === undefined || isObject(n.when)),
+          isValidCondition(n.when),
       ) as Notice[])
     : [];
   if (!isObject(value.feedback)) delete manifest.feedback;
+  // A broken feedback condition hides feedback rather than showing it to everyone.
+  else if (!isValidCondition(value.feedback.when)) manifest.feedback = { ...manifest.feedback, enabled: false };
   if (!isObject(value.review)) delete manifest.review;
   else if (manifest.review)
     manifest.review = {
       ...manifest.review,
       moments: Array.isArray(value.review.moments)
-        ? (value.review.moments.filter((m) => isObject(m) && isString(m.id)) as ReviewMoment[])
+        ? (value.review.moments.filter((m) => isObject(m) && isString(m.id) && isValidCondition(m.when)) as ReviewMoment[])
         : [],
     };
   return manifest;

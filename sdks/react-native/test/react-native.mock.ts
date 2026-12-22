@@ -1,0 +1,6 @@
+export const opened: string[] = [];
+export const Platform = { OS: 'ios', Version: '26.1', constants: {} };
+export const Linking = {
+  canOpenURL: async (url: string) => url.startsWith('mailto:'),
+  openURL: async (url: string) => void opened.push(url),
+};

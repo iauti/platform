@@ -58,8 +58,11 @@ bundle. Reading it sends nothing about the user.
 }
 ```
 
-Readers are **lenient**: an unknown key is ignored, a malformed rule or notice is dropped and the
-rest kept, and a manifest whose `schemaVersion` is not `1` is treated as absent (fail open).
+Readers are **lenient**: an unknown key is ignored, a malformed rule, notice or review moment is
+dropped and the rest kept, and a manifest whose `schemaVersion` is not `1` is treated as absent
+(fail open). A `when` whose **known** keys have the wrong type (`"version": "1.0"` instead of
+`{ "eq": "1.0" }`, `"rollout": "50"`) makes its entry malformed: it is dropped, never read as "no
+condition", which would match everyone. A malformed `feedback.when` turns feedback off.
 
 ## 2. Context and facts
 
