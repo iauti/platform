@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { opened } from './react-native.mock';
-import { createPlatform, feedback, mailSink, memoryStorage, mmkvStorage, reactNativePlatform, updates } from '../src';
+import { opened, Platform } from './react-native.mock';
+import {
+  createPlatform,
+  feedback,
+  installSourceFromInstaller,
+  mailSink,
+  memoryStorage,
+  mmkvStorage,
+  reactNativePlatform,
+  updates,
+} from '../src';
 
 describe('react native platform', () => {
   it('reports the device and sends feedback through the mail composer', async () => {
@@ -75,5 +84,56 @@ describe('app version without expo-application', () => {
       version: '1.2.3',
       build: 4,
     });
+  });
+});
+
+describe('install source', () => {
+  const sourceOf = async (application: object, os: 'ios' | 'android' = 'ios', info?: { installSource: string }) => {
+    const previous = Platform.OS;
+    Platform.OS = os;
+    try {
+      const ops = createPlatform({ app: 'suitcase', onError: () => {} }).use(
+        reactNativePlatform({ storage: memoryStorage(), modules: { application, constants: null }, ...(info ? { info } : {}) }),
+      );
+      await ops.start();
+      return ops.runtime.info().installSource;
+    } finally {
+      Platform.OS = previous;
+    }
+  };
+  const ios = (type: number, env?: string | null) => ({
+    getIosApplicationReleaseTypeAsync: async () => type,
+    ...(env !== undefined ? { getAppleStoreEnvironmentAsync: async () => env } : {}),
+  });
+
+  it('tells TestFlight from the App Store on iOS', async () => {
+    expect(await sourceOf(ios(5, 'sandbox'))).toBe('testflight');
+    expect(await sourceOf(ios(5, 'production'))).toBe('appstore');
+    expect(await sourceOf(ios(5, null))).toBe('unknown');
+    expect(await sourceOf(ios(5))).toBe('unknown');
+    expect(await sourceOf(ios(3))).toBe('dev');
+    expect(await sourceOf(ios(1))).toBe('dev');
+    expect(await sourceOf(ios(4))).toBe('sideload');
+  });
+
+  it('reads the Play install referrer on Android', async () => {
+    const referrer = (r: string) => ({ getInstallReferrerAsync: async () => r });
+    expect(await sourceOf(referrer('utm_source=google-play&utm_medium=organic'), 'android')).toBe('play');
+    expect(await sourceOf(referrer('utm_source=(not%20set)&utm_medium=(not%20set)'), 'android')).toBeUndefined();
+  });
+
+  it('gives up after a second and lets the info option win', async () => {
+    const slow = { getIosApplicationReleaseTypeAsync: () => new Promise<number>(() => {}) };
+    const started = Date.now();
+    expect(await sourceOf(slow)).toBeUndefined();
+    expect(Date.now() - started).toBeLessThan(1400);
+    expect(await sourceOf(ios(5, 'sandbox'), 'ios', { installSource: 'play' })).toBe('play');
+  });
+
+  it('maps Android installer packages', () => {
+    expect(installSourceFromInstaller('com.android.vending')).toBe('play');
+    expect(installSourceFromInstaller(null)).toBe('sideload');
+    expect(installSourceFromInstaller('com.google.android.packageinstaller')).toBe('sideload');
+    expect(installSourceFromInstaller('com.amazon.venezia')).toBe('unknown');
   });
 });

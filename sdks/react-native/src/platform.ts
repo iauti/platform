@@ -236,9 +236,68 @@ function deviceInfo(modules: ReactNativeModules = {}): Omit<AppInfo, 'app'> {
     ...(os ? { osVersion: os } : {}),
     locale,
     ...(region ? { region: region.toUpperCase() } : {}),
-    ...(typeof __DEV__ !== 'undefined' && __DEV__ ? { installSource: 'dev' } : {}),
     ...(bundleId ? { bundleId } : {}),
   };
+}
+
+const INSTALL_SOURCE_TIMEOUT_MS = 1000;
+
+/**
+ * Maps an Android installer package (`PackageManager.getInstallSourceInfo().installingPackageName`,
+ * e.g. react-native-device-info's `getInstallerPackageNameSync()`) to an install source.
+ */
+export function installSourceFromInstaller(installer: string | null | undefined): string {
+  if (!installer) return 'sideload';
+  if (installer === 'com.android.vending') return 'play';
+  if (/^com\.(google\.)?android\.packageinstaller$/.test(installer)) return 'sideload';
+  return 'unknown';
+}
+
+/**
+ * Where this build came from (spec §2 `installSource`), with what expo-application offers:
+ * - development builds (`__DEV__`) → `dev`
+ * - iOS: the release type (simulator / development → `dev`, ad hoc / enterprise → `sideload`);
+ *   an App Store–signed build is `testflight` when StoreKit's environment is `sandbox` (TestFlight
+ *   and App Review), `appstore` when it is `production`, `unknown` when StoreKit cannot tell.
+ * - Android: the Play install referrer → `play`; anything else stays unset (the referrer cannot
+ *   tell a sideload from an install the Play Store does not know). Pass `info.installSource` with
+ *   `installSourceFromInstaller(...)` for the exact answer.
+ * Never takes longer than a second; unknown is left out.
+ */
+async function detectInstallSource(application: ExpoApplicationModule | undefined): Promise<string | undefined> {
+  if (typeof __DEV__ !== 'undefined' && __DEV__) return 'dev';
+  if (!application) return undefined;
+  if (Platform.OS === 'ios') {
+    const type = await application.getIosApplicationReleaseTypeAsync?.();
+    if (type === 1 || type === 3) return 'dev'; // SIMULATOR, DEVELOPMENT
+    if (type === 2 || type === 4) return 'sideload'; // ENTERPRISE, AD_HOC
+    if (type !== 5) return undefined; // UNKNOWN
+    if (!application.getAppleStoreEnvironmentAsync) return 'unknown';
+    const env = await application.getAppleStoreEnvironmentAsync();
+    return env === 'sandbox' ? 'testflight' : env === 'production' ? 'appstore' : env === 'xcode' ? 'dev' : 'unknown';
+  }
+  if (Platform.OS === 'android') {
+    const referrer = await application.getInstallReferrerAsync?.();
+    return referrer && /utm_source=google-play|gclid=/.test(referrer) ? 'play' : undefined;
+  }
+  return undefined;
+}
+
+function installSource(modules: ReactNativeModules): () => Promise<string | undefined> {
+  let pending: Promise<string | undefined> | undefined;
+  return () =>
+    (pending ??= (async () => {
+      const application = unwrap<ExpoApplicationModule>(pick(modules.application, loadApplication), 'nativeApplicationVersion');
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          detectInstallSource(application).catch(() => undefined),
+          new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), INSTALL_SOURCE_TIMEOUT_MS))),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    })());
 }
 
 function screenCapture(modules: ReactNativeModules) {
@@ -272,11 +331,16 @@ function shakeListener(threshold: number, modules: ReactNativeModules) {
 export function reactNativePlatform(options: ReactNativePlatformOptions = {}): Plugin {
   const storage = options.storage ?? defaultStorage();
   const modules = options.modules ?? {};
+  const source = installSource(modules);
   return definePlugin({
     name: 'react-native',
     provides: {
       platform: {
-        info: () => ({ ...deviceInfo(modules), ...options.info }),
+        info: async () => {
+          const base = deviceInfo(modules);
+          const detected = options.info?.installSource ? undefined : await source();
+          return { ...base, ...(detected ? { installSource: detected } : {}), ...options.info };
+        },
         storage,
         openUrl: async (url) => void (await Linking.openURL(url)),
         captureScreen: screenCapture(modules),

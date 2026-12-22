@@ -7,6 +7,7 @@ so it runs in Expo Go, dev clients and bare apps.
 | Capability | Uses, when installed | Without it |
 |---|---|---|
 | App version, build, bundle id | `expo-application`, else `expo-constants` (`expoConfig.version`, `ios.buildNumber` / `android.versionCode`, bundle id / package) | `info` option, else `0.0.0` |
+| Install source | `expo-application` (iOS release type + StoreKit environment, Android Play referrer) | `info.installSource` |
 | Locale, region | `expo-localization` | `Intl` |
 | Storage | `react-native-mmkv` (3 or 4) | memory, with a dev warning — pass `storage` |
 | Screenshot | `react-native-view-shot` | `captureScreen()` returns `null` |
@@ -38,6 +39,33 @@ missing; install `expo-application` or pass it). `info` overrides everything:
 
 ```ts
 reactNativePlatform({ storage, info: { version: '1.4.2', build: 41 } });
+```
+
+### Install source
+
+`installSource` (rules can target it, the dashboard counts by it) comes from `expo-application`,
+with no native code of its own:
+
+| Build | `installSource` |
+|---|---|
+| `__DEV__` (Metro) | `dev` |
+| iOS simulator / development-signed | `dev` |
+| iOS ad hoc / enterprise | `sideload` |
+| iOS App Store–signed, StoreKit `sandbox` (TestFlight, App Review) | `testflight` |
+| iOS App Store–signed, StoreKit `production` | `appstore` |
+| iOS App Store–signed, environment unknown (expo-application before `getAppleStoreEnvironmentAsync`, or StoreKit offline on first launch) | `unknown` |
+| Android, Play install referrer says `google-play` | `play` |
+| Android otherwise | not set |
+
+The lookup gives up after a second. Android cannot tell a sideload from other stores through the
+referrer; for the exact answer pass the installer package yourself:
+
+```ts
+import DeviceInfo from 'react-native-device-info';
+reactNativePlatform({
+  storage,
+  info: { installSource: installSourceFromInstaller(DeviceInfo.getInstallerPackageNameSync()) },
+}); // com.android.vending → play, none / package installer → sideload, other stores → unknown
 ```
 
 ## Install
