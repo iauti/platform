@@ -1,0 +1,103 @@
+/* Generated from src/tokens.ts by `pnpm --filter @iauti/platform-theme generate`. Do not edit by hand. */
+@theme {
+  --color-*: initial;
+  --color-accent: #6624FF;
+  --color-accent-hover: #5A1FE0;
+  --color-accent-text: #5A1FE0;
+  --color-accent-text-hover: #3F10A8;
+  --color-accent-soft: #F1EBFF;
+  --color-accent-wash: #F7F3FF;
+  --color-accent-line: #B9A3FF;
+  --color-on-accent: #FFFFFF;
+  --color-focus-halo: #EDE4FF;
+  --color-secondary: #4DA3FF;
+  --color-secondary-text: #1F6FD1;
+  --color-secondary-soft: #E8F3FF;
+  --color-gradient-from: #6624FF;
+  --color-gradient-to: #4DA3FF;
+  --color-ink: #0E0E14;
+  --color-body-2: #3B3B48;
+  --color-muted: #5A6478;
+  --color-faint: #8A90A3;
+  --color-ground: #F6F6FA;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #FAFAFC;
+  --color-track: #F1F1F6;
+  --color-line: #E6E6EE;
+  --color-line-strong: #D9D9E3;
+  --color-divider: #F0F0F5;
+  --color-code-bg: #0E0E14;
+  --color-code-fg: #E6E6EE;
+  --color-success-fg: #0B7A67;
+  --color-success-bg: #E3F6F1;
+  --color-success-dot: #0FA88E;
+  --color-warn-fg: #8A5A00;
+  --color-warn-bg: #FFF4DC;
+  --color-warn-dot: #E0A100;
+  --color-danger-fg: #B8204B;
+  --color-danger-bg: #FFE7EE;
+  --color-danger-dot: #FF3366;
+  --color-danger-line: #F5C2D0;
+  --color-danger-field: #E5728F;
+  --color-chart-1: #6624FF;
+  --color-chart-2: #4DA3FF;
+  --color-chart-3: #A98BFF;
+  --color-chart-4: #93C6FF;
+  --color-chart-5: #3F10A8;
+  --color-chart-6: #1F6FD1;
+  --color-chart-other: #C9CCD8;
+  --color-chart-grid: #E6E6EE;
+
+  --radius-card: 16px;
+  --radius-field: 12px;
+  --radius-control: 8px;
+
+  --text-display: 52px;
+  --text-display--line-height: 1.08;
+  --text-title: 30px;
+  --text-title--line-height: 1.15;
+  --text-subtitle: 20px;
+  --text-subtitle--line-height: 1.3;
+  --text-heading: 17px;
+  --text-heading--line-height: 1.35;
+  --text-body: 15px;
+  --text-body--line-height: 1.6;
+  --text-control: 14px;
+  --text-control--line-height: 1.4;
+  --text-label: 13px;
+  --text-label--line-height: 1.45;
+  --text-meta: 12px;
+  --text-meta--line-height: 1.4;
+
+  --tracking-display: -0.03em;
+  --tracking-title: -0.02em;
+  --tracking-eyebrow: 0.06em;
+
+  --shadow-focus: 0 0 0 1px #6624FF, 0 0 0 5px #EDE4FF;
+  --shadow-focus-danger: 0 0 0 1px #E5728F, 0 0 0 5px #FFE7EE;
+  --shadow-thumb: 0 1px 2px rgba(14, 14, 20, 0.08);
+  --shadow-menu: 0 12px 32px rgba(14, 14, 20, 0.12), 0 2px 6px rgba(14, 14, 20, 0.06);
+  --shadow-selected-row: inset 3px 0 0 #6624FF;
+
+  --font-sans: var(--font-jakarta), 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@utility bg-brand-mark {
+  background-image: linear-gradient(135deg, var(--color-gradient-from) 0%, var(--color-gradient-to) 100%);
+}
+
+@utility bg-brand-wash {
+  background-image: radial-gradient(ellipse 90% 70% at 20% 0%, color-mix(in srgb, var(--color-gradient-from) 16%, transparent) 0%, transparent 70%), radial-gradient(ellipse 70% 60% at 100% 100%, color-mix(in srgb, var(--color-gradient-to) 18%, transparent) 0%, transparent 70%);
+}
+
+@utility bg-brand-text {
+  background-image: linear-gradient(90deg, var(--color-gradient-from) 0%, var(--color-gradient-to) 100%);
+}
+
+/* Gradient text: pair with bg-brand-text. */
+@utility text-clip {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
