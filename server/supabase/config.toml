@@ -414,6 +414,10 @@ enabled = true
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
+[functions.platform-api]
+# Apps authenticate with the project's public key (x-platform-key), not a Supabase JWT.
+verify_jwt = false
+
 [functions.appops-api]
-# Apps authenticate with the project's public key (x-appops-key), not a Supabase JWT.
+# Legacy name of platform-api (same code), kept for SDK builds from before the rename.
 verify_jwt = false

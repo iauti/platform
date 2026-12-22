@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create an AppOps project (one per app) and print its public key for appOpsCloud({ key }).
+# Create an IAUTI Platform project (one per app) and print its public key for platformCloud({ key }).
 #
 #   server/scripts/create-project.sh --slug suitcase --name Suitcase [--owner you@example.com] \
 #       (--project-ref <ref> | --db-url <postgres url>)
