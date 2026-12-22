@@ -33,3 +33,47 @@ describe('react native platform', () => {
     expect(v4.get('a')).toBeNull();
   });
 });
+
+describe('app version without expo-application', () => {
+  const start = async (options: Parameters<typeof reactNativePlatform>[0]) => {
+    const ops = createPlatform({ app: 'suitcase', onError: () => {} }).use(
+      reactNativePlatform({ storage: memoryStorage(), ...options }),
+    );
+    await ops.start();
+    return ops.runtime.info();
+  };
+
+  it('reads version, build and bundle id from expo-constants', async () => {
+    const constants = {
+      default: { expoConfig: { version: '0.3.0', ios: { buildNumber: '57', bundleIdentifier: 'com.example.suitcase' } } },
+    };
+    expect(await start({ modules: { application: null, constants } })).toMatchObject({
+      version: '0.3.0',
+      build: 57,
+      bundleId: 'com.example.suitcase',
+    });
+  });
+
+  it('accepts the Constants object itself (import Constants from expo-constants)', async () => {
+    const constants = { expoConfig: { version: '0.3.1', ios: { buildNumber: '58' } } };
+    expect(await start({ modules: { application: null, constants } })).toMatchObject({ version: '0.3.1', build: 58 });
+  });
+
+  it('prefers expo-application, and the info option wins over both', async () => {
+    const application = { nativeApplicationVersion: '0.4.0', nativeBuildVersion: '60', applicationId: 'com.example.a' };
+    const constants = { expoConfig: { version: '0.3.0', ios: { buildNumber: '57' } } };
+    expect(await start({ modules: { application, constants } })).toMatchObject({ version: '0.4.0', build: 60 });
+    expect(await start({ modules: { application, constants }, info: { version: '9.9.9' } })).toMatchObject({
+      version: '9.9.9',
+      build: 60,
+    });
+  });
+
+  it('falls back to 0.0.0 with neither module, and the info option fills it in', async () => {
+    expect((await start({ modules: { application: null, constants: null } })).version).toBe('0.0.0');
+    expect(await start({ modules: { application: null, constants: null }, info: { version: '1.2.3', build: 4 } })).toMatchObject({
+      version: '1.2.3',
+      build: 4,
+    });
+  });
+});

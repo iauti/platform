@@ -6,7 +6,7 @@ so it runs in Expo Go, dev clients and bare apps.
 
 | Capability | Uses, when installed | Without it |
 |---|---|---|
-| App version, build, bundle id | `expo-application`, else `expo-constants` (`expoConfig`) | `info` option |
+| App version, build, bundle id | `expo-application`, else `expo-constants` (`expoConfig.version`, `ios.buildNumber` / `android.versionCode`, bundle id / package) | `info` option, else `0.0.0` |
 | Locale, region | `expo-localization` | `Intl` |
 | Storage | `react-native-mmkv` (3 or 4) | memory, with a dev warning — pass `storage` |
 | Screenshot | `react-native-view-shot` | `captureScreen()` returns `null` |
@@ -30,6 +30,15 @@ reactNativePlatform({
 
 A module passed in is used as is, `null` turns that feature off, a key left out is looked up.
 `storeReview(StoreReview)` takes `expo-store-review` the same way.
+
+`expo-application` is optional. Without it the version comes from `expo-constants`, which reads
+the app config baked into the build: keep `version` and `ios.buildNumber` / `android.versionCode`
+in app.config (with EAS remote versioning those are not in the config, so the build number is
+missing; install `expo-application` or pass it). `info` overrides everything:
+
+```ts
+reactNativePlatform({ storage, info: { version: '1.4.2', build: 41 } });
+```
 
 ## Install
 
