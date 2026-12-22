@@ -1,0 +1,19 @@
+/** The billing store port: where accounts and processed webhook events live. */
+import type { AccountPatch, BillingAccount } from './account';
+
+export interface AccountRef {
+  accountId?: string | null;
+  customerId?: string | null;
+  subscriptionId?: string | null;
+}
+
+export interface BillingStore {
+  /** The first account matching the ref, tried in order: account id, subscription id, customer id. */
+  findAccount(ref: AccountRef): Promise<BillingAccount | null>;
+  /** The user's own account, created on first use (every new user starts on Free). */
+  accountForUser(userId: string): Promise<BillingAccount>;
+  updateAccount(id: string, patch: AccountPatch): Promise<void>;
+  /** Whether this webhook event id was applied already. */
+  hasProcessed(eventId: string): Promise<boolean>;
+  markProcessed(eventId: string, type: string): Promise<void>;
+}

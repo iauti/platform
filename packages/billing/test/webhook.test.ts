@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { applyStripeEvent, memoryBillingStore, newAccount, type ProviderEvent } from '../src';
+import { ACCOUNT, checkoutCompleted, paymentFailed, subscriptionEvent } from './fixtures/events';
+
+const setup = () => memoryBillingStore([newAccount(ACCOUNT, 'user-1')]);
+const ev = (e: unknown) => e as ProviderEvent;
+
+describe('applyStripeEvent', () => {
+  it('checkout.session.completed links customer and subscription and turns Pro on', async () => {
+    const store = setup();
+    const out = await applyStripeEvent(ev(checkoutCompleted), store);
+    expect(out).toMatchObject({ status: 'applied', accountId: ACCOUNT, planBefore: 'free', planAfter: 'pro' });
+    expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'pro', stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', subscriptionStatus: 'active' });
+  });
+
+  it('is idempotent: the same event id twice applies once', async () => {
+    const store = setup();
+    await applyStripeEvent(ev(checkoutCompleted), store);
+    const again = await applyStripeEvent(ev(checkoutCompleted), store);
+    expect(again.status).toBe('duplicate');
+    expect(store.processed.size).toBe(1);
+  });
+
+  it('subscription.updated sets status, price, period end and cancel flag', async () => {
+    const store = setup();
+    await applyStripeEvent(ev(checkoutCompleted), store);
+    await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'active', 1_766_400_100, 'evt_u1', { cancel_at_period_end: true })), store);
+    expect(store.accounts.get(ACCOUNT)).toMatchObject({
+      plan: 'pro',
+      subscriptionStatus: 'active',
+      priceLookupKey: 'pro_monthly_eur',
+      currentPeriodEnd: '2026-01-22T10:40:00.000Z',
+      cancelAtPeriodEnd: true,
+    });
+  });
+
+  it('finds the account by subscription metadata even before checkout.session.completed arrives', async () => {
+    const store = setup();
+    const out = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.created', 'active', 1_766_400_000)), store);
+    expect(out).toMatchObject({ status: 'applied', planAfter: 'pro' });
+    // The late checkout event keeps the subscription's status.
+    await applyStripeEvent(ev(checkoutCompleted), store);
+    expect(store.accounts.get(ACCOUNT)?.subscriptionStatus).toBe('active');
+  });
+
+  it('an older event delivered late does not roll the plan back', async () => {
+    const store = setup();
+    await applyStripeEvent(ev(checkoutCompleted), store);
+    await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'active', 1_766_400_200, 'evt_new')), store);
+    const late = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'incomplete', 1_766_400_100, 'evt_old')), store);
+    expect(late).toMatchObject({ status: 'applied', stale: true, planAfter: 'pro' });
+    expect(store.accounts.get(ACCOUNT)?.subscriptionStatus).toBe('active');
+  });
+
+  it('subscription.deleted goes back to Free', async () => {
+    const store = setup();
+    await applyStripeEvent(ev(checkoutCompleted), store);
+    const out = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.deleted', 'canceled', 1_766_500_000)), store);
+    expect(out).toMatchObject({ planBefore: 'pro', planAfter: 'free' });
+    expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'free', subscriptionStatus: 'canceled', stripeSubscriptionId: null, stripeCustomerId: 'cus_1' });
+  });
+
+  it('unpaid falls back to Free; past_due keeps Pro', async () => {
+    const store = setup();
+    await applyStripeEvent(ev(checkoutCompleted), store);
+    await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'past_due', 1_766_400_100, 'e1')), store);
+    expect(store.accounts.get(ACCOUNT)?.plan).toBe('pro');
+    await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'unpaid', 1_766_400_200, 'e2')), store);
+    expect(store.accounts.get(ACCOUNT)?.plan).toBe('free');
+  });
+
+  it('invoice.payment_failed marks past_due and reports it', async () => {
+    const store = setup();
+    await applyStripeEvent(ev(checkoutCompleted), store);
+    const out = await applyStripeEvent(ev(paymentFailed), store);
+    expect(out).toMatchObject({ status: 'applied', paymentFailed: true, planAfter: 'pro' });
+    expect(store.accounts.get(ACCOUNT)?.subscriptionStatus).toBe('past_due');
+  });
+
+  it('a non-paying second subscription never replaces the paying one', async () => {
+    const store = setup();
+    await applyStripeEvent(ev(checkoutCompleted), store);
+    await applyStripeEvent(ev({ ...subscriptionEvent('customer.subscription.updated', 'incomplete_expired', 1_766_400_300, 'e3'), data: { object: { ...subscriptionEvent('x', 'incomplete_expired', 0).data.object, id: 'sub_2' } } }), store);
+    expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'pro', stripeSubscriptionId: 'sub_1' });
+    await applyStripeEvent(ev({ ...subscriptionEvent('customer.subscription.deleted', 'canceled', 1_766_400_400, 'e4'), data: { object: { ...subscriptionEvent('x', 'canceled', 0).data.object, id: 'sub_2' } } }), store);
+    expect(store.accounts.get(ACCOUNT)?.plan).toBe('pro');
+  });
+
+  it('ignores events it does not handle, and leaves unknown accounts unprocessed for a retry', async () => {
+    const store = memoryBillingStore();
+    expect((await applyStripeEvent(ev({ id: 'e', type: 'charge.succeeded', created: 1, data: { object: {} } }), store)).status).toBe('ignored');
+    expect((await applyStripeEvent(ev(checkoutCompleted), store)).status).toBe('unknown_account');
+    expect(store.processed.size).toBe(0);
+  });
+
+  it('maps a renamed lookup key back to the catalogue', async () => {
+    const store = setup();
+    const e = subscriptionEvent('customer.subscription.created', 'active', 1_766_400_000, 'e5', {
+      items: { data: [{ current_period_end: 1_769_078_400, price: { lookup_key: 'pro_y_custom' } }] },
+    });
+    await applyStripeEvent(ev(e), store, { lookupKeyOverrides: { pro_yearly_eur: 'pro_y_custom' } });
+    expect(store.accounts.get(ACCOUNT)?.priceLookupKey).toBe('pro_yearly_eur');
+  });
+});
