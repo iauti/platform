@@ -45,5 +45,14 @@
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "homepage": "https://github.com/gugell/appops#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gugell/appops.git",
+    "directory": "plugins/sentry"
+  },
+  "bugs": {
+    "url": "https://github.com/gugell/appops/issues"
   }
 }
