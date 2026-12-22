@@ -173,7 +173,8 @@ public final class IautiPlatform {
   /// Fetches the config and the facts again, re-evaluates and checks in (spec §12). Call it when
   /// the app comes to the foreground.
   public func refresh() async {
-    guard startTask != nil else { return await start() }
+    // Before or during `start()` (a foreground event at launch): one load is enough.
+    guard startTask != nil, state.started else { return await start() }
     await load()
     await checkIn()
   }
