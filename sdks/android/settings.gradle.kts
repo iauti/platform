@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "appops-android"
 
-include(":core", ":android", ":review", ":sentry")
+include(":core", ":android", ":review", ":sentry", ":ui")
