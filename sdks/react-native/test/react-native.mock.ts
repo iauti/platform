@@ -4,3 +4,5 @@ export const Linking = {
   canOpenURL: async (url: string) => url.startsWith('mailto:'),
   openURL: async (url: string) => void opened.push(url),
 };
+export const Text = 'Text';
+export const View = 'View';
