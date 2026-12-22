@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { canCreateApp } from '@iauti/platform-billing';
 import Link from 'next/link';
-import { ButtonLink, Card, CardBody, Logo, Notice, textLink } from '@/components/ui';
+import { Logo, textLink } from '@/components/ui';
 import { myAccount } from '@/lib/account';
 import { session } from '@/lib/projects';
 import { apiHostFor } from '@/lib/snippets';
@@ -26,16 +26,13 @@ export default async function NewProject() {
         )}
       </header>
       <main className="w-full max-w-[760px]">
-        {gate.allowed ? (
-          <AddAppWizard apiHost={apiHostFor(process.env.NEXT_PUBLIC_SUPABASE_URL)} first={projects.length === 0} />
-        ) : (
-          <Card title="Add an app">
-            <CardBody className="space-y-4">
-              <Notice tone="warn">{gate.message}</Notice>
-              {owned ? <ButtonLink href={`/p/${owned.slug}/billing`} variant="primary">See plans</ButtonLink> : null}
-            </CardBody>
-          </Card>
-        )}
+        {/* Always the wizard, so a refresh after "Create" (the plan limit is now reached) keeps it
+            mounted on its Done step with the new key; it shows the limit on the other steps. */}
+        <AddAppWizard
+          apiHost={apiHostFor(process.env.NEXT_PUBLIC_SUPABASE_URL)}
+          first={projects.length === 0}
+          {...(gate.allowed ? {} : { blocked: { message: gate.message, ...(owned ? { plansHref: `/p/${owned.slug}/billing` } : {}) } })}
+        />
         <p className="mt-8 text-center text-label text-muted">
           Signed in as {user.email}
           {projects.length ? <> · <Link href="/" className={textLink}>Back to projects</Link></> : null}

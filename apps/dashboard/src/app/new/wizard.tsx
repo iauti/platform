@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { Button, Card, CardBody, ErrorNote } from '@/components/ui';
+import { Button, ButtonLink, Card, CardBody, ErrorNote, Notice } from '@/components/ui';
 import { emptyInput, normalize, validate, type Errors, type NewAppInput } from '@/lib/new-app';
 import { slugify, type FindResult, type StoreApp } from '@/lib/stores';
 import { createApp, findApps, findOnPlay, type CreateResult, type SlugCheck } from './actions';
@@ -41,9 +41,11 @@ interface Props {
   initialStep?: Step;
   initialValue?: NewAppInput;
   initialCreated?: Extract<CreateResult, { ok: true }>;
+  /** The plan allows no more apps: shown instead of the steps, except on Done (the app just made). */
+  blocked?: { message: string; plansHref?: string };
 }
 
-export function AddAppWizard({ apiHost, first, initialStep = 'find', initialValue, initialCreated }: Props) {
+export function AddAppWizard({ apiHost, first, initialStep = 'find', initialValue, initialCreated, blocked }: Props) {
   const [step, setStep] = useState<Step>(initialStep);
   const [query, setQuery] = useState('');
   const [country, setCountry] = useState('us');
@@ -138,6 +140,19 @@ export function AddAppWizard({ apiHost, first, initialStep = 'find', initialValu
         }
       }
     });
+
+  // Creating the last app the plan allows refreshes this page with the limit reached: the wizard
+  // stays on Done (key and snippets) instead of turning into the limit notice.
+  if (blocked && !(step === 'done' && created)) {
+    return (
+      <Card title="Add an app">
+        <CardBody className="space-y-4">
+          <Notice tone="warn">{blocked.message}</Notice>
+          {blocked.plansHref ? <ButtonLink href={blocked.plansHref} variant="primary">See plans</ButtonLink> : null}
+        </CardBody>
+      </Card>
+    );
+  }
 
   const index = STEPS.findIndex((s) => s.id === step);
   const titles: Record<Step, string> = {

@@ -92,4 +92,23 @@ describe('add-an-app wizard', () => {
     expect(html).toContain('href="/p/spotify/rules"');
     expect(html).toContain('href="/p/spotify"');
   });
+
+  it('at the plan limit it shows the limit instead of the steps', () => {
+    const html = renderToString(<AddAppWizard apiHost="https://h" first={false} blocked={{ message: 'The Free plan includes 1 app. Upgrade to Pro to add more.', plansHref: '/p/spotify/billing' }} />);
+    expect(html).toContain('The Free plan includes 1 app. Upgrade to Pro to add more.');
+    expect(html).toContain('href="/p/spotify/billing"');
+    expect(html).not.toContain('Search stores');
+  });
+
+  it('keeps the Done step when the app just created reached the plan limit', () => {
+    // createApp revalidates the page; the refreshed page passes `blocked`, the wizard must stay on Done.
+    const key = 'ipk_0123456789abcdef0123456789abcdef0123';
+    const html = renderToString(
+      <AddAppWizard apiHost="https://h" first={false} initialStep="done" initialValue={inputFrom(iosApp)} initialCreated={{ ok: true, slug: 'spotify', name: 'Spotify', publicKey: key }}
+        blocked={{ message: 'The Free plan includes 1 app. Upgrade to Pro to add more.' }} />,
+    );
+    expect(html).toContain(key);
+    expect(html).toContain('Connect your app');
+    expect(html).not.toContain('The Free plan includes 1 app');
+  });
 });
