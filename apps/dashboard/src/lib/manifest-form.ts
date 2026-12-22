@@ -1,0 +1,187 @@
+/**
+ * Pure helpers behind the update-rules form. The form edits a plain manifest object (spec §1) and
+ * keeps every key it does not know about, so nothing written in the JSON tab is lost.
+ */
+
+export type Obj = Record<string, unknown>;
+export type Text = Record<string, { title?: string; body?: string; action?: string }>;
+
+export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Platforms the dashboard knows how to link to a store. Anything else is a custom key. */
+export const KNOWN_PLATFORMS = [
+  { key: 'ios', label: 'iOS', store: 'App Store' },
+  { key: 'android', label: 'Android', store: 'Google Play' },
+  { key: 'macos', label: 'macOS', store: 'Mac App Store' },
+  { key: 'web', label: 'Web', store: 'Website' },
+] as const;
+
+export const platformName = (key: string) => KNOWN_PLATFORMS.find((p) => p.key === key)?.label ?? key;
+
+export const OUTCOME_HELP: Record<string, string> = {
+  none: 'Nothing: exempt these users from other rules',
+  notice: 'Notice: a soft hint, no update prompt',
+  recommended: 'Recommended: a dismissible update prompt',
+  required: 'Required: users must update to continue',
+  block: 'Block: the app stops (a broken build)',
+};
+
+// ── languages ─────────────────────────────────────────────────────────────────────────────
+
+/** Every LocalizedText in the manifest, as [path, text]. */
+export function texts(m: Obj): Text[] {
+  const out: Text[] = [];
+  const push = (t: unknown) => { if (isObj(t)) out.push(t as Text); };
+  if (isObj(m.platforms)) for (const p of Object.values(m.platforms)) if (isObj(p)) push(p.message);
+  if (Array.isArray(m.rules)) for (const r of m.rules) if (isObj(r)) push(r.message);
+  if (Array.isArray(m.notices)) for (const n of m.notices) if (isObj(n)) push(n.text);
+  return out;
+}
+
+/** Languages in use, `en` first (it is the fallback, spec §10), then in order of appearance. */
+export function localesIn(m: Obj, extra: readonly string[] = []): string[] {
+  const seen = new Set<string>(['en']);
+  for (const t of texts(m)) for (const k of Object.keys(t)) seen.add(k);
+  for (const k of extra) seen.add(k);
+  return [...seen];
+}
+
+/** How many texts that say something in another language have nothing in `locale`. */
+export function missingIn(m: Obj, locale: string): number {
+  return texts(m).filter((t) => {
+    const filled = Object.entries(t).filter(([, v]) => isObj(v) && Object.values(v).some((s) => typeof s === 'string' && s.trim()));
+    return filled.length > 0 && !filled.some(([k]) => k === locale);
+  }).length;
+}
+
+export const isLocale = (s: string) => /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(s);
+
+// ── store links ───────────────────────────────────────────────────────────────────────────
+
+export function storeUrlFor(platform: string, id: string): string | null {
+  const v = id.trim();
+  if (!v) return null;
+  if (platform === 'ios' || platform === 'macos') {
+    const n = v.replace(/^id/i, '');
+    return /^\d{6,12}$/.test(n) ? `https://apps.apple.com/app/id${n}` : null;
+  }
+  if (platform === 'android') {
+    return /^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(v) ? `https://play.google.com/store/apps/details?id=${v}` : null;
+  }
+  return null;
+}
+
+/** The App Store id or Play package inside a store URL, for the "ID" field. */
+export function storeIdFrom(platform: string, url: string | undefined): string {
+  if (!url) return '';
+  if (platform === 'ios' || platform === 'macos') return url.match(/\/id(\d{6,12})/)?.[1] ?? '';
+  if (platform === 'android') return url.match(/[?&]id=([\w.]+)/)?.[1] ?? '';
+  return '';
+}
+
+export const storeIdLabel = (platform: string) =>
+  platform === 'android' ? 'Package name' : platform === 'ios' || platform === 'macos' ? 'App Store ID' : null;
+
+export const storeIdPlaceholder = (platform: string) =>
+  platform === 'android' ? 'com.example.app' : '6836793095';
+
+// ── conditions ────────────────────────────────────────────────────────────────────────────
+
+const OPS: Record<string, string> = { eq: '=', ne: '≠', lt: '<', lte: '≤', gt: '>', gte: '≥' };
+export const RANGE_OPS = ['lt', 'lte', 'eq', 'ne', 'gte', 'gt', 'in'] as const;
+export const RANGE_OP_LABEL: Record<string, string> = { ...OPS, in: 'one of' };
+
+function range(name: string, r: unknown): string[] {
+  if (!isObj(r)) return [];
+  return Object.entries(r).map(([k, v]) =>
+    k === 'in' && Array.isArray(v) ? `${name} is ${v.join(', ')}` : `${name} ${OPS[k] ?? k} ${String(v)}`,
+  );
+}
+
+/** "iOS · version < 0.2.0 · 50 % of installs". Empty string means everyone. */
+export function describeWhen(when: unknown): string {
+  if (!isObj(when)) return '';
+  const parts: string[] = [];
+  const pl = when.platform;
+  if (typeof pl === 'string') parts.push(platformName(pl));
+  else if (Array.isArray(pl) && pl.length) parts.push(pl.map((p) => platformName(String(p))).join(' or '));
+  parts.push(...range('version', when.version), ...range('OS', when.os), ...range('build', when.build));
+  if (Array.isArray(when.installSource) && when.installSource.length) parts.push(`from ${when.installSource.join(' or ')}`);
+  if (Array.isArray(when.region) && when.region.length) parts.push(`in ${when.region.join(', ')}`);
+  if (typeof when.rollout === 'number') parts.push(`${when.rollout} % of installs`);
+  if (Array.isArray(when.installAllowlist) && when.installAllowlist.length) parts.push(`${when.installAllowlist.length} listed installs`);
+  if (isObj(when.window)) {
+    if (when.window.from) parts.push(`from ${String(when.window.from).slice(0, 16).replace('T', ' ')}`);
+    if (when.window.until) parts.push(`until ${String(when.window.until).slice(0, 16).replace('T', ' ')}`);
+  }
+  if (Array.isArray(when.facts)) for (const f of when.facts) {
+    if (!isObj(f)) continue;
+    const op = Object.keys(f).find((k) => k !== 'fact');
+    if (op) parts.push(`${String(f.fact)} ${op === 'exists' ? (f.exists ? 'is set' : 'is not set') : `${RANGE_OP_LABEL[op] ?? op} ${JSON.stringify(f[op])}`}`);
+  }
+  return parts.join(' · ');
+}
+
+// ── editing ───────────────────────────────────────────────────────────────────────────────
+
+const empty = (v: unknown) =>
+  v === undefined || v === '' || (Array.isArray(v) && v.length === 0) || (isObj(v) && Object.keys(v).length === 0);
+
+/** A copy of `o` with `key` set, or removed when the value is empty. */
+export function setKey<T extends Obj>(o: T, key: string, value: unknown): T {
+  const next = { ...o } as Obj;
+  if (empty(value)) delete next[key];
+  else next[key] = value;
+  return next as T;
+}
+
+/** Set one field of one language in a LocalizedText; drops the language once all its fields are empty. */
+export function setText(t: unknown, locale: string, field: 'title' | 'body' | 'action', value: string): Text | undefined {
+  const base: Text = isObj(t) ? { ...(t as Text) } : {};
+  const entry = setKey({ ...(base[locale] ?? {}) }, field, value);
+  if (empty(entry)) delete base[locale];
+  else base[locale] = entry;
+  return empty(base) ? undefined : base;
+}
+
+/** "0.1.9, 0.2.0" ⇄ ["0.1.9", "0.2.0"]. */
+export const splitList = (s: string) => s.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+
+export const VERSION_RE = /^v?[0-9]+(\.[0-9A-Za-z]+)*(-.+)?$/;
+
+/**
+ * `errors` block publishing: the SDK readers would drop those entries silently.
+ * `warnings` are allowed but worth a second look.
+ */
+export function problems(m: Obj): { errors: string[]; warnings: string[] } {
+  const out: string[] = [];
+  const warnings: string[] = [];
+  const version = (label: string, v: unknown) => {
+    if (v !== undefined && (typeof v !== 'string' || !VERSION_RE.test(v))) out.push(`${label}: "${String(v)}" is not a version like 1.4.2`);
+  };
+  if (isObj(m.platforms)) for (const [k, p] of Object.entries(m.platforms)) {
+    if (!isObj(p)) continue;
+    version(`${platformName(k)} minimum`, p.minimum);
+    version(`${platformName(k)} latest`, p.latest);
+    version(`${platformName(k)} minimum OS`, p.minOs);
+    if (typeof p.storeUrl === 'string' && p.storeUrl && !/^https?:\/\//.test(p.storeUrl)) out.push(`${platformName(k)} store link must start with https://`);
+  }
+  const ids = new Set<string>();
+  const checkId = (kind: string, i: number, id: unknown) => {
+    if (typeof id !== 'string' || !id.trim()) out.push(`${kind} ${i + 1} needs an id`);
+    else if (ids.has(`${kind}:${id}`)) out.push(`${kind} id "${id}" is used twice`);
+    else ids.add(`${kind}:${id}`);
+  };
+  if (Array.isArray(m.rules)) m.rules.forEach((r, i) => {
+    if (!isObj(r)) return;
+    checkId('Rule', i, r.id);
+    version(`Rule ${i + 1} target`, r.target);
+    if (!isObj(r.when) || Object.keys(r.when).length === 0) warnings.push(`Rule "${String(r.id ?? i + 1)}" has no condition, so it applies to every user`);
+  });
+  if (Array.isArray(m.notices)) m.notices.forEach((n, i) => {
+    if (!isObj(n)) return;
+    checkId('Notice', i, n.id);
+    if (!isObj(n.text) || Object.keys(n.text).length === 0) out.push(`Notice ${i + 1} has no text`);
+  });
+  return { errors: out, warnings };
+}

@@ -1,0 +1,57 @@
+import { describe, expect, it, vi } from 'vitest';
+import { renderToString as render } from 'react-dom/server';
+
+/** Server rendering separates adjacent text with <!-- -->; drop it so assertions read naturally. */
+const renderToString = (node: React.ReactNode) => render(node).replaceAll('<!-- -->', '');
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {} }) }));
+vi.mock('../src/app/p/[slug]/rules/actions', () => ({ publishManifest: vi.fn(), lookupAppStore: vi.fn() }));
+
+const { ManifestEditor } = await import('../src/app/p/[slug]/rules/manifest-editor');
+const { PlatformsSection } = await import('../src/app/p/[slug]/rules/form/platforms');
+const { RulesSection, NoticesSection } = await import('../src/app/p/[slug]/rules/form/rules');
+const { FeedbackSection, ReviewSection } = await import('../src/app/p/[slug]/rules/form/settings');
+const { ConditionEditor } = await import('../src/app/p/[slug]/rules/form/condition-editor');
+
+const manifest = {
+  schemaVersion: 1,
+  app: 'suitcase',
+  platforms: {
+    ios: { minimum: '0.1.0', latest: '0.2.0', storeUrl: 'https://apps.apple.com/app/id6836793095', skip: ['0.1.9'], message: { en: { title: 'Update available', body: 'New things' } } },
+    android: { latest: '0.3.0', storeUrl: 'https://play.google.com/store/apps/details?id=com.a.b' },
+  },
+  rules: [{ id: 'kill', outcome: 'block', when: { platform: 'ios', version: { eq: '0.1.4' } } }],
+  notices: [{ id: 'm', style: 'sheet', dismissible: false, text: { en: { title: 'Maintenance' } }, when: { window: { until: '2026-12-24T00:00:00Z' } } }],
+  feedback: { shake: true, kinds: ['bug', 'idea'] },
+  review: { cooldownDays: 90, moments: [{ id: 'export_done', minSessions: 3 }] },
+};
+const noop = () => {};
+
+describe('rules form renders', () => {
+  it('the editor with preview and history', () => {
+    const html = renderToString(
+      <ManifestEditor project="p" slug="suitcase" live={{ manifest, revision: 3, updated_at: '2026-12-22T10:00:00Z' }} history={[{ revision: 3, published_at: '2026-12-22T10:00:00Z', published_by: 'u', manifest }]} userId="u" members={{}} seen={{ ios: '0.2.1' }} />,
+    );
+    expect(html).toContain('Platforms &amp; stores');
+    expect(html).toContain('Publish revision 4');
+    expect(html).toContain('Try it: what does this user see?');
+    expect(html).toContain('en (fallback)');
+  });
+  it('platforms with store ids and the newest seen version', () => {
+    const html = renderToString(<PlatformsSection platforms={manifest.platforms} locale="de" seen={{ ios: '0.2.1' }} onChange={noop} />);
+    expect(html).toContain('6836793095');
+    expect(html).toContain('com.a.b');
+    expect(html).toContain('Newest seen in check-ins: 0.2.1');
+    expect(html).toContain('Not translated');
+    expect(html).toContain('+ macOS');
+  });
+  it('rules, notices, feedback, review and every condition kind', () => {
+    expect(renderToString(<RulesSection rules={manifest.rules} locale="en" platforms={['ios']} onChange={noop} />)).toContain('when iOS · version = 0.1.4');
+    expect(renderToString(<NoticesSection notices={manifest.notices} locale="en" platforms={['ios']} onChange={noop} />)).toContain('Maintenance');
+    expect(renderToString(<FeedbackSection value={manifest.feedback} platforms={[]} onChange={noop} />)).toContain('Shake to report');
+    expect(renderToString(<ReviewSection value={manifest.review} platforms={[]} onChange={noop} />)).toContain('export_done');
+    const all = { platform: ['ios', 'android'], version: { gte: '0.1.0', lt: '0.2.0' }, build: { in: [40, 41] }, os: { lt: '17' }, rollout: 25, region: ['AT'], installSource: ['testflight'], window: { from: '2026-12-01T00:00:00Z' }, facts: [{ fact: 'plan', in: ['pro'] }, { fact: 'beta', exists: false }], installAllowlist: ['a'.repeat(64)] };
+    const html = renderToString(<ConditionEditor value={all} platforms={['ios', 'android']} onChange={noop} />);
+    for (const label of ['Platform', 'App version', 'Build number', 'OS version', 'Rollout %', 'Country', 'Installed from', 'Date range', 'App value (fact)', 'Specific installs']) expect(html).toContain(label);
+  });
+});

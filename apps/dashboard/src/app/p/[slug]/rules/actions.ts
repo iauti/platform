@@ -43,3 +43,33 @@ export async function publishManifest(input: { project: string; slug: string; te
   revalidatePath(`/p/${input.slug}`, 'layout');
   return { ok: true, revision: data };
 }
+
+export type StoreLookup =
+  | { ok: true; name: string; version: string; minimumOs?: string; url: string; released?: string }
+  | { ok: false; error: string };
+
+/**
+ * What the App Store serves now, from Apple's public lookup API. Used to fill "latest" so it never
+ * points at a version people cannot download yet. Google Play has no public equivalent.
+ */
+export async function lookupAppStore(id: string): Promise<StoreLookup> {
+  const n = id.replace(/^id/i, '').trim();
+  if (!/^\d{6,12}$/.test(n)) return { ok: false, error: 'An App Store ID is 6–12 digits.' };
+  try {
+    const res = await fetch(`https://itunes.apple.com/lookup?id=${n}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return { ok: false, error: `App Store lookup failed (${res.status}).` };
+    const body = (await res.json()) as { resultCount: number; results: { trackName: string; version: string; minimumOsVersion?: string; trackViewUrl: string; currentVersionReleaseDate?: string }[] };
+    const app = body.results[0];
+    if (!app) return { ok: false, error: 'No app with that ID in the US store (it may be unreleased or not sold there).' };
+    return {
+      ok: true,
+      name: app.trackName,
+      version: app.version,
+      ...(app.minimumOsVersion ? { minimumOs: app.minimumOsVersion } : {}),
+      url: `https://apps.apple.com/app/id${n}`,
+      ...(app.currentVersionReleaseDate ? { released: app.currentVersionReleaseDate } : {}),
+    };
+  } catch (e) {
+    return { ok: false, error: `App Store lookup failed: ${(e as Error).message}` };
+  }
+}

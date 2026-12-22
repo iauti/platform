@@ -348,6 +348,10 @@ export type Database = {
         }[]
       }
       is_admin: { Args: never; Returns: boolean }
+      project_members: {
+        Args: { p_project: string }
+        Returns: { created_at: string; email: string; role: string; user_id: string }[]
+      }
       create_project: {
         Args: { p_name: string; p_slug: string }
         Returns: {
