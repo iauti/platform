@@ -38,8 +38,8 @@ await ops.review.moment('export_done');
 | [`@appops/plugin-sentry`](plugins/sentry) | Tag Sentry events with rules, link reports to crashes, mirror feedback |
 | [`@appops/plugin-supabase`](plugins/supabase) | Manifest, reports, threads, board and screenshots in your Supabase project |
 | [`@appops/plugin-firebase`](plugins/firebase) | Remote Config manifest, Firestore reports, Storage screenshots |
-| [Swift package](sdks/apple) | `AppOps`, `AppOpsReview`, `AppOpsSentry` — SPM (root `Package.swift`), CocoaPods `:git` |
-| [Android](sdks/android) | `dev.appops:core`, `:android`, `:review`, `:sentry` |
+| [Swift package](sdks/apple) | `AppOps`, `AppOpsReview`, `AppOpsSentry`, `AppOpsUI` — SPM (root `Package.swift`), CocoaPods `:git` |
+| [Android](sdks/android) | `dev.appops:core`, `:android`, `:review`, `:sentry`, `:ui` |
 
 ## Docs
 

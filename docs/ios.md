@@ -26,6 +26,7 @@ Or in `Package.swift`:
   .product(name: "AppOps", package: "appops"),
   .product(name: "AppOpsReview", package: "appops"),  // StoreKit review prompt
   .product(name: "AppOpsSentry", package: "appops"),  // optional Sentry glue
+  .product(name: "AppOpsUI", package: "appops"),      // optional ready-made SwiftUI prompts
 ]),
 ```
 
@@ -37,10 +38,31 @@ CocoaPods trunk is read-only, so AppOps is not published there. Install from git
 pod 'AppOps', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
 pod 'AppOps/Review', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
 pod 'AppOps/Sentry', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
+pod 'AppOps/UI', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
 ```
 
 With CocoaPods every subspec lands in one `AppOps` module, so `import AppOps` is enough.
-With SPM, also `import AppOpsReview` and `import AppOpsSentry`.
+With SPM, also `import AppOpsReview`, `import AppOpsSentry` and `import AppOpsUI`.
+
+## Ready-made UI (AppOpsUI)
+
+Optional. Skip it if you draw your own prompts: `ops.updates` and `ops.notices` give you
+everything, including `format` (spec §10) and `parseText` for formatted bodies.
+
+```swift
+import AppOpsUI
+
+ContentView()
+  .appOpsUpdatePrompt(ops, strings: myStrings)  // UpdatePromptStrings: your translations
+  .appOpsNotices(ops)
+```
+
+- Plain text that can be dismissed uses the system alert.
+- Formatted text (`format: "markdown"`) uses a sheet with native rendering: bold, italic, links and
+  lists through `AttributedString`, no third-party code. `AppOpsText(body, format:)` is the same
+  view for your own screens.
+- `required` and `block` cover the screen and cannot be dismissed. Notices that are not dismissible
+  show as sheets that cannot be swiped away.
 
 ## Quick start (SwiftUI)
 

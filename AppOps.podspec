@@ -37,6 +37,12 @@ Pod::Spec.new do |s|
     review.frameworks = 'StoreKit'
   end
 
+  s.subspec 'UI' do |ui|
+    ui.dependency 'AppOps/Core'
+    ui.source_files = 'sdks/apple/Sources/AppOpsUI/**/*.swift'
+    ui.frameworks = 'SwiftUI'
+  end
+
   s.subspec 'Sentry' do |sentry|
     sentry.dependency 'AppOps/Core'
     sentry.source_files = 'sdks/apple/Sources/AppOpsSentry/**/*.swift'

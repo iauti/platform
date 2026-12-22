@@ -12,6 +12,7 @@ Four artifacts, group `dev.appops`, version `0.1.0`:
 | `dev.appops:android` | App info from `PackageManager`, `SharedPreferencesStorage`, Play Store links. |
 | `dev.appops:review` | Google Play in-app review. The only module that pulls Play libraries. |
 | `dev.appops:sentry` | Sentry glue. No dependency on `io.sentry`; you pass three calls in. |
+| `dev.appops:ui` | Optional Compose UI: update prompt, notices, formatted text. Pulls Compose Material 3. |
 
 `core` needs only `kotlinx-coroutines-core` and `kotlinx-serialization-json`. `android` adds no
 Google Play Services. Min SDK 24.
@@ -37,8 +38,30 @@ dependencies {
     implementation("dev.appops:android:0.1.0")
     implementation("dev.appops:review:0.1.0")  // optional: Play in-app review
     implementation("dev.appops:sentry:0.1.0")  // optional: Sentry tags and feedback mirror
+    implementation("dev.appops:ui:0.1.0")      // optional: ready-made Compose prompts
 }
 ```
+
+### Ready-made UI (`dev.appops:ui`)
+
+Optional. Skip it if you draw your own prompts: `ops.updates.state` and `ops.notices.state` give
+you everything, including `format` (spec §10) and `parseText` for formatted bodies.
+
+```kotlin
+setContent {
+    AppTheme {
+        AppOpsNotices(ops) { AppContent() }          // banners above, sheet notices as dialogs
+        AppOpsUpdatePrompt(ops, strings = myStrings) // UpdatePromptStrings: your translations
+    }
+}
+```
+
+- Plain text that can be dismissed uses a Material `AlertDialog`.
+- Formatted text (`format: "markdown"`) uses a bottom sheet with native rendering: bold, italic,
+  links and lists through `AnnotatedString`, no third-party Markdown library. `AppOpsText(body,
+  format)` is the same composable for your own screens.
+- `required` and `block`, and notices that are not dismissible, show as full-screen dialogs that
+  cannot be dismissed.
 
 ## Quick start
 

@@ -1,5 +1,8 @@
-import AppOps
 import SwiftUI
+
+#if SWIFT_PACKAGE
+  import AppOps
+#endif
 
 /// The words the update prompt uses when the manifest gives none. Pass your own translations.
 public struct UpdatePromptStrings: Sendable {

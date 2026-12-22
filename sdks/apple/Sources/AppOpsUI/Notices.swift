@@ -1,5 +1,8 @@
-import AppOps
 import SwiftUI
+
+#if SWIFT_PACKAGE
+  import AppOps
+#endif
 
 extension View {
   /// Shows the active notices (spec §7):

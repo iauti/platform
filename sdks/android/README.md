@@ -1,6 +1,7 @@
 # AppOps Android / Kotlin SDK
 
-Modules: `:core` (pure Kotlin/JVM), `:android`, `:review` (Play In-App Review), `:sentry`.
+Modules: `:core` (pure Kotlin/JVM), `:android`, `:review` (Play In-App Review), `:sentry`,
+`:ui` (Compose prompts and formatted text).
 Docs: [docs/android.md](../../docs/android.md). Contract: [spec/README.md](../../spec/README.md).
 
 ```sh

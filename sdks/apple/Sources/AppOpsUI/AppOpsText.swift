@@ -1,5 +1,8 @@
-import AppOps
 import SwiftUI
+
+#if SWIFT_PACKAGE
+  import AppOps
+#endif
 
 /// A message body the way the manifest asks for it (spec §10): `plain` exactly as typed,
 /// `markdown` with bold, italic, links and lists. Links open through the environment's `openURL`.
