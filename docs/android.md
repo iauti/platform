@@ -4,15 +4,16 @@ The Kotlin SDK. It reads your manifest on launch and decides on the device:
 update outcome, notices, feedback form, review prompt. It follows [the spec](../spec/README.md)
 and passes every case in `spec/conformance`.
 
-Four artifacts, group `com.iautilabs.platform`, version `0.1.0`:
+Six artifacts, group `com.iautilabs.platform`, version `0.1.0`:
 
 | Artifact | What it is |
 |---|---|
 | `com.iautilabs.platform:core` | Pure Kotlin/JVM. Rules, plugin API, runtime, built-in plugins. |
+| `com.iautilabs.platform:cloud` | Pure Kotlin/JVM. `PlatformCloud(key)`: manifest, feedback, check-ins and reply threads from IAUTI Platform Cloud. |
 | `com.iautilabs.platform:android` | App info from `PackageManager`, `SharedPreferencesStorage`, Play Store links. |
 | `com.iautilabs.platform:review` | Google Play in-app review. The only module that pulls Play libraries. |
 | `com.iautilabs.platform:sentry` | Sentry glue. No dependency on `io.sentry`; you pass three calls in. |
-| `com.iautilabs.platform:ui` | Optional Compose UI: update prompt, notices, formatted text. Pulls Compose Material 3. |
+| `com.iautilabs.platform:ui` | Optional Compose UI: update prompt, notices, feedback form, formatted text. Pulls Compose Material 3. |
 
 `core` needs only `kotlinx-coroutines-core` and `kotlinx-serialization-json`. `android` adds no
 Google Play Services. Min SDK 24.
@@ -35,6 +36,7 @@ Then:
 ```kotlin
 dependencies {
     implementation("com.iautilabs.platform:core:0.1.0")
+    implementation("com.iautilabs.platform:cloud:0.1.0")   // IAUTI Platform Cloud (or your own server)
     implementation("com.iautilabs.platform:android:0.1.0")
     implementation("com.iautilabs.platform:review:0.1.0")  // optional: Play in-app review
     implementation("com.iautilabs.platform:sentry:0.1.0")  // optional: Sentry tags and feedback mirror
@@ -62,6 +64,11 @@ setContent {
   format)` is the same composable for your own screens.
 - `required` and `block`, and notices that are not dismissible, show as full-screen dialogs that
   cannot be dismissed.
+- `FeedbackForm(platform, screenshot = shot, onDone = { close() })` is a ready-made feedback form:
+  kind chips, message, email as the manifest asks for it, an "Attach screenshot" switch and
+  everything else that will be sent. Take the screenshot before you show it:
+  `Screenshot.capture(activity)` (`com.iautilabs.platform:android`). `FeedbackFormStrings` holds
+  its words.
 
 ## Quick start
 
@@ -74,21 +81,63 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        val storage = SharedPreferencesStorage(this)
         platform = IautiPlatform.builder(app = "suitcase", info = AndroidPlatform.info(this))
-            .use(StaticConfig("https://cdn.example.com/suitcase.json"))
-            .use(SharedPreferencesStorage(this))
-            .use(WebhookSink("https://example.com/feedback", headers = mapOf("Authorization" to "Bearer …")))
+            .use(storage)
+            .use(PlatformCloud(key = "ipk_…", storage = storage))  // manifest, feedback, check-ins
             .use(playReviewPlugin { currentActivity })   // from com.iautilabs.platform:review
             .facts { factsOf("plan" to billing.plan()) }  // optional, 300 ms budget
             .build()
 
-        ProcessLifecycleOwner.get().lifecycleScope.launch { platform.start() }
+        // On launch and on every return to the foreground: fresh manifest, check-in, queue.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                owner.lifecycleScope.launch { platform.start() }
+            }
+        })
     }
 }
 ```
 
-`currentActivity` is yours to track (an `ActivityLifecycleCallbacks` that keeps the resumed one).
-Call `platform.updates.check()` on resume if you want a fresh outcome during long sessions.
+Not on IAUTI Platform Cloud? Use `StaticConfig(url)` for the manifest and `WebhookSink(url)` for
+feedback instead of `PlatformCloud`. `currentActivity` is yours to track (an
+`ActivityLifecycleCallbacks` that keeps the resumed one). `start()` is safe to call again; sessions
+are counted once per instance.
+
+### IAUTI Platform Cloud, `identify` and check-ins
+
+`PlatformCloud(key)` fills three ports with one public key (`ipk_…`; keys from before the rename
+start with `aop_` and still work). It ships inside the app like a Sentry DSN.
+
+- **Manifest**: `GET /v1/manifest` with `If-None-Match`. The last manifest and its ETag are kept in
+  the `storage` you pass, so after a relaunch a 304 costs a few bytes. Offline, the runtime keeps
+  its cached manifest.
+- **Feedback**: `POST /v1/reports` with the report and, next to it, the install id. Screenshots go
+  as base64 (up to 3 × 5 MB). The queue retries 408, 429, 5xx and network errors
+  (`RetryableException`); other statuses are final (`CloudRejectedException`).
+- **Check-ins** (spec §12): after `start()`, after `updates.check()`, when the final update
+  decision changes and after `identify`. An unchanged check-in is skipped for 12 h
+  (`builder.presenceInterval(ms)`). A failed one is not queued; the next start sends a fresh one.
+
+```kotlin
+// after sign-in
+platform.identify(userId = user.id, traits = mapOf("plan" to "pro"))
+// when the FCM token arrives
+platform.identify(pushToken = token)
+// on sign-out: the install stays counted, anonymously
+platform.resetIdentity()
+```
+
+`userId` and `pushToken` replace, `traits` merge (strings, numbers, booleans). The identity is
+stored on the device and sent with every check-in. `platform.presenceSnapshot()` returns what
+the next check-in would send. In tests, `platform.awaitBackgroundCheckIn()` waits for the one
+`start()` sent.
+
+Leave pieces out with `PlatformCloud(key, config = false)` (keep Firebase Remote Config for the
+manifest) or `presence = false`. Self-hosted: `PlatformCloud(key, host = "https://…/functions/v1/platform-api")`.
+Replies to a report: `cloud.messages(threadToken)` and `cloud.reply(threadToken, body)`, with the
+token from `SubmitResult.Queued.threadToken`. Networking is `HttpURLConnection` without its cache;
+pass `transport = HttpTransport { … }` to use OkHttp.
 
 ### Compose: block, nudge, notices
 
@@ -214,6 +263,7 @@ whether the sheet really appears.
 
 | Plugin | Port | Notes |
 |---|---|---|
+| `PlatformCloud(key, host, config, feedback, presence, storage, transport)` | `ConfigSource`, `FeedbackSink`, `PresenceSink` | `com.iautilabs.platform:cloud`. IAUTI Platform Cloud or a self-hosted server. |
 | `StaticConfig(url, headers)` | `ConfigSource` | `HttpURLConnection`. Sends `If-None-Match`; a 304 keeps the cache. Sends nothing about the user. |
 | `BundledConfig(json)` | `ConfigSource` | A manifest in the app. For tests, previews, or offline-only apps. |
 | `WebhookSink(url, headers)` | `FeedbackSink` | POSTs the spec §11 JSON. `Idempotency-Key` = report id. 408/429/5xx/network retry; other 4xx are permanent. |
@@ -223,8 +273,10 @@ whether the sheet really appears.
 | `sentryPlugin(...)` | hooks, context, sink | `com.iautilabs.platform:sentry`. See below. |
 
 `AndroidPlatform.info(context)` fills `AppInfo`: `versionName`, `versionCode`, `Build.VERSION.RELEASE`,
-locale and region, and the install source (`dev` for debuggable builds, `play` when
-`com.android.vending` installed it, `sideload` otherwise).
+locale and region, and the install source: `dev` for debuggable builds, otherwise
+`AndroidPlatform.installSourceFromInstaller(installer)`: `play` for `com.android.vending`,
+`sideload` for no installer or the system package installer, `unknown` for other stores (the same
+mapping as the React Native SDK).
 
 `PlayStoreUrl.web(packageName)` gives the `storeUrl` for your manifest.
 `PlayStoreUrl.open(context, url)` opens the Play app, or the browser.
@@ -239,6 +291,7 @@ A plugin is a `Plugin` with a name, an `apiVersion` (now `1`) and any of these:
 | `storeVersionSource` | `StoreVersionSource` | last wins |
 | `reviewPresenter` | `ReviewPresenter` | last wins |
 | `storage` | `KeyValueStorage` | last wins |
+| `presence` | `PresenceSink` | last wins |
 | `feedbackSinks` | `FeedbackSink` | all kept; the first is the primary |
 | `facts` | `suspend () -> Facts` | all run, merged in order |
 | `reportContext` | `suspend () -> Map<String, String>` | all run, merged in order |

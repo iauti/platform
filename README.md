@@ -38,8 +38,8 @@ await ops.review.moment('export_done');
 | [`@iauti/platform-sentry`](plugins/sentry) | Tag Sentry events with rules, link reports to crashes, mirror feedback |
 | [`@iauti/platform-supabase`](plugins/supabase) | Manifest, reports, threads, board and screenshots in your Supabase project |
 | [`@iauti/platform-firebase`](plugins/firebase) | Remote Config manifest, Firestore reports, Storage screenshots |
-| [Swift package](sdks/apple) | `IautiPlatform`, `IautiPlatformReview`, `IautiPlatformSentry`, `IautiPlatformUI` — SPM (root `Package.swift`), CocoaPods `:git` |
-| [Android](sdks/android) | `com.iautilabs.platform:core`, `:android`, `:review`, `:sentry`, `:ui` |
+| [Swift package](sdks/apple) | `IautiPlatform`, `IautiPlatformCloud`, `IautiPlatformReview`, `IautiPlatformSentry`, `IautiPlatformUI` — SPM (root `Package.swift`), CocoaPods `:git` |
+| [Android](sdks/android) | `com.iautilabs.platform:core`, `:cloud`, `:android`, `:review`, `:sentry`, `:ui` |
 
 ## Docs
 

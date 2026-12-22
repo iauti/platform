@@ -1,11 +1,11 @@
 # IAUTI Platform Android / Kotlin SDK
 
-Modules: `:core` (pure Kotlin/JVM), `:android`, `:review` (Play In-App Review), `:sentry`,
-`:ui` (Compose prompts and formatted text).
+Modules: `:core` (pure Kotlin/JVM), `:cloud` (IAUTI Platform Cloud client, JVM), `:android`, `:review` (Play In-App Review), `:sentry`,
+`:ui` (Compose prompts, feedback form and formatted text).
 Docs: [docs/android.md](../../docs/android.md). Contract: [spec/README.md](../../spec/README.md).
 
 ```sh
-./gradlew :core:test :sentry:test        # conformance + runtime tests (JVM)
+./gradlew :core:test :cloud:test :sentry:test   # conformance + runtime + cloud tests (JVM)
 ./gradlew :android:assembleRelease :review:assembleRelease
 ./gradlew publishToMavenLocal            # com.iautilabs.platform:*:0.1.0, not on Maven Central yet
 ```

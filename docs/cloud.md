@@ -36,7 +36,7 @@ build, OS, locale, the update outcome, the identity) or when the last one is old
 (`createPlatform({ presenceIntervalMs })`). It is one small POST, fire-and-forget: failures are
 retried on the next start or refresh and never surface to the user.
 
-A check-in holds:
+A check-in holds (spec §12):
 
 - `installId`: a random UUID the SDK made on first launch. Not the IDFA/advertising id, not a
   device id; deleting the app makes a new one.
@@ -75,9 +75,32 @@ Mention them in your privacy policy, keep traits short and non-sensitive, and ca
 
 ## Swift and Kotlin
 
-`identify` and check-ins are in the TypeScript SDK first. The Swift and Kotlin SDKs get the same
-API (`identify`, `resetIdentity`, `checkIn`, a `PresenceSink` port and a `PlatformCloud` plugin)
-next; until then, native apps can post the same JSON to `/v1/check-in` themselves.
+The native SDKs have the same client and the same check-in rules (spec §12, shared conformance
+cases):
+
+```swift
+// Swift: product IautiPlatformCloud (CocoaPods: IautiPlatform/Cloud)
+let ops = IautiPlatform(app: "suitcase").use(PlatformCloud(key: "ipk_…"))
+await ops.start()
+await ops.identify(userId: user.id, traits: ["plan": "pro"], pushToken: apnsToken)
+```
+
+```kotlin
+// Kotlin: com.iautilabs.platform:cloud
+val storage = SharedPreferencesStorage(context)
+val platform = IautiPlatform.builder("suitcase", AndroidPlatform.info(context))
+    .use(storage)
+    .use(PlatformCloud(key = "ipk_…", storage = storage))
+    .build()
+platform.start()
+platform.identify(userId = user.id, traits = mapOf("plan" to "pro"), pushToken = fcmToken)
+```
+
+Both keep the manifest's ETag on the device, send the install id next to each report, detect the
+install source (StoreKit's `AppTransaction` environment on Apple platforms, the installer package
+on Android) and come with a ready-made feedback form (`.platformFeedback(ops, isPresented:)` in
+IautiPlatformUI, `FeedbackForm(platform)` in `com.iautilabs.platform:ui`). See [ios.md](ios.md)
+and [android.md](android.md).
 
 ## HTTP API
 

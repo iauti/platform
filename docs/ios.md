@@ -24,6 +24,7 @@ Or in `Package.swift`:
 // …
 .target(name: "MyApp", dependencies: [
   .product(name: "IautiPlatform", package: "platform"),
+  .product(name: "IautiPlatformCloud", package: "platform"),   // IAUTI Platform Cloud: manifest, feedback, check-ins
   .product(name: "IautiPlatformReview", package: "platform"),  // StoreKit review prompt
   .product(name: "IautiPlatformSentry", package: "platform"),  // optional Sentry glue
   .product(name: "IautiPlatformUI", package: "platform"),      // optional ready-made SwiftUI prompts
@@ -36,13 +37,15 @@ CocoaPods trunk is read-only, so IAUTI Platform is not published there. Install 
 
 ```ruby
 pod 'IautiPlatform', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.1.0'
+pod 'IautiPlatform/Cloud', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.1.0'
 pod 'IautiPlatform/Review', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.1.0'
 pod 'IautiPlatform/Sentry', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.1.0'
 pod 'IautiPlatform/UI', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.1.0'
 ```
 
 With CocoaPods every subspec lands in one `IautiPlatform` module, so `import IautiPlatform` is enough.
-With SPM, also `import IautiPlatformReview`, `import IautiPlatformSentry` and `import IautiPlatformUI`.
+With SPM, also `import IautiPlatformCloud`, `import IautiPlatformReview`, `import IautiPlatformSentry`
+and `import IautiPlatformUI`.
 
 ## Ready-made UI (IautiPlatformUI)
 
@@ -63,27 +66,36 @@ ContentView()
   view for your own screens.
 - `required` and `block` cover the screen and cannot be dismissed. Notices that are not dismissible
   show as sheets that cannot be swiped away.
+- `.platformFeedback(ops, isPresented: $showFeedback)` takes a screenshot of the current screen and
+  shows `PlatformFeedbackForm` in a sheet: kind, message, email as the manifest asks for it, an
+  "Attach screenshot" switch and everything else that will be sent. `FeedbackFormStrings` holds
+  its words. Use `PlatformFeedbackForm(ops:screenshot:onDone:)` directly to place it yourself, and
+  `PlatformScreenshot.capture()` to take the screenshot before you present it.
 
 ## Quick start (SwiftUI)
 
 ```swift
 import IautiPlatform
+import IautiPlatformCloud
 import IautiPlatformReview
 import SwiftUI
 
 @main
 struct SuitcaseApp: App {
   @StateObject private var ops = IautiPlatform(app: "suitcase")
-    .use(StaticConfig(url: URL(string: "https://cdn.example.com/suitcase.json")!))
+    .use(PlatformCloud(key: "ipk_…"))   // manifest, feedback and check-ins; the key is in the dashboard
     .use(ITunesLookup())
-    .use(WebhookSink(url: URL(string: "https://example.com/feedback")!))
     .use(StoreKitReview())
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some Scene {
     WindowGroup {
       RootView()
         .environmentObject(ops)
         .task { await ops.start() }
+        .onChange(of: scenePhase) { phase in
+          if phase == .active { Task { await ops.refresh() } }  // fresh manifest, check-in, queue
+        }
     }
   }
 }
@@ -132,6 +144,9 @@ struct RootView: View {
 }
 ```
 
+Not on IAUTI Platform Cloud? Use `StaticConfig(url:)` for the manifest and `WebhookSink(url:)`
+for feedback instead of `PlatformCloud`; everything else stays the same.
+
 `shouldShowBanner` waits for `start()` to finish, so a recommended prompt shows the freshest text
 of this launch; required and block show at once from the cached manifest. "Later" hides that
 prompt until its rule, target or text changes (spec §6.1): show a one-time alert once per
@@ -146,7 +161,42 @@ nothing is shown (`reason: .noManifest`).
 `IautiPlatform` is a `@MainActor` class. `ops.state` is readable synchronously. Observe it with
 `ObservableObject` (SwiftUI), `ops.states()` (an `AsyncStream`) or `ops.onChange { … }`.
 
+### IAUTI Platform Cloud, `identify` and check-ins
+
+`PlatformCloud(key:)` fills three ports with one public key (`ipk_…`; keys from before the rename
+start with `aop_` and still work). It ships inside the app like a Sentry DSN.
+
+- **Manifest**: `GET /v1/manifest` with `If-None-Match`. The last manifest and its ETag are kept
+  (in `UserDefaults`, or the `storage:` you pass), so after a relaunch a `304` costs a few bytes.
+  Offline, the runtime keeps its cached manifest.
+- **Feedback**: `POST /v1/reports` with the report and, next to it, the install id. Screenshots go
+  as base64 (up to 3 × 5 MB). The offline queue retries 408, 429, 5xx and network errors.
+- **Check-ins** (spec §12): after `start()`, after `refresh()`, when the final update decision
+  changes and after `identify`. An unchanged check-in is skipped for 12 h
+  (`IautiPlatform(app:presenceInterval:)`). A failed one is not queued; the next refresh sends a
+  fresh one.
+
+```swift
+// after sign-in
+await ops.identify(userId: user.id, traits: ["plan": "pro"])
+// when the APNs token arrives
+await ops.identify(pushToken: token.map { String(format: "%02x", $0) }.joined())
+// on sign-out: the install stays counted, anonymously
+await ops.resetIdentity()
+```
+
+`userId` and `pushToken` replace, `traits` merge. The identity is stored on the device and sent
+with every check-in. `ops.presenceSnapshot()` returns what the next check-in would send.
+
+Leave pieces out with `PlatformCloud(key:config:feedback:presence:)`, e.g. `config: false` to keep
+Firebase Remote Config for the manifest. Self-hosted: `PlatformCloud(key:host:)`. Replies to a
+report: `cloud.messages(threadToken:)` and `cloud.reply(threadToken:body:)`, with the token from
+`SubmitResult.sent`.
+
 ### Feedback form
+
+`.platformFeedback(ops, isPresented:)` from IautiPlatformUI is the ready-made form. To build your
+own:
 
 ```swift
 struct FeedbackForm: View {
@@ -222,6 +272,7 @@ ops.use(Plugin(name: "plan", facts: [{ ["plan": await Store.currentPlan()] }])) 
 
 | Plugin | Port | What it does |
 |---|---|---|
+| `PlatformCloud(key:host:config:feedback:presence:storage:transport:)` (IautiPlatformCloud) | config, feedback sink, presence | IAUTI Platform Cloud or a self-hosted server: manifest with ETag revalidation, reports with screenshots, check-ins, reply threads. |
 | `StaticConfig(url:session:)` | config | GETs the manifest from any URL. Sends `If-None-Match` with the last ETag seen in this process; `304` keeps the cache. |
 | `BundledConfig(data:)`, `BundledConfig(resource:bundle:)` | config | A manifest inside the app. For offline apps, previews and tests. |
 | `WebhookSink(url:headers:name:acceptsAttachments:session:)` | feedback sink | POSTs each report as spec §11 JSON with `Idempotency-Key: <report id>`. 2xx is success (a `{"threadToken": "…"}` body is read). 408, 429 and 5xx are retried; other statuses give up. |
@@ -233,7 +284,8 @@ ops.use(Plugin(name: "plan", facts: [{ ["plan": await Store.currentPlan()] }])) 
 
 Rules for combining plugins:
 
-- `config`, `storeVersion`, `reviewPresenter` and `storage` are single-claim: the last `use()` wins.
+- `config`, `storeVersion`, `reviewPresenter`, `storage` and `presence` are single-claim: the last
+  `use()` wins.
 - Feedback sinks add up. The first is the **primary**: a report counts as sent when the primary
   accepts it. The others are mirrors, tried best effort (3 attempts).
 - Facts providers, report context providers and hooks add up.
@@ -352,7 +404,11 @@ to only tag and link. Check the exact Sentry calls against the sentry-cocoa vers
 
 `AppInfo.detectInstallSource()` is a heuristic: `dev` for DEBUG builds and the simulator,
 `testflight` when the App Store receipt file is named `sandboxReceipt`, otherwise `appstore`.
-Override it when you know better:
+When you let the SDK build `info` (`IautiPlatform(app:)`), it also asks StoreKit in the background
+after `start()` (`AppInfo.resolveInstallSource()`, iOS 16 / macOS 13 / tvOS 16): the
+`AppTransaction` environment `sandbox` is `testflight`, `production` is `appstore`, `xcode` is
+`dev`. The answer is kept, so later launches evaluate rules with it from the start. Override it
+when you know better:
 
 ```swift
 var info = AppInfo.current(app: "suitcase")
