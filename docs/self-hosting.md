@@ -8,7 +8,9 @@ machines with [self-hosted Supabase](https://supabase.com/docs/guides/self-hosti
 server/
   supabase/migrations/        schemas `ops` (data, dashboard functions) and `ops_api` (app API)
   supabase/functions/platform-api/   the HTTP API apps talk to
-  supabase/config.toml        exposed schemas, verify_jwt = false for platform-api
+  supabase/functions/billing/        plans: Stripe Checkout, Customer Portal, webhook (optional)
+  supabase/functions/_shared/        shared wiring + generated copies of packages/{billing,mail,notifications}
+  supabase/config.toml        exposed schemas, verify_jwt = false for platform-api and billing
   scripts/bootstrap.sh        install into a project (re-runnable)
   scripts/create-project.sh   add an app, print its public key
 apps/dashboard/               the web dashboard (Next.js), points at the same project
@@ -24,6 +26,10 @@ touching its tables:
   projects. `anon` has no access to the schema at all.
 - **`ops_api`**: the functions the edge function calls (`manifest`, `check_in`,
   `submit_report`, `thread`, `thread_reply`). Executable by `service_role` only.
+- **Plans**: `ops.accounts` (one billing account per owner, Free by default) and the limits in
+  [architecture](architecture.md#what-is-enforced-where). Running your own instance without billing:
+  `alter table ops.accounts alter column plan set default 'pro'; update ops.accounts set plan = 'pro';`
+  and skip deploying `billing`.
 - Storage bucket **`appops-attachments`** (private): screenshots under `<project id>/<report id>/`.
   The name predates the rename to IAUTI Platform; buckets cannot be renamed, so it stays.
 

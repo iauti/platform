@@ -47,7 +47,14 @@ supabase gen types typescript --project-id vrikczqbetcgztgczzlt --schema ops > s
 | `/p/<slug>` | Versions: tiles, daily active by version, `version_breakdown` table, CSV export of reachable installs below latest (`/p/<slug>/export`) |
 | `/p/<slug>/feedback` | inbox by status; `/feedback/<id>`: thread, reply (`reply`), status, attachments via signed URLs |
 | `/p/<slug>/rules` | live manifest editor, `publish_manifest` with conflict handling, history, public key + SDK snippet |
-| `/p/<slug>/settings` | rename, slug, public key, members |
+| `/p/<slug>/billing` | plan of the account that owns the app, usage against it, Upgrade (Stripe Checkout) and Manage billing (Customer Portal) through the `billing` edge function |
+| `/p/<slug>/settings` | rename, slug, public key, your email notifications (new feedback, replies), members |
+
+Plans come from `@iauti/platform-billing` (see [docs/architecture.md](../../docs/architecture.md)):
+Free limits the history to 30 days (feedback, versions), `/new` explains the one-app limit
+(`create_app` enforces it), and every project page warns near or over the monthly-install limit.
+Billing actions forward the user's access token to the edge function; the dashboard holds no
+Stripe key and no service-role key.
 
 Range (`24h|7d|30d|90d`) and platform (`all|ios|android`) filters live in the URL. "Latest" per
 platform is the manifest's `platforms.<p>.latest`, or the newest version seen when it is not set.

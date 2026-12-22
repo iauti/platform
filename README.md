@@ -50,6 +50,7 @@ await ops.review.moment('export_done');
 - Plugins: [write your own](docs/plugins/writing-plugins.md) · [ports reference](docs/plugins/ports.md) ·
   [built-in](docs/plugins/builtin.md) · [Sentry](docs/plugins/sentry.md) · [Supabase](docs/plugins/supabase.md) ·
   [Firebase](docs/plugins/firebase.md)
+- [Server architecture](docs/architecture.md): billing, mail and notifications as ports, adapters and fakes
 - [Spec](spec/README.md): the contract every SDK implements, with [conformance cases](spec/conformance)
 
 ## Develop
