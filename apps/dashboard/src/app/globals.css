@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Plus Jakarta Sans, served from this app (no font fetch at build time). */
+@import '@fontsource-variable/plus-jakarta-sans';
 /* Every colour, radius, size and font: change them in packages/theme/src/tokens.ts. */
 @import '@iauti/platform-theme/theme.css';
 @import '@iauti/platform-editor/text.css';

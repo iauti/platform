@@ -79,7 +79,7 @@
   --shadow-menu: 0 12px 32px rgba(14, 14, 20, 0.12), 0 2px 6px rgba(14, 14, 20, 0.06);
   --shadow-selected-row: inset 3px 0 0 #6624FF;
 
-  --font-sans: var(--font-jakarta), 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 

@@ -114,11 +114,11 @@ export const shadows = {
 } as const;
 
 /**
- * Plus Jakarta Sans comes from next/font as `--font-jakarta` (set on <html>); the rest is the
- * fallback while it loads or where it is not set up.
+ * Plus Jakarta Sans, self-hosted from @fontsource-variable/plus-jakarta-sans (the app imports its
+ * CSS, so builds need no network); the rest is the fallback while it loads.
  */
 export const fonts = {
-  sans: "var(--font-jakarta), 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  sans: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
   mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
 } as const;
 
