@@ -44,11 +44,17 @@ private struct BlockView: View {
     }
   }
 
+  /// Every marker sits in a cell as wide as the longest one ("10." in a list that reaches 10),
+  /// trailing-aligned, so the item texts start on one line ("1." and "2." alike).
   private func list(_ items: [[TextInline]], marker: @escaping (Int) -> String) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
+    let widest = items.indices.map(marker).max { $0.count < $1.count } ?? ""
+    return VStack(alignment: .leading, spacing: 4) {
       ForEach(Array(items.enumerated()), id: \.offset) { index, item in
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-          Text(verbatim: marker(index)).monospacedDigit()
+          ZStack(alignment: .trailing) {
+            Text(verbatim: widest).monospacedDigit().hidden().accessibilityHidden(true)
+            Text(verbatim: marker(index)).monospacedDigit()
+          }
           Text(attributed(item))
         }
       }

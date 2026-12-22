@@ -18,6 +18,9 @@ export interface PlatformTextProps {
 const underline: TextStyle = { textDecorationLine: 'underline' };
 const bold: TextStyle = { fontWeight: '700' };
 const italic: TextStyle = { fontStyle: 'italic' };
+const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
+const hidden: TextStyle = { opacity: 0 };
+const markerOverlay: TextStyle = { position: 'absolute', top: 0, right: 0, textAlign: 'right' };
 
 /**
  * A message body the way the manifest asks for it: plain as typed, or formatted (bold, italic,
@@ -39,16 +42,26 @@ export function PlatformText({ source, format = 'plain', style, linkStyle, gap =
       );
     });
 
-  const list = (items: TextInline[][], marker: (i: number) => string, key: number) => (
-    <View key={key} style={{ gap: gap / 2 }}>
-      {items.map((item, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 6 }}>
-          <Text style={style}>{marker(i)}</Text>
-          <Text style={[{ flexShrink: 1 }, style]}>{inline(item)}</Text>
-        </View>
-      ))}
-    </View>
-  );
+  // Every marker sits in a cell as wide as the longest one ("10." in a list that reaches 10),
+  // right-aligned with tabular digits, so the item texts start on one line ("1." and "2." alike).
+  const list = (items: TextInline[][], marker: (i: number) => string, key: number) => {
+    const widest = items.map((_, i) => marker(i)).reduce((a, b) => (b.length > a.length ? b : a), '');
+    return (
+      <View key={key} style={{ gap: gap / 2 }}>
+        {items.map((item, i) => (
+          <View key={i} style={{ flexDirection: 'row', gap: 6 }}>
+            <View>
+              <Text style={[style, tabular, hidden]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {widest}
+              </Text>
+              <Text style={[style, tabular, markerOverlay]}>{marker(i)}</Text>
+            </View>
+            <Text style={[{ flexShrink: 1 }, style]}>{inline(item)}</Text>
+          </View>
+        ))}
+      </View>
+    );
+  };
 
   const block = (b: TextBlock, key: number) =>
     'p' in b ? (

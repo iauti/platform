@@ -1,14 +1,18 @@
 package com.iautilabs.platform.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -53,12 +57,21 @@ public fun PlatformText(
     }
 }
 
+/**
+ * Every marker sits in a cell as wide as the longest one ("10." in a list that reaches 10),
+ * end-aligned with tabular digits, so the item texts start on one line ("1." and "2." alike).
+ */
 @Composable
 private fun ListBlock(items: List<List<TextInline>>, linkColor: Color, style: TextStyle, marker: (Int) -> String) {
+    val markerStyle = style.copy(fontFeatureSettings = "tnum")
+    val widest = items.indices.map(marker).maxByOrNull { it.length }.orEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.forEachIndexed { index, item ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(marker(index), style = style)
+                Box(contentAlignment = Alignment.TopEnd) {
+                    Text(widest, Modifier.alpha(0f).clearAndSetSemantics {}, style = markerStyle)
+                    Text(marker(index), style = markerStyle)
+                }
                 Text(formattedString(item, linkColor), style = style)
             }
         }
