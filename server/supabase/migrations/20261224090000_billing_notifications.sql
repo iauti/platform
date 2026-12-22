@@ -316,9 +316,11 @@ begin
 end $$;
 
 -- Members of a project with their emails and saved preferences (null = default on).
+-- SECURITY DEFINER: service_role has no SELECT on auth.users (checked on the live project);
+-- execute stays service_role only (revoked from public/anon/authenticated below).
 create or replace function ops_api.notification_project(p_project uuid)
 returns table (project_name text, project_slug text, user_id uuid, email text, feedback boolean, replies boolean)
-language sql stable set search_path = '' as $$
+language sql stable security definer set search_path = '' as $$
   select p.name, p.slug, m.user_id, u.email::text, np.feedback, np.replies
   from ops.projects p
   join ops.members m on m.project_id = p.id
@@ -331,7 +333,7 @@ $$;
 -- The account owner's email and one of its projects (for the billing link).
 create or replace function ops_api.notification_account(p_account uuid)
 returns table (owner_id uuid, email text, project_slug text)
-language sql stable set search_path = '' as $$
+language sql stable security definer set search_path = '' as $$
   select a.owner_id, u.email::text,
     (select p.slug from ops.projects p where p.account_id = a.id order by p.created_at limit 1)
   from ops.accounts a join auth.users u on u.id = a.owner_id
