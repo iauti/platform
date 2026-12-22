@@ -98,3 +98,42 @@ public struct AppInfo: Sendable, Hashable {
     #endif
   }
 }
+
+#if canImport(StoreKit)
+  import StoreKit
+#endif
+
+extension AppInfo {
+  /// Asks StoreKit where this build came from: `dev` (Xcode, DEBUG, simulator), `testflight`
+  /// (sandbox: TestFlight and App Review) or `appstore` (production). `nil` when StoreKit cannot
+  /// tell (iOS 15, macOS 12, Developer ID Mac apps, no App Store account): keep the heuristic.
+  /// The runtime calls it in the background after `start()` when you did not pass `info`.
+  public static func resolveInstallSource() async -> String? {
+    #if DEBUG || targetEnvironment(simulator)
+      return "dev"
+    #elseif canImport(StoreKit) && !os(watchOS)
+      guard #available(iOS 16, macOS 13, tvOS 16, visionOS 1, *) else { return nil }
+      guard let result = try? await AppTransaction.shared else { return nil }
+      let environment: AppStore.Environment
+      switch result {
+      case .verified(let t): environment = t.environment
+      case .unverified(let t, _): environment = t.environment
+      }
+      return installSource(for: environment)
+    #else
+      return nil
+    #endif
+  }
+
+  #if canImport(StoreKit) && !os(watchOS)
+    @available(iOS 16, macOS 13, tvOS 16, visionOS 1, *)
+    static func installSource(for environment: AppStore.Environment) -> String? {
+      switch environment {
+      case .production: "appstore"
+      case .sandbox: "testflight"
+      case .xcode: "dev"
+      default: nil
+      }
+    }
+  #endif
+}

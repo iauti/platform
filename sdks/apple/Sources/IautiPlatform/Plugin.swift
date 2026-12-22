@@ -24,12 +24,29 @@ public struct SinkResult: Sendable, Hashable {
   public init(threadToken: String? = nil) { self.threadToken = threadToken }
 }
 
+/// What the runtime knows about the sender, kept out of the report itself (the user does not see
+/// it in the preview).
+public struct SinkMeta: Sendable, Hashable {
+  /// The same random install id check-ins send, so a backend can link the report to its install.
+  public var installId: String?
+  public init(installId: String? = nil) { self.installId = installId }
+}
+
 /// Receives feedback reports. Throw `PlatformError.retryable` to be retried later and
 /// `PlatformError.permanent` to give up. Treat `report.id` as an idempotency key.
 public protocol FeedbackSink: Sendable {
   var name: String { get }
   var acceptsAttachments: Bool { get }
   func submit(_ report: FeedbackReport) async throws -> SinkResult
+  /// What the queue calls. Implement it when the sink wants the install id; the default
+  /// forwards to `submit(_:)`.
+  func submit(_ report: FeedbackReport, meta: SinkMeta) async throws -> SinkResult
+}
+
+extension FeedbackSink {
+  public func submit(_ report: FeedbackReport, meta: SinkMeta) async throws -> SinkResult {
+    try await submit(report)
+  }
 }
 
 /// Looks up the version the store serves now, so the SDK never asks for an update the store
@@ -124,7 +141,7 @@ public protocol PlatformPlugin: Sendable {
 
 /// A bundle of ports, providers and hooks.
 ///
-/// Single-claim ports (`config`, `storeVersion`, `reviewPresenter`, `storage`): the last `use()`
+/// Single-claim ports (`config`, `storeVersion`, `reviewPresenter`, `storage`, `presence`): the last `use()`
 /// wins. Feedback sinks add up: the first one is the primary, the rest are mirrors.
 public struct Plugin: PlatformPlugin {
   /// The plugin API this SDK speaks. Plugins asking for a higher version are refused.
@@ -137,6 +154,8 @@ public struct Plugin: PlatformPlugin {
   public var storeVersion: (any StoreVersionSource)?
   public var reviewPresenter: (any ReviewPresenter)?
   public var storage: (any KeyValueStorage)?
+  /// Receives check-ins (spec §12).
+  public var presence: (any PresenceSink)?
   public var facts: [FactsProvider]
   public var reportContext: [ReportContextProvider]
   public var hooks: Hooks
@@ -149,6 +168,7 @@ public struct Plugin: PlatformPlugin {
     storeVersion: (any StoreVersionSource)? = nil,
     reviewPresenter: (any ReviewPresenter)? = nil,
     storage: (any KeyValueStorage)? = nil,
+    presence: (any PresenceSink)? = nil,
     facts: [FactsProvider] = [],
     reportContext: [ReportContextProvider] = [],
     hooks: Hooks = Hooks()
@@ -160,6 +180,7 @@ public struct Plugin: PlatformPlugin {
     self.storeVersion = storeVersion
     self.reviewPresenter = reviewPresenter
     self.storage = storage
+    self.presence = presence
     self.facts = facts
     self.reportContext = reportContext
     self.hooks = hooks

@@ -35,6 +35,9 @@ public final class IautiPlatform {
   public static let factsTimeout: Double = 0.3
   public static let storeTimeout: Double = 1.5
   public static let sinkTimeout: Double = 30
+  public static let presenceTimeout: Double = 10
+  /// Spec §12: an unchanged check-in is sent again after this long. Default 12 h.
+  public static let defaultPresenceInterval: TimeInterval = 12 * 3600
 
   public let app: String
   public private(set) var info: AppInfo
@@ -54,12 +57,20 @@ public final class IautiPlatform {
   public private(set) var refusedPlugins: [String] = []
   /// The store version from the last lookup, if any.
   public private(set) var storeVersion: String?
+  /// What `identify` stored; sent with every check-in.
+  public private(set) var identity: Identity?
+  /// Spec §12: an unchanged check-in is sent again after this long.
+  public var presenceInterval: TimeInterval
 
   // Ports
   private var configSource: (any ConfigSource)?
   private var storeSource: (any StoreVersionSource)?
   private var presenter: (any ReviewPresenter)?
   private var storageOverride: (any KeyValueStorage)?
+  private var presenceSink: (any PresenceSink)?
+  private var checkInTask: Task<Bool, Never>?
+  /// `info` came from `AppInfo.current`: refine its install source with StoreKit in the background.
+  private let detectsInstallSource: Bool
   private var sinks: [any FeedbackSink] = []
   private var factProviders: [FactsProvider] = []
   private var contextProviders: [ReportContextProvider] = []
@@ -89,10 +100,16 @@ public final class IautiPlatform {
   ///   - app: the IAUTI Platform app id.
   ///   - info: what the app knows about itself; defaults to `AppInfo.current(app:)`.
   ///   - now: the clock (tests pass a fake one).
-  public init(app: String, info: AppInfo? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
+  ///   - presenceInterval: an unchanged check-in is sent again after this long (spec §12).
+  public init(
+    app: String, info: AppInfo? = nil, now: @escaping @Sendable () -> Date = { Date() },
+    presenceInterval: TimeInterval = IautiPlatform.defaultPresenceInterval
+  ) {
     self.app = app
     self.info = info ?? AppInfo.current(app: app)
+    self.detectsInstallSource = info == nil
     self.now = now
+    self.presenceInterval = presenceInterval
   }
 
   // MARK: Plugins
@@ -110,6 +127,7 @@ public final class IautiPlatform {
     if let s = p.storeVersion { storeSource = s }
     if let r = p.reviewPresenter { presenter = r }
     if let s = p.storage { storageOverride = s }
+    if let s = p.presence { presenceSink = s }
     sinks.append(contentsOf: p.feedbackSinks)
     factProviders.append(contentsOf: p.facts)
     contextProviders.append(contentsOf: p.reportContext)
@@ -141,14 +159,26 @@ public final class IautiPlatform {
     loadPersisted()
     sessions += 1
     storage.set(key("sessions"), String(sessions))
+    if detectsInstallSource, let cached = storage.get(key("installSource")), !cached.isEmpty {
+      info.installSource = cached
+    }
     evaluate()
-    await refresh()
+    await load()
     state.started = true
     Task { await self.flush() }
+    Task { await self.checkIn() }
+    if detectsInstallSource { Task { await self.refineInstallSource() } }
   }
 
-  /// Fetches the config and the facts again and re-evaluates.
+  /// Fetches the config and the facts again, re-evaluates and checks in (spec §12). Call it when
+  /// the app comes to the foreground.
   public func refresh() async {
+    guard startTask != nil else { return await start() }
+    await load()
+    await checkIn()
+  }
+
+  private func load() async {
     let info = self.info
     let source = configSource
     let providers = factProviders
@@ -251,6 +281,9 @@ public final class IautiPlatform {
     if outcomeKey != lastOutcomeKey {
       lastOutcomeKey = outcomeKey
       hooks.forEach { $0.onUpdateOutcome?(update) }
+      // The installs table shows the decision the app acts on: check in once it changes after
+      // start (the store lookup finished, a refresh brought a new rule).
+      if state.started { Task { await self.checkIn() } }
     }
   }
 
@@ -278,6 +311,12 @@ public final class IautiPlatform {
     // Before prompt keys only the last dismissed target was kept; its meaning cannot be carried over.
     storage.remove(key("update.dismissed"))
     prompts = decode([ReviewPrompt].self, key("review.prompts")) ?? []
+    identity = decode(Identity.self, key("identity"))
+    if !preStartIdentity.isEmpty {
+      for op in preStartIdentity { identity = op.map { (identity ?? Identity()).merged(with: $0) } }
+      preStartIdentity = []
+      if let identity { save(identity, key("identity")) } else { storage.remove(key("identity")) }
+    }
     queue = decode([QueuedReport].self, key("feedback.queue")) ?? []
     if let raw = storage.get(key("manifest")), let cached = Manifest.parse(Data(raw.utf8)) {
       manifest = cached
@@ -299,6 +338,97 @@ public final class IautiPlatform {
   private func save<T: Encodable>(_ value: T, _ storageKey: String) {
     guard let data = try? JSONEncoder().encode(value) else { return }
     storage.set(storageKey, String(decoding: data, as: UTF8.self))
+  }
+
+  // MARK: Check-ins and identity (spec §12)
+
+  /// Tells the presence sink who this install is (after sign-in, when a push token arrives).
+  /// `userId` and `pushToken` replace the stored values when given; `traits` merge. Kept on the
+  /// device and sent with every check-in. Without a presence plugin it is only stored.
+  public func identify(userId: String? = nil, traits: [String: JSONValue]? = nil, pushToken: String? = nil) async {
+    let next = Identity(userId: userId, traits: traits, pushToken: pushToken)
+    identity = (identity ?? Identity()).merged(with: next)
+    guard startTask != nil else { return preStartIdentity.append(next) }
+    save(identity, key("identity"))
+    await checkIn(force: true)
+  }
+
+  /// Forgets the identity (sign-out). The install stays counted, anonymously.
+  public func resetIdentity() async {
+    identity = nil
+    guard startTask != nil else { return preStartIdentity.append(nil) }
+    storage.remove(key("identity"))
+    await checkIn(force: true)
+  }
+
+  /// `identify` (an identity) and `resetIdentity` (nil) calls made before `start` chose the
+  /// storage; applied to the stored identity on start, in order.
+  private var preStartIdentity: [Identity?] = []
+
+  /// The check-in the presence sink would receive now; nil before `start`.
+  public func presenceSnapshot() -> PresenceSnapshot? {
+    guard !installId.isEmpty else { return nil }
+    let update = manifest == nil ? nil : state.update
+    return PresenceSnapshot(
+      installId: installId,
+      app: .init(
+        id: app, platform: info.platform, version: info.version, build: info.build, osVersion: info.osVersion,
+        locale: info.locale, region: info.region, installSource: info.installSource),
+      sessions: max(1, sessions),
+      firstSeenAt: firstSeenAt,
+      update: update.map { .init(outcome: $0.outcome.rawValue, ruleId: $0.ruleId, target: $0.target) },
+      identity: identity,
+      at: now())
+  }
+
+  /// Sends a check-in now unless an identical one went out within `presenceInterval`. One at a
+  /// time; returns whether one was sent. `start()` and `refresh()` call it for you.
+  @discardableResult
+  public func checkIn(force: Bool = false) async -> Bool {
+    let previous = checkInTask
+    let task = Task { () -> Bool in
+      _ = await previous?.value
+      return await self.sendCheckIn(force: force)
+    }
+    checkInTask = task
+    return await task.value
+  }
+
+  private func sendCheckIn(force: Bool) async -> Bool {
+    guard let sink = presenceSink, let snapshot = presenceSnapshot() else { return false }
+    let dedup = snapshot.dedupKey
+    let last = decode(LastCheckIn.self, key("presence"))
+    guard
+      checkInDue(
+        lastKey: last?.key, lastAt: last.map { Date(timeIntervalSince1970: $0.at) }, key: dedup, now: now(),
+        interval: presenceInterval, force: force)
+    else { return false }
+    switch await withTimeout(Self.presenceTimeout, { try await sink.report(snapshot) }) {
+    case .success:
+      save(LastCheckIn(key: dedup, at: now().timeIntervalSince1970), key("presence"))
+      return true
+    case .failure(let error):
+      emitError("presence", describe(error))
+      return false
+    }
+  }
+
+  private struct LastCheckIn: Codable {
+    var key: String
+    var at: Double
+  }
+
+  /// StoreKit knows better than the receipt file name (TestFlight vs App Store vs Xcode). The
+  /// answer is kept, so the next launch evaluates rules with it from the start.
+  private func refineInstallSource() async {
+    guard case .success(let detected?) = await withTimeout(5, { await AppInfo.resolveInstallSource() }) else {
+      return
+    }
+    storage.set(key("installSource"), detected)
+    guard detected != info.installSource else { return }
+    info.installSource = detected
+    evaluate()
+    await checkIn()
   }
 
   // MARK: Observation
@@ -551,7 +681,8 @@ public final class IautiPlatform {
         var stripped = item.report
         if !sink.acceptsAttachments { stripped.attachments = [] }
         let report = stripped
-        let outcome = await withTimeout(Self.sinkTimeout) { try await sink.submit(report) }
+        let meta = SinkMeta(installId: installId.isEmpty ? nil : installId)
+        let outcome = await withTimeout(Self.sinkTimeout) { try await sink.submit(report, meta: meta) }
         let isPrimary = index == 0
         switch outcome {
         case .success(let result):

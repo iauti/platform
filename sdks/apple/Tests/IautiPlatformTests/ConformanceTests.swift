@@ -55,6 +55,43 @@ enum Conformance {
   }
 
   static func manifest(_ v: JSONValue?) -> Manifest? { v.flatMap(Manifest.parse) }
+
+  static func presenceApp(_ v: JSONValue) -> PresenceSnapshot.App {
+    PresenceSnapshot.App(
+      id: v["id"]!.stringValue!, platform: v["platform"]!.stringValue!, version: v["version"]!.stringValue!,
+      build: v["build"]?.numberValue.map { Int($0) }, osVersion: v["osVersion"]?.stringValue,
+      locale: v["locale"]?.stringValue, region: v["region"]?.stringValue,
+      installSource: v["installSource"]?.stringValue)
+  }
+
+  static func presenceUpdate(_ v: JSONValue?) -> PresenceSnapshot.Update? {
+    guard let v, v != .null else { return nil }
+    return .init(outcome: v["outcome"]!.stringValue!, ruleId: v["ruleId"]?.stringValue, target: v["target"]?.stringValue)
+  }
+
+  static func identity(_ v: JSONValue?) -> Identity? {
+    guard let v, v != .null else { return nil }
+    var traits: [String: JSONValue]?
+    if let t = v["traits"]?.objectValue { traits = Dictionary(t.map { ($0.key, $0.value) }, uniquingKeysWith: { $1 }) }
+    return Identity(userId: v["userId"]?.stringValue, traits: traits, pushToken: v["pushToken"]?.stringValue)
+  }
+
+  /// Objects with sorted keys and ISO dates as instants, so field order and fractional seconds
+  /// do not matter.
+  static func normalized(_ v: JSONValue) -> JSONValue {
+    switch v {
+    case .object(let entries):
+      return .object(
+        entries.sorted { $0.key < $1.key }.map { entry in
+          if entry.key == "at" || entry.key == "firstSeenAt", let s = entry.value.stringValue, let d = parseISODate(s) {
+            return (entry.key, .number(d.timeIntervalSince1970))
+          }
+          return (entry.key, normalized(entry.value))
+        })
+    case .array(let items): return .array(items.map(normalized))
+    default: return v
+    }
+  }
 }
 
 @Suite("conformance")
@@ -192,12 +229,41 @@ struct ConformanceTests {
     #expect(textToPlain(parseText("**Hi** [there](https://x.y)\n\n- a\n- b\n\n2. c")) == "Hi there\n\n• a\n• b\n\n2. c")
   }
 
+  @Test("presence snapshot", arguments: Conformance.cases("presence.json", "snapshot"))
+  func presenceSnapshot(_ c: Conformance.Case) throws {
+    let i = c["input"]!
+    let snapshot = PresenceSnapshot(
+      installId: i["installId"]!.stringValue!,
+      app: Conformance.presenceApp(i["app"]!),
+      sessions: Int(i["sessions"]!.numberValue!),
+      firstSeenAt: parseISODate(i["firstSeenAt"]!.stringValue!)!,
+      update: Conformance.presenceUpdate(i["update"]),
+      identity: Conformance.identity(i["identity"]),
+      at: parseISODate(i["now"]!.stringValue!)!)
+    let produced = try #require(JSONValue.parse(try snapshot.jsonData()))
+    #expect(Conformance.normalized(produced) == Conformance.normalized(c["expect"]!))
+  }
+
+  @Test("presence due", arguments: Conformance.cases("presence.json", "due"))
+  func presenceDue(_ c: Conformance.Case) {
+    func key(_ v: JSONValue) -> String {
+      presenceKey(app: Conformance.presenceApp(v["app"]!), update: Conformance.presenceUpdate(v["update"]), identity: Conformance.identity(v["identity"]))
+    }
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let previous = c["previous"].flatMap { $0 == .null ? nil : $0 }
+    let due = checkInDue(
+      lastKey: previous.map(key), lastAt: previous.map { _ in now - c["elapsedSeconds"]!.numberValue! },
+      key: key(c["current"]!), now: now, interval: c["intervalSeconds"]!.numberValue!, force: c["force"]!.boolValue!)
+    #expect(due == c["expect"]!.boolValue!)
+  }
+
   @Test func everyFileIsCovered() throws {
     let files = try FileManager.default.contentsOfDirectory(atPath: Conformance.directory.path)
       .filter { $0.hasSuffix(".json") }.sorted()
     #expect(
       files == [
-        "feedback.json", "hash.json", "manifest.json", "markdown.json", "notices.json", "prompt.json", "review.json",
+        "feedback.json", "hash.json", "manifest.json", "markdown.json", "notices.json", "presence.json", "prompt.json",
+        "review.json",
         "text.json",
         "update.json", "versions.json",
       ])
