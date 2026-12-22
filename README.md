@@ -63,6 +63,10 @@ pnpm test:android     # the Kotlin modules
 python3 scripts/gen-conformance.py   # regenerate spec/conformance after editing the cases
 ```
 
+[`apps/harness`](apps/harness) is an Expo app that plays every React Native surface and condition
+offline, one scenario per conformance case. The mobile e2e suite (`e2e/mobile`) drives it on an
+iOS simulator.
+
 Releases: [docs/releasing.md](docs/releasing.md) (npm via changesets and trusted publishing).
 
 A behaviour change starts in `spec/`: change the document and the cases, then every SDK.

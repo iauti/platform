@@ -2,7 +2,8 @@
 
 End-to-end suite for the live dashboard (https://platform.iautilabs.com) and the public app API
 (`…/functions/v1/platform-api/v1`), on [e2e](https://e2e.com/docs) with the `@e2e-dev/web` engine.
-Kept out of `pnpm -r test`: it runs only when you ask.
+Kept out of `pnpm -r test`: it runs only when you ask. A second, offline suite drives the
+[Platform Harness](../apps/harness) on an iOS simulator ([Mobile](#mobile-the-platform-harness-on-an-ios-simulator)).
 
 ## Run
 
@@ -54,6 +55,27 @@ A trace holds the one-time magic-link token of the sign-in; it is single-use and
 - **billing / stripe**: Free usage table; Upgrade reaches Stripe Checkout; test card 4242 checkout; Pro
   via the webhook; Pro keeps screenshots and sniffs bytes; cancel in the portal → "Pro until …".
 - **agent**: model-driven navigation and an assertion on the billing page.
+
+## Mobile: the Platform Harness on an iOS simulator
+
+`mobile.config.ts` targets [`apps/harness`](../apps/harness) through `@e2e-dev/mobile`
+(agent-device). It is offline: it needs no service keys, only a model for the `agent` group.
+
+```sh
+pnpm --filter @iauti/platform-harness build:ios                  # build/PlatformHarness.app
+pnpm --filter @iauti/platform-e2e test:mobile                    # all groups (installs the .app)
+pnpm --filter @iauti/platform-e2e test:mobile --tag feedback     # update, targeting, notices, review,
+                                                                 # feedback, threads, dismissal, display, agent
+```
+
+`E2E_HARNESS_DEVICE` picks the simulator (its name or UDID). Without it, the run takes a booted
+simulator that no other agent-device session holds. `E2E_HARNESS_APP` overrides the `.app` path.
+
+Each test opens a scenario with launch arguments (`-harnessScenario <id> -harnessCase <n>`) and
+asserts the testIDs the harness renders. The harness checks each case against the pure
+evaluator, so the screen's `verdict` must read PASS. The `display` group sets the simulator's
+text size to the largest accessibility size and puts it back to `large` afterwards. Reports go
+to `e2e/.e2e/mobile/`.
 
 ## Data hygiene
 
