@@ -8,6 +8,7 @@ let package = Package(
   platforms: [.iOS(.v15), .macOS(.v12), .tvOS(.v15)],
   products: [
     .library(name: "IautiPlatform", targets: ["IautiPlatform"]),
+    .library(name: "IautiPlatformCloud", targets: ["IautiPlatformCloud"]),
     .library(name: "IautiPlatformReview", targets: ["IautiPlatformReview"]),
     .library(name: "IautiPlatformSentry", targets: ["IautiPlatformSentry"]),
     .library(name: "IautiPlatformUI", targets: ["IautiPlatformUI"]),
@@ -17,6 +18,11 @@ let package = Package(
       name: "IautiPlatform",
       path: "sdks/apple/Sources/IautiPlatform",
       resources: [.copy("PrivacyInfo.xcprivacy")]
+    ),
+    .target(
+      name: "IautiPlatformCloud",
+      dependencies: ["IautiPlatform"],
+      path: "sdks/apple/Sources/IautiPlatformCloud"
     ),
     .target(
       name: "IautiPlatformReview",
@@ -37,6 +43,11 @@ let package = Package(
       name: "IautiPlatformUITests",
       dependencies: ["IautiPlatform", "IautiPlatformUI"],
       path: "sdks/apple/Tests/IautiPlatformUITests"
+    ),
+    .testTarget(
+      name: "IautiPlatformCloudTests",
+      dependencies: ["IautiPlatform", "IautiPlatformCloud"],
+      path: "sdks/apple/Tests/IautiPlatformCloudTests"
     ),
     .testTarget(
       name: "IautiPlatformTests",

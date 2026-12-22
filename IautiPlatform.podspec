@@ -2,7 +2,7 @@
 # CocoaPods trunk is read-only, so this is never published there; Swift Package Manager
 # (Package.swift at the repo root) is the main way to install the Swift SDK.
 #
-# All subspecs compile into one `IautiPlatform` module, so Review and Sentry code is reached with
+# All subspecs compile into one `IautiPlatform` module, so Cloud, Review and Sentry code is reached with
 # `import IautiPlatform` alone when installed through CocoaPods.
 Pod::Spec.new do |s|
   s.name         = 'IautiPlatform'
@@ -28,7 +28,12 @@ Pod::Spec.new do |s|
   s.subspec 'Core' do |core|
     core.source_files = 'sdks/apple/Sources/IautiPlatform/**/*.swift'
     core.resource_bundles = { 'IautiPlatformPrivacy' => ['sdks/apple/Sources/IautiPlatform/PrivacyInfo.xcprivacy'] }
-    core.frameworks = 'Foundation', 'CryptoKit'
+    core.frameworks = 'Foundation', 'CryptoKit', 'StoreKit'
+  end
+
+  s.subspec 'Cloud' do |cloud|
+    cloud.dependency 'IautiPlatform/Core'
+    cloud.source_files = 'sdks/apple/Sources/IautiPlatformCloud/**/*.swift'
   end
 
   s.subspec 'Review' do |review|
