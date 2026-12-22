@@ -11,7 +11,9 @@ public struct PlatformState: Sendable, Hashable {
   public var configOrigin: ConfigOrigin = .none
   public var manifestVersion: Int?
   public var update: UpdateResult = .noManifest
-  /// The user dismissed this recommended update (stored per target version).
+  /// Spec §6.1: identifies the current update prompt (outcome, rule, target and text).
+  public var updatePromptKey: String?
+  /// The user dismissed this recommended update (same rule, target and text; spec §6.1).
   public var updateDismissed = false
   public var notices: [Notice] = []
   public var feedback = FeedbackConfig()
@@ -71,7 +73,9 @@ public final class IautiPlatform {
   private var sessions = 0
   private var firstSeenAt = Date()
   private var dismissedNotices: Set<String> = []
-  private var dismissedUpdateTarget: String?
+  private var dismissedUpdateKeys: [String] = []
+  /// Dismissed update prompt keys kept (spec §6.1).
+  public static let maxDismissedUpdates = 20
   private var prompts: [ReviewPrompt] = []
   private var queue: [QueuedReport] = []
   private var flushTask: Task<Void, Never>?
@@ -237,12 +241,13 @@ public final class IautiPlatform {
     let ctx = context
     let update = evaluateUpdate(manifest, ctx, facts: facts, storeVersion: storeVersion)
     state.update = update
-    state.updateDismissed = update.outcome == .recommended && update.target != nil
-      && update.target == dismissedUpdateTarget
+    let promptKey = updatePromptKey(update)
+    state.updatePromptKey = promptKey
+    state.updateDismissed = update.outcome == .recommended && promptKey.map(dismissedUpdateKeys.contains) == true
     state.notices = evaluateNotices(manifest, ctx, facts: facts, dismissed: dismissedNotices)
     state.feedback = resolveFeedbackConfig(manifest, ctx, facts: facts)
     state.pendingReports = pendingCount
-    let outcomeKey = "\(update.outcome.rawValue)|\(update.ruleId ?? "")|\(update.reason.rawValue)"
+    let outcomeKey = promptKey ?? "\(update.outcome.rawValue)|\(update.reason.rawValue)"
     if outcomeKey != lastOutcomeKey {
       lastOutcomeKey = outcomeKey
       hooks.forEach { $0.onUpdateOutcome?(update) }
@@ -269,7 +274,9 @@ public final class IautiPlatform {
       storage.set(key("firstSeenAt"), String(firstSeenAt.timeIntervalSince1970))
     }
     dismissedNotices = Set(decode([String].self, key("notices.dismissed")) ?? [])
-    dismissedUpdateTarget = storage.get(key("update.dismissed"))
+    dismissedUpdateKeys = decode([String].self, key("update.dismissedKeys")) ?? []
+    // Before prompt keys only the last dismissed target was kept; its meaning cannot be carried over.
+    storage.remove(key("update.dismissed"))
     prompts = decode([ReviewPrompt].self, key("review.prompts")) ?? []
     queue = decode([QueuedReport].self, key("feedback.queue")) ?? []
     if let raw = storage.get(key("manifest")), let cached = Manifest.parse(Data(raw.utf8)) {
@@ -348,10 +355,13 @@ public final class IautiPlatform {
 
     /// The current outcome. Show a blocking screen for `.required` and `.block`.
     public var current: UpdateResult { ops.state.update }
-    /// The user dismissed this recommended update.
+    /// The user dismissed this recommended update (same rule, target and text).
     public var isDismissed: Bool { ops.state.updateDismissed }
-    /// `.recommended` and not dismissed.
-    public var shouldShowBanner: Bool { current.outcome == .recommended && !isDismissed }
+    /// Spec §6.1: show a one-time prompt once per key; new text for the same target is a new key.
+    public var promptKey: String? { ops.state.updatePromptKey }
+    /// `.recommended`, not dismissed, and this launch's config load has finished (`started`), so
+    /// the text is the freshest this launch has.
+    public var shouldShowBanner: Bool { current.outcome == .recommended && !isDismissed && ops.state.started }
     public var storeURL: URL? { current.storeUrl.flatMap(URL.init(string:)) }
     /// The message in the device locale.
     public var text: TextEntry? { pickText(current.message, locale: ops.info.locale) }
@@ -364,12 +374,14 @@ public final class IautiPlatform {
       return current
     }
 
-    /// Hides a recommended update until a newer target is published. Required and block
-    /// outcomes cannot be dismissed.
+    /// Hides a recommended update until its rule, target or text changes (spec §6.1). Keeps the
+    /// 20 most recent dismissals. Required and block outcomes cannot be dismissed.
     public func dismiss() {
-      guard current.outcome == .recommended, let target = current.target else { return }
-      ops.dismissedUpdateTarget = target
-      ops.storage.set(ops.key("update.dismissed"), target)
+      guard current.outcome == .recommended, let key = promptKey else { return }
+      var keys = ops.dismissedUpdateKeys.filter { $0 != key }
+      keys.append(key)
+      ops.dismissedUpdateKeys = Array(keys.suffix(IautiPlatform.maxDismissedUpdates))
+      ops.save(ops.dismissedUpdateKeys, ops.key("update.dismissedKeys"))
       ops.evaluate()
     }
   }

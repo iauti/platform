@@ -157,6 +157,30 @@ lookup fails it is unknown and step 5's store check is skipped.
 
 `no_platform` is returned (`none`) when there is neither a platform entry nor a matching rule.
 
+### 6.1 Prompt identity and dismissals
+
+An update decision other than `none` has a **prompt key**, checked by `conformance/prompt.json`:
+
+```
+content = format + "\n"                                  // format "plain" when absent
+          + for each locale of message, sorted by code (plain byte order):
+              locale + US + (title ?? "") + US + (body ?? "") + US + (action ?? "") + RS
+          (US = U+001F, RS = U+001E; no message → nothing after the newline)
+key     = outcome + ":" + (ruleId ?? "") + ":" + (target ?? "") + ":" + hex8(fnv1a32(content))
+                                                           // hex8: 8 lowercase hex digits
+```
+
+- **One prompt per key.** An app shows a one-time prompt (alert, sheet) once per key. A fresher
+  manifest with new text for the same target gives a new key and may prompt again; the same text
+  never does.
+- **Dismissals are per key.** "Later" on a `recommended` prompt stores its key. A `recommended`
+  decision whose key is stored is dismissed (not shown). SDKs keep the **20** most recent keys, so
+  dismissing one update never brings back another. `required` and `block` ignore dismissals.
+- **Freshest text first.** On launch the cached manifest is evaluated at once, so `required` and
+  `block` show immediately. Anything else is shown only after this launch's config load finished
+  (fresh, not modified, failed or timed out), so a prompt never shows text a fresher manifest is
+  about to replace.
+
 ## 7. Notices
 
 `notices` in manifest order whose `when` matches and whose id is not in the dismissed set; rollout

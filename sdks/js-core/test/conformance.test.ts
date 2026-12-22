@@ -10,6 +10,7 @@ import {
   evaluateReview,
   evaluateUpdate,
   fnv1a32,
+  updatePromptKey,
   parseManifest,
   pickText,
   resolveFeedbackConfig,
@@ -60,6 +61,15 @@ describe('update', () => {
         if (value === null) expect(result).not.toHaveProperty(key);
         else expect((result as unknown as Record<string, unknown>)[key]).toEqual(value);
       }
+    });
+});
+
+describe('prompt', () => {
+  for (const c of load('prompt.json').cases)
+    it(c.name, () => {
+      const result = evaluateUpdate(parseManifest(c.manifest), c.context, {});
+      expect(result.outcome).toBe(c.expect.outcome);
+      expect(updatePromptKey(result) ?? null).toBe(c.expect.promptKey);
     });
 });
 

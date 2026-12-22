@@ -47,6 +47,8 @@ export interface Runtime {
   readonly manifest$: Store<Manifest | null>;
   readonly facts$: Store<Facts>;
   readonly started$: Store<boolean>;
+  /** This launch's first manifest load finished (any result). */
+  readonly configSettled$: Store<boolean>;
   info(): AppInfo;
   /** The random install id (after start). Check-ins send it; sinks get it as `SinkMeta`. */
   installId(): string | undefined;
@@ -146,6 +148,7 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
   const manifest$ = createStore<Manifest | null>(null);
   const facts$ = createStore<Facts>({});
   const started$ = createStore(false);
+  const configSettled$ = createStore(false);
   let appFacts: Facts = {};
   let pluginFacts: Facts = {};
   let info: AppInfo | null = null;
@@ -274,6 +277,7 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
     manifest$,
     facts$,
     started$,
+    configSettled$,
     info() {
       if (!info) throw new PlatformSetupError('IAUTI Platform is not started yet.');
       return info;
@@ -395,7 +399,12 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
       }
     }
     started$.set(true);
-    const result = await fetchRemote();
+    let result: StartResult;
+    try {
+      result = await fetchRemote();
+    } finally {
+      configSettled$.set(true);
+    }
     void checkIn();
     return result;
   };

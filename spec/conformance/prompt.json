@@ -1,0 +1,334 @@
+{
+  "note": "Spec §6.1: updatePromptKey(evaluateUpdate(manifest, context)); null when the outcome is none (no key).",
+  "cases": [
+    {
+      "name": "baseline without a message",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "promptKey": "recommended::2.0.0:c17dd897"
+      }
+    },
+    {
+      "name": "baseline with a message",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "message": {
+              "en": {
+                "title": "Update",
+                "body": "New things"
+              }
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "promptKey": "recommended::2.0.0:114ca44b"
+      }
+    },
+    {
+      "name": "same text, other locale order",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "message": {
+              "en": {
+                "body": "New things",
+                "title": "Update"
+              }
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "promptKey": "recommended::2.0.0:114ca44b"
+      }
+    },
+    {
+      "name": "new body for the same target",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "message": {
+              "en": {
+                "title": "Update",
+                "body": "New things, and more"
+              }
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "promptKey": "recommended::2.0.0:14ff6e99"
+      }
+    },
+    {
+      "name": "locales are sorted",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "message": {
+              "en": {
+                "title": "Update"
+              },
+              "de": {
+                "title": "Aktualisieren"
+              },
+              "de-AT": {
+                "title": "Servus"
+              }
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "promptKey": "recommended::2.0.0:8099f189"
+      }
+    },
+    {
+      "name": "locales are sorted (other order)",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "message": {
+              "de-AT": {
+                "title": "Servus"
+              },
+              "en": {
+                "title": "Update"
+              },
+              "de": {
+                "title": "Aktualisieren"
+              }
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "promptKey": "recommended::2.0.0:8099f189"
+      }
+    },
+    {
+      "name": "markdown format",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "format": "markdown",
+            "message": {
+              "en": {
+                "title": "Update",
+                "body": "New **things**"
+              }
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "promptKey": "recommended::2.0.0:c1f54336"
+      }
+    },
+    {
+      "name": "non-ASCII text",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "message": {
+              "ro": {
+                "title": "Actualizare",
+                "body": "Ceva nou — încearcă 🚀",
+                "action": "Actualizează"
+              }
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "promptKey": "recommended::2.0.0:1f03c7b4"
+      }
+    },
+    {
+      "name": "a rule",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "nudge",
+            "when": {
+              "version": {
+                "lt": "2.0.0"
+              }
+            },
+            "outcome": "recommended",
+            "target": "2.0.0",
+            "message": {
+              "en": {
+                "title": "Please update"
+              }
+            }
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "promptKey": "recommended:nudge:2.0.0:cab418a0"
+      }
+    },
+    {
+      "name": "a block rule",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.0.0",
+            "when": {
+              "version": {
+                "eq": "1.0.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "Broken"
+              }
+            }
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "block",
+        "promptKey": "block:kill-1.0.0:2.0.0:1e52f9a8"
+      }
+    },
+    {
+      "name": "none has no key",
+      "manifest": {
+        "schemaVersion": 1,
+        "app": "demo",
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1"
+      },
+      "expect": {
+        "outcome": "none",
+        "promptKey": null
+      }
+    }
+  ]
+}

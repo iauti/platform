@@ -132,6 +132,11 @@ struct RootView: View {
 }
 ```
 
+`shouldShowBanner` waits for `start()` to finish, so a recommended prompt shows the freshest text
+of this launch; required and block show at once from the cached manifest. "Later" hides that
+prompt until its rule, target or text changes (spec §6.1): show a one-time alert once per
+`ops.updates.promptKey`.
+
 `start()` never throws. It loads the cached manifest, collects facts, fetches the config and
 evaluates. It waits at most 1.5 s for the config, 300 ms for each facts provider (in
 parallel), and, only when an update is due and a store source is installed, 1.5 s for the

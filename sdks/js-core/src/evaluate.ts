@@ -1,5 +1,5 @@
 /** The pure evaluators of spec §3, §6–§10. No IO, no clock: everything comes in as arguments. */
-import { inRollout } from './hash';
+import { fnv1a32, inRollout } from './hash';
 import {
   severity,
   type Condition,
@@ -301,6 +301,23 @@ export function resolveFeedbackConfig(
     kinds: f.kinds?.length ? f.kinds : ['bug', 'idea', 'question', 'praise'],
     maxLength: f.maxLength ?? 4000,
   };
+}
+
+/**
+ * Spec §6.1: what identifies an update prompt. Same rule, target and text → same key, so a
+ * dismissal sticks; new text for the same target → a new key, so the app may prompt again.
+ * `undefined` for outcome `none`.
+ */
+export function updatePromptKey(result: UpdateResult): string | undefined {
+  if (result.outcome === 'none') return undefined;
+  let content = `${result.format ?? 'plain'}\n`;
+  const message = result.message ?? {};
+  for (const locale of Object.keys(message).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const t = message[locale] ?? {};
+    content += `${locale}\u001f${t.title ?? ''}\u001f${t.body ?? ''}\u001f${t.action ?? ''}\u001e`;
+  }
+  const hash = fnv1a32(content).toString(16).padStart(8, '0');
+  return `${result.outcome}:${result.ruleId ?? ''}:${result.target ?? ''}:${hash}`;
 }
 
 /** Spec §10. */

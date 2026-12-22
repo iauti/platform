@@ -115,6 +115,13 @@ struct ConformanceTests {
     }
   }
 
+  @Test("prompt", arguments: Conformance.cases("prompt.json"))
+  func prompt(_ c: Conformance.Case) {
+    let result = evaluateUpdate(Conformance.manifest(c["manifest"]), Conformance.context(c["context"]))
+    #expect(result.outcome.rawValue == c["expect"]?["outcome"]?.stringValue)
+    #expect(updatePromptKey(result) == c["expect"]?["promptKey"]?.stringValue)
+  }
+
   @Test("notices", arguments: Conformance.cases("notices.json"))
   func notices(_ c: Conformance.Case) {
     let dismissed = Set((c["dismissed"]?.arrayValue ?? []).compactMap(\.stringValue))
@@ -190,7 +197,8 @@ struct ConformanceTests {
       .filter { $0.hasSuffix(".json") }.sorted()
     #expect(
       files == [
-        "feedback.json", "hash.json", "manifest.json", "markdown.json", "notices.json", "review.json", "text.json",
+        "feedback.json", "hash.json", "manifest.json", "markdown.json", "notices.json", "prompt.json", "review.json",
+        "text.json",
         "update.json", "versions.json",
       ])
   }

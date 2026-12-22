@@ -144,6 +144,95 @@ describe('start', () => {
     expect(again.updates.get().visible).toBe(false);
   });
 
+  const withText = (target: string, body: string): Manifest => ({
+    ...MANIFEST,
+    platforms: { ios: { ...MANIFEST.platforms!.ios!, latest: target, message: { en: { title: 'Update', body } } } },
+  });
+  /** A config source whose answers the test hands out one at a time. */
+  const controlled = () => {
+    const waiting: ((m: Manifest) => void)[] = [];
+    const ready: Manifest[] = [];
+    const plugin = definePlugin({
+      name: 'remote',
+      provides: {
+        configSource: {
+          name: 'remote',
+          load: () => {
+            const next = ready.shift();
+            return next ? Promise.resolve(next) : new Promise<Manifest>((r) => waiting.push(r));
+          },
+        },
+      },
+    });
+    const answer = (m: Manifest) => {
+      const w = waiting.shift();
+      if (w) w(m);
+      else ready.push(m);
+    };
+    return { plugin, answer };
+  };
+
+  it('shows a recommended prompt only with the freshest text of this launch', async () => {
+    const storage = memoryStorage();
+    await storage.set('platform:test:manifest', JSON.stringify(withText('1.5.0', 'old text')));
+    const remote = controlled();
+    const ops = base({ storage }).use(remote.plugin).with(updates());
+    const starting = ops.start();
+    await vi.waitFor(() => expect(ops.updates.get().outcome).toBe('recommended'));
+    expect(ops.updates.get()).toMatchObject({ settled: false, visible: false }); // cached text only
+    remote.answer(withText('1.5.0', 'new text'));
+    await starting;
+    expect(ops.updates.get()).toMatchObject({ settled: true, visible: true });
+    expect(ops.updates.text()?.body).toBe('new text');
+  });
+
+  it('new text for the same target is a new prompt; the same text stays dismissed', async () => {
+    const storage = memoryStorage();
+    const remote = controlled();
+    const ops = base({ storage }).use(remote.plugin).with(updates());
+    const starting = ops.start();
+    remote.answer(withText('1.5.0', 'first'));
+    await starting;
+    const first = ops.updates.get().promptKey;
+    await ops.updates.dismiss();
+    expect(ops.updates.get().visible).toBe(false);
+    const refreshing = ops.refresh();
+    remote.answer(withText('1.5.0', 'first'));
+    await refreshing;
+    expect(ops.updates.get()).toMatchObject({ promptKey: first, dismissed: true, visible: false });
+    const again = ops.refresh();
+    remote.answer(withText('1.5.0', 'second, with what is new'));
+    await again;
+    expect(ops.updates.get().promptKey).not.toBe(first);
+    expect(ops.updates.get()).toMatchObject({ dismissed: false, visible: true, target: '1.5.0' });
+  });
+
+  it('remembers every dismissed prompt, not only the last one (bounded)', async () => {
+    const storage = memoryStorage();
+    const remote = controlled();
+    const ops = base({ storage }).use(remote.plugin).with(updates());
+    let started = false;
+    const show = async (target: string) => {
+      const p = started ? ops.refresh() : ops.start();
+      started = true;
+      remote.answer(withText(target, `get ${target}`));
+      await p;
+    };
+    await show('1.5.0');
+    await ops.updates.dismiss(); // A
+    await show('1.6.0');
+    await ops.updates.dismiss(); // B
+    await show('1.5.0'); // A again: still dismissed
+    expect(ops.updates.get()).toMatchObject({ target: '1.5.0', dismissed: true, visible: false });
+    for (let i = 0; i < 25; i++) {
+      await show(`2.0.${i}`);
+      await ops.updates.dismiss();
+    }
+    const kept = JSON.parse((await storage.get('platform:test:update.dismissedKeys')) ?? '[]') as string[];
+    expect(kept).toHaveLength(20);
+    expect(kept.at(-1)).toContain(':2.0.24:');
+  });
+
   it('store version lookups soften an update that is not live', async () => {
     const store = definePlugin({
       name: 'store',

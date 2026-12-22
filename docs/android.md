@@ -142,8 +142,11 @@ fun AppRoot(platform: IautiPlatform, content: @Composable () -> Unit) {
 }
 ```
 
-A dismissed recommended update reads `none` with reason `dismissed` until the manifest
-recommends a different target. Dismissed notices stay dismissed.
+A dismissed recommended update reads `none` with reason `dismissed` until its rule, target or
+text changes (spec §6.1; the 20 most recent dismissals are kept). Show a one-time prompt once per
+`updates.promptKey`, and only after `updates.settled` (this launch's config load finished), so it
+never shows the cached manifest's text when a fresher one is on the way. Dismissed notices stay
+dismissed.
 
 ### Compose: feedback form
 

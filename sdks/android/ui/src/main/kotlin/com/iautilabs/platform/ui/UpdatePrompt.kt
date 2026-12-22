@@ -34,6 +34,7 @@ import com.iautilabs.platform.IautiPlatform
 import com.iautilabs.platform.Outcome
 import com.iautilabs.platform.TextFormat
 import com.iautilabs.platform.pickText
+import com.iautilabs.platform.updatePromptKey
 import kotlinx.coroutines.launch
 
 /** The words the update prompt uses when the manifest gives none. Pass your own translations. */
@@ -66,13 +67,15 @@ internal data class UpdateContent(
 @Composable
 public fun PlatformUpdatePrompt(ops: IautiPlatform, strings: UpdatePromptStrings = UpdatePromptStrings()) {
     val update by ops.updates.state.collectAsState()
+    val settled by ops.updates.settled.collectAsState()
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    // Update was tapped: do not ask again until the app is launched again.
-    var handled by remember { mutableStateOf(false) }
+    // Update was tapped on this prompt (spec §6.1 key): not again until it changes or the next launch.
+    var handledKey by remember { mutableStateOf<String?>(null) }
+    val promptKey = updatePromptKey(update)
 
     val mandatory = update.outcome == Outcome.REQUIRED || update.outcome == Outcome.BLOCK
-    val recommended = update.outcome == Outcome.RECOMMENDED && !handled
+    val recommended = update.outcome == Outcome.RECOMMENDED && settled && (handledKey == null || handledKey != promptKey)
     if (!mandatory && !recommended) return
 
     val text = pickText(update.message, ops.info.locale)
@@ -88,7 +91,7 @@ public fun PlatformUpdatePrompt(ops: IautiPlatform, strings: UpdatePromptStrings
         later = if (mandatory) null else strings.later,
     )
     val openStore = {
-        if (recommended) handled = true
+        if (recommended) handledKey = promptKey
         (update.url ?: update.storeUrl)?.let { runCatching { uri.openUri(it) } }
         Unit
     }

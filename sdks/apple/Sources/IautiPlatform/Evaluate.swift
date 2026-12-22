@@ -348,6 +348,23 @@ public func resolveFeedbackConfig(_ manifest: Manifest?, _ ctx: EvalContext, fac
     maxLength: f.maxLength ?? 4000)
 }
 
+/// Spec §6.1: what identifies an update prompt. Same rule, target and text give the same key, so a
+/// dismissal sticks; new text for the same target gives a new key. `nil` for `.none`.
+public func updatePromptKey(_ result: UpdateResult) -> String? {
+  guard result.outcome != .none else { return nil }
+  var content = (result.format ?? .plain).rawValue + "\n"
+  let entries = (result.message?.entries ?? []).sorted {
+    Array($0.locale.utf8).lexicographicallyPrecedes(Array($1.locale.utf8))
+  }
+  for entry in entries {
+    content += entry.locale + "\u{1F}" + (entry.text.title ?? "") + "\u{1F}" + (entry.text.body ?? "") + "\u{1F}"
+      + (entry.text.action ?? "") + "\u{1E}"
+  }
+  let hash = String(fnv1a32(content), radix: 16)
+  let hex8 = String(repeating: "0", count: max(0, 8 - hash.count)) + hash
+  return "\(result.outcome.rawValue):\(result.ruleId ?? ""):\(result.target ?? ""):\(hex8)"
+}
+
 /// Spec §10: exact locale, then its language, then `en`, then the first entry.
 public func pickText(_ text: LocalizedText?, locale: String?) -> TextEntry? {
   guard let text, !text.entries.isEmpty else { return nil }

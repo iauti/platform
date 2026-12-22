@@ -119,6 +119,17 @@ class ConformanceTest {
     }
 
     @TestFactory
+    fun prompt() = cases("prompt.json").map { c ->
+        DynamicTest.dynamicTest(c.str("name")!!) {
+            val r = evaluateUpdate(manifestOf(c["manifest"]), contextOf(c.getValue("context").jsonObject), emptyMap(), null)
+            val expect = c.getValue("expect").jsonObject
+            assertEquals(expect.getValue("outcome").jsonPrimitive.content, r.outcome.wire)
+            val key = expect.getValue("promptKey").let { if (it is JsonNull) null else it.jsonPrimitive.content }
+            assertEquals(key, updatePromptKey(r))
+        }
+    }
+
+    @TestFactory
     fun notices() = cases("notices.json").map { c ->
         DynamicTest.dynamicTest(c.str("name")!!) {
             val dismissed = (c["dismissed"] as? JsonArray)?.map { it.jsonPrimitive.content } ?: emptyList()

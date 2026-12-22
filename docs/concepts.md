@@ -16,7 +16,7 @@ stays on the device and is only compared against the rules there.
 |---|---|---|
 | `none` | nothing to do | nothing |
 | `notice` | show the rule's message | banner |
-| `recommended` | an update is available | dismissible banner or sheet, "Later" hides it until the next target |
+| `recommended` | an update is available | dismissible banner or sheet, "Later" hides it until its rule, target or text changes |
 | `required` | must update to continue | full-screen, only "Update" |
 | `block` | this build must not be used (kill switch) | full-screen, even when no update is installable |
 

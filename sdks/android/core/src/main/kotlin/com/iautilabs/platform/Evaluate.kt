@@ -289,6 +289,23 @@ public fun resolveFeedbackConfig(manifest: Manifest?, ctx: EvalContext, facts: F
     )
 }
 
+/**
+ * Spec §6.1: what identifies an update prompt. Same rule, target and text give the same key, so a
+ * dismissal sticks; new text for the same target gives a new key. `null` for [Outcome.NONE].
+ */
+public fun updatePromptKey(result: UpdateResult): String? {
+    if (result.outcome == Outcome.NONE) return null
+    val content = StringBuilder((result.format ?: TextFormat.PLAIN).wire).append('\n')
+    val message = result.message ?: emptyMap()
+    for (locale in message.keys.sorted()) {
+        val t = message.getValue(locale)
+        content.append(locale).append('\u001F').append(t.title ?: "").append('\u001F')
+            .append(t.body ?: "").append('\u001F').append(t.action ?: "").append('\u001E')
+    }
+    val hex8 = fnv1a32(content.toString()).toString(16).padStart(8, '0')
+    return "${result.outcome.wire}:${result.ruleId ?: ""}:${result.target ?: ""}:$hex8"
+}
+
 /** Spec §10: exact locale, then its language, then `en`, then the first entry. */
 public fun pickText(text: LocalizedText?, locale: String?): Text? {
     if (text.isNullOrEmpty()) return null

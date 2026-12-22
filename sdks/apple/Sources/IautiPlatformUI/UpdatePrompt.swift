@@ -32,12 +32,15 @@ struct UpdatePromptModifier: ViewModifier {
   @ObservedObject var ops: IautiPlatform
   let strings: UpdatePromptStrings
   @Environment(\.openURL) private var openURL
-  /// Update was tapped: do not ask again until the app is launched again.
-  @State private var handled = false
+  /// Update was tapped on this prompt (spec §6.1 key): do not ask again until it changes or the
+  /// app is launched again.
+  @State private var handledKey: String?
 
   private var update: UpdateResult { ops.updates.current }
   private var format: TextFormat { update.format ?? .plain }
-  private var recommended: Bool { update.outcome == .recommended && !ops.updates.isDismissed && !handled }
+  private var recommended: Bool {
+    ops.updates.shouldShowBanner && (handledKey == nil || handledKey != ops.updates.promptKey)
+  }
   private var mandatory: Bool { update.outcome == .required || update.outcome == .block }
 
   private var content: UpdateContent {
@@ -52,7 +55,7 @@ struct UpdatePromptModifier: ViewModifier {
   }
 
   private func openStore() {
-    if update.outcome == .recommended { handled = true }
+    if update.outcome == .recommended { handledKey = ops.updates.promptKey }
     let target = update.url ?? update.storeUrl
     if let target, let url = URL(string: target) { openURL(url) }
   }

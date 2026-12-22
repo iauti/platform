@@ -145,7 +145,29 @@ function UpdateGate({ children }: { children: React.ReactNode }) {
 ```
 
 `useUpdate()` gives `outcome`, `reason`, `ruleId`, `target`, `storeUrl`, `blocking`, `visible`,
-`dismissed`, the localized `text` and `openStore()` / `dismiss()`.
+`dismissed`, `settled`, `promptKey`, the localized `text` and `openStore()` / `dismiss()`.
+
+- `visible` is true at once for `required` / `block` (from the cached manifest too), and for
+  anything else only once `settled`: this launch's manifest load finished, so the text is the
+  freshest one. A manifest published later reaches the app on `refresh()`.
+- For a one-time prompt (an alert), show it once per `promptKey`, not per target: the key changes
+  when the rule, the target or the text changes (spec §6.1), so new text for the same version
+  prompts again and the same text never does.
+- `dismiss()` ("Later") hides that prompt; the last 20 dismissals are kept, so dismissing one
+  update never brings back another.
+
+```tsx
+const shown = useRef<string | null>(null);
+useEffect(() => {
+  if (update.outcome !== 'recommended' || !update.visible || !update.promptKey) return;
+  if (shown.current === update.promptKey) return;
+  shown.current = update.promptKey;
+  Alert.alert(update.text?.title ?? 'Update available', update.text?.body, [
+    { text: 'Later', style: 'cancel', onPress: () => void update.dismiss() },
+    { text: update.text?.action ?? 'Update', onPress: () => void update.openStore() },
+  ]);
+}, [update]);
+```
 
 Add `itunesLookup()` so iOS users are never sent to a version the App Store does not serve yet:
 

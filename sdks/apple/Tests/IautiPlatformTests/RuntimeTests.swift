@@ -120,6 +120,32 @@ struct RuntimeTests {
     #expect(!newer.updates.isDismissed)
   }
 
+  @Test func dismissalsAreKeptPerPromptAndNewTextPromptsAgain() async {
+    let storage = MemoryStorage()
+    let a = makeOps(storage: storage).use(DataConfig(json: baseManifest))
+    await a.start()
+    let first = a.updates.promptKey
+    a.updates.dismiss()  // A: 1.2.0
+
+    let b = makeOps(storage: storage)
+      .use(DataConfig(json: baseManifest.replacingOccurrences(of: "\"1.2.0\"", with: "\"1.3.0\"")))
+    await b.start()
+    #expect(b.updates.shouldShowBanner)
+    b.updates.dismiss()  // B: 1.3.0
+
+    let backToA = makeOps(storage: storage).use(DataConfig(json: baseManifest))
+    await backToA.start()
+    #expect(backToA.updates.promptKey == first)
+    #expect(backToA.updates.isDismissed)  // dismissing B did not bring A back
+
+    let newText = makeOps(storage: storage)
+      .use(DataConfig(json: baseManifest.replacingOccurrences(of: "Update verfügbar", with: "Neue Version")))
+    await newText.start()
+    #expect(newText.updates.current.target == "1.2.0")
+    #expect(newText.updates.promptKey != first)
+    #expect(newText.updates.shouldShowBanner)
+  }
+
   @Test func storeVersionLookupHoldsBackAnUpdateTheStoreCannotServe() async {
     struct Store: StoreVersionSource, PlatformPlugin {
       func latestVersion(info: AppInfo) async throws -> String? { "1.1.0" }

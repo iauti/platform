@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -190,6 +191,49 @@ class RuntimeTest {
         val newer = builder(storage = storage).use(BundledConfig(MANIFEST.replace("\"latest\": \"1.5.0\"", "\"latest\": \"1.6.0\""))).build()
         newer.start()
         assertEquals(Outcome.RECOMMENDED, newer.updates.state.value.outcome)
+    }
+
+    @Test
+    fun dismissalsAreKeptPerPromptAndNewTextPromptsAgain() = runBlocking {
+        val storage = MemoryStorage()
+        val b = MANIFEST.replace("\"latest\": \"1.5.0\"", "\"latest\": \"1.6.0\"")
+        val a = builder(storage = storage).use(BundledConfig(MANIFEST)).build()
+        a.start()
+        val first = a.updates.promptKey
+        a.updates.dismiss() // A
+        val second = builder(storage = storage).use(BundledConfig(b)).build()
+        second.start()
+        assertEquals(Outcome.RECOMMENDED, second.updates.state.value.outcome)
+        second.updates.dismiss() // B
+        val backToA = builder(storage = storage).use(BundledConfig(MANIFEST)).build()
+        backToA.start()
+        assertEquals(first, backToA.updates.promptKey)
+        assertEquals(UpdateReason.DISMISSED, backToA.updates.state.value.reason) // B did not revive A
+
+        val withText = MANIFEST.replace("\"latest\": \"1.5.0\"", "\"latest\": \"1.5.0\", \"message\": { \"en\": { \"title\": \"New\" } }")
+        val newText = builder(storage = storage).use(BundledConfig(withText)).build()
+        newText.start()
+        assertEquals(Outcome.RECOMMENDED, newText.updates.state.value.outcome)
+        assertEquals("1.5.0", newText.updates.state.value.target)
+    }
+
+    @Test
+    fun settledOnlyAfterTheFirstConfigLoad() = runBlocking {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val ops = builder().use(object : ConfigSource {
+            override suspend fun load(info: AppInfo): String? {
+                gate.await()
+                return MANIFEST
+            }
+        }).build()
+        assertEquals(false, ops.updates.settled.value)
+        val job = launch { ops.start() }
+        kotlinx.coroutines.yield()
+        assertEquals(false, ops.updates.settled.value)
+        gate.complete(Unit)
+        job.join()
+        assertEquals(true, ops.updates.settled.value)
+        assertEquals(Outcome.RECOMMENDED, ops.updates.state.value.outcome)
     }
 
     @Test

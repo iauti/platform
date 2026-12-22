@@ -113,6 +113,14 @@ public class IautiPlatform private constructor(
         }
         facts = collectFacts()
         evaluate(lookupStore = false)
+        try {
+            loadConfig()
+        } finally {
+            updates.settle()
+        }
+    }
+
+    private suspend fun loadConfig() {
         val source = configSource ?: return
         val text = bounded("config", configTimeoutMs) { source.load(info) }
         if (text != null) {
@@ -196,7 +204,8 @@ public class IautiPlatform private constructor(
 
     public inner class Updates internal constructor() {
         private val _state = MutableStateFlow(UpdateResult.NO_MANIFEST)
-        private var dismissedTarget: String? = null
+        /** Spec §6.1: dismissed prompt keys, newest last, at most [MAX_DISMISSED_UPDATES]. */
+        private var dismissedKeys: List<String> = emptyList()
 
         /** The update outcome to show. A dismissed recommended update reads `none` / `dismissed`. */
         public val state: StateFlow<UpdateResult> = _state.asStateFlow()
@@ -217,22 +226,46 @@ public class IautiPlatform private constructor(
             return _state.value
         }
 
-        /** Hides the current recommended update until the manifest recommends a different target. */
+        private val _settled = MutableStateFlow(false)
+
+        /**
+         * This launch's first config load finished (fresh, failed or timed out). Show a
+         * recommended prompt only then, so it never shows text a fresher manifest replaces
+         * (spec §6.1); `required` and `block` show at once.
+         */
+        public val settled: StateFlow<Boolean> = _settled.asStateFlow()
+
+        internal fun settle() {
+            _settled.value = true
+        }
+
+        /** Spec §6.1: identifies the current prompt; show a one-time prompt once per key. */
+        public val promptKey: String? get() = updatePromptKey(rawUpdate)
+
+        /**
+         * Hides the current recommended update until its rule, target or text changes (spec §6.1).
+         * Keeps the [MAX_DISMISSED_UPDATES] most recent dismissals.
+         */
         public suspend fun dismiss() {
             val current = rawUpdate
             if (current.outcome != Outcome.RECOMMENDED) return
-            dismissedTarget = current.target ?: ""
-            guard("storage") { storage.set(key + "dismissedUpdate", dismissedTarget!!) }
+            val k = updatePromptKey(current) ?: return
+            dismissedKeys = (dismissedKeys.filter { it != k } + k).takeLast(MAX_DISMISSED_UPDATES)
+            guard("storage") { storage.set(key + "dismissedUpdateKeys", dismissedKeys.joinToString("\n")) }
             publish()
         }
 
         internal suspend fun loadDismissed() {
-            dismissedTarget = guard("storage") { storage.get(key + "dismissedUpdate") }
+            dismissedKeys = guard("storage") { storage.get(key + "dismissedUpdateKeys") }
+                ?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
+            // Before prompt keys only the last dismissed target was kept; it cannot be carried over.
+            guard("storage") { storage.remove(key + "dismissedUpdate") }
         }
 
         internal fun publish() {
             val r = rawUpdate
-            _state.value = if (r.outcome == Outcome.RECOMMENDED && dismissedTarget != null && dismissedTarget == (r.target ?: "")) {
+            val k = updatePromptKey(r)
+            _state.value = if (r.outcome == Outcome.RECOMMENDED && k != null && k in dismissedKeys) {
                 UpdateResult(Outcome.NONE, UpdateReason.DISMISSED, target = r.target, storeUrl = r.storeUrl)
             } else {
                 r
@@ -666,3 +699,6 @@ internal class QueueItem(
         }
     }
 }
+
+/** Spec §6.1: dismissed update prompts kept per install. */
+public const val MAX_DISMISSED_UPDATES: Int = 20
