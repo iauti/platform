@@ -22,7 +22,7 @@ export interface RichTextEditorProps {
 }
 
 /**
- * WYSIWYG editing of AppOps text: bold, italic, links and lists, stored as Markdown.
+ * WYSIWYG editing of IAUTI Platform text: bold, italic, links and lists, stored as Markdown.
  * Cmd/Ctrl+B, I and K work as usual.
  */
 export function RichTextEditor({ value = '', onChange, placeholder, name, minLines = 3, submitOnModEnter, autoFocus, ariaLabel, className }: RichTextEditorProps) {
@@ -39,7 +39,7 @@ export function RichTextEditor({ value = '', onChange, placeholder, name, minLin
     content: value ? parseMarkdown(value) : '',
     editorProps: {
       attributes: {
-        class: 'appops-text outline-none',
+        class: 'platform-text outline-none',
         style: `min-height: ${minLines * 1.5}em`,
         ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
         role: 'textbox',

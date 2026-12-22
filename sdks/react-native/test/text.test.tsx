@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReactElement, ReactNode } from 'react';
-import { AppOpsText } from '../src/text';
+import { PlatformText } from '../src/text';
 import { opened } from './react-native.mock';
 
 type El = ReactElement<{ children?: ReactNode; onPress?: () => void; accessibilityRole?: string }>;
@@ -9,14 +9,14 @@ const text = (n: ReactNode): string => (typeof n === 'string' ? n : kids(n).map(
 const find = (n: ReactNode, test: (e: El) => boolean): El[] =>
   typeof n === 'object' && n ? [...(test(n as El) ? [n as El] : []), ...kids(n).flatMap((c) => find(c, test))] : [];
 
-describe('AppOpsText', () => {
+describe('PlatformText', () => {
   it('shows plain text as typed', () => {
-    const el = AppOpsText({ source: '**not bold**' }) as El;
+    const el = PlatformText({ source: '**not bold**' }) as El;
     expect(el.type).toBe('Text');
     expect(el.props.children).toBe('**not bold**');
   });
   it('renders formatted text with nested Text and tappable links', () => {
-    const el = AppOpsText({ source: 'Hi **you**\n\n- [docs](https://x.y)\n- two', format: 'markdown' });
+    const el = PlatformText({ source: 'Hi **you**\n\n- [docs](https://x.y)\n- two', format: 'markdown' });
     expect(text(el)).toBe('Hi you•docs•two');
     const link = find(el, (e) => e.props?.accessibilityRole === 'link');
     expect(link).toHaveLength(1);

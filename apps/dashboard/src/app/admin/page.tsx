@@ -25,7 +25,7 @@ export default async function Admin() {
   return (
     <main className="min-w-0 px-4 py-6 md:px-8">
       <div className="mx-auto max-w-6xl">
-        <PageHeader title="All projects" description="Everything on this AppOps instance. Only platform admins see this page.">
+        <PageHeader title="All projects" description="Everything on this IAUTI Platform instance. Only platform admins see this page.">
           <Link href="/new" className={buttonGhost}>New project</Link>
           <form action="/auth/signout" method="post"><button className={buttonGhost}>Sign out</button></form>
         </PageHeader>

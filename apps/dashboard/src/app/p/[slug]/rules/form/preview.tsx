@@ -1,9 +1,9 @@
 'use client';
-import { Markdown } from '@appops/editor/markdown';
+import { Markdown } from '@iauti/platform-editor/markdown';
 import { useId, useMemo, useState } from 'react';
 import { Picker } from '@/components/picker';
 import { canonicalLocale, countryOptions, languageOptions, sourceOptions } from '@/lib/locales';
-import { evaluateNotices, evaluateUpdate, parseManifest, pickText, type Facts } from '@appops/core';
+import { evaluateNotices, evaluateUpdate, parseManifest, pickText, type Facts } from '@iauti/platform';
 import { Card, Chip } from '@/components/ui';
 import { platformName, splitList, type Obj } from '@/lib/manifest-form';
 import { Field, Select, TextInput } from './fields';

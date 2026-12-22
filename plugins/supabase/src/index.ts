@@ -1,8 +1,8 @@
 /**
- * Your own Supabase project as the AppOps backend: manifest, feedback, reply threads, board.
- * Apply `supabase/appops.sql` first. No dependency on @supabase/supabase-js: pass your client.
+ * Your own Supabase project as the IAUTI Platform backend: manifest, feedback, reply threads, board.
+ * Apply `supabase/platform.sql` first. No dependency on @supabase/supabase-js: pass your client.
  */
-import { definePlugin, retryable, type Attachment, type Plugin } from '@appops/core';
+import { definePlugin, retryable, type Attachment, type Plugin } from '@iauti/platform';
 
 interface RpcResult<T> {
   data: T | null;
@@ -22,11 +22,11 @@ export interface SupabaseLike {
 }
 
 export interface SupabasePluginOptions {
-  /** Read the manifest from `appops.manifests` (default true). */
+  /** Read the manifest from `platform.manifests` (default true). */
   config?: boolean;
-  /** Store reports in `appops.reports` with reply threads (default true). */
+  /** Store reports in `platform.reports` with reply threads (default true). */
   feedback?: boolean;
-  /** Upload screenshots to this bucket under reports/<id>/ (default 'appops'; false to skip). */
+  /** Upload screenshots to this bucket under reports/<id>/ (default 'platform'; false to skip). */
   bucket?: string | false;
   /** Provide the ideas board (default true). */
   board?: boolean;
@@ -61,7 +61,7 @@ function decodeBase64(data: string): Uint8Array {
 }
 
 export function supabase(client: SupabaseLike, options: SupabasePluginOptions = {}): Plugin {
-  const { config = true, feedback = true, bucket = 'appops', board = true } = options;
+  const { config = true, feedback = true, bucket = 'platform', board = true } = options;
   let app = '';
   const call = async <T>(fn: string, args: Record<string, unknown>) => {
     let result: RpcResult<unknown>;
@@ -80,7 +80,7 @@ export function supabase(client: SupabaseLike, options: SupabasePluginOptions = 
         ? {
             configSource: {
               name: 'supabase',
-              load: (info) => call<unknown>('appops_manifest', { p_app: info.app }),
+              load: (info) => call<unknown>('platform_manifest', { p_app: info.app }),
             },
           }
         : {}),
@@ -89,7 +89,7 @@ export function supabase(client: SupabaseLike, options: SupabasePluginOptions = 
             feedbackSink: {
               name: 'supabase',
               async submit(report) {
-                const token = await call<string>('appops_submit_report', { p_report: report });
+                const token = await call<string>('platform_submit_report', { p_report: report });
                 return token ? { threadToken: token } : {};
               },
             },
@@ -98,13 +98,13 @@ export function supabase(client: SupabaseLike, options: SupabasePluginOptions = 
               async messages(token) {
                 const rows =
                   (await call<{ id: string; author: 'user' | 'team'; body: string; created_at: string }[]>(
-                    'appops_thread_messages',
+                    'platform_thread_messages',
                     { p_token: token },
                   )) ?? [];
                 return rows.map((r) => ({ id: r.id, from: r.author, body: r.body, at: r.created_at }));
               },
               async reply(token, body) {
-                await call('appops_thread_reply', { p_token: token, p_body: body });
+                await call('platform_thread_reply', { p_token: token, p_body: body });
               },
             },
           }
@@ -135,7 +135,7 @@ export function supabase(client: SupabaseLike, options: SupabasePluginOptions = 
                 const rows =
                   (await call<
                     { id: string; title: string; body: string | null; status: string; shipped_in: string | null; votes: number; voted: boolean }[]
-                  >('appops_board_list', { p_app: app, p_voter: voterId })) ?? [];
+                  >('platform_board_list', { p_app: app, p_voter: voterId })) ?? [];
                 return rows.map((r) => ({
                   id: r.id,
                   title: r.title,
@@ -146,10 +146,10 @@ export function supabase(client: SupabaseLike, options: SupabasePluginOptions = 
                   ...(r.shipped_in ? { shippedIn: r.shipped_in } : {}),
                 }));
               },
-              vote: async (id, voter) => void (await call('appops_board_vote', { p_idea: id, p_voter: voter, p_on: true })),
-              unvote: async (id, voter) => void (await call('appops_board_vote', { p_idea: id, p_voter: voter, p_on: false })),
+              vote: async (id, voter) => void (await call('platform_board_vote', { p_idea: id, p_voter: voter, p_on: true })),
+              unvote: async (id, voter) => void (await call('platform_board_vote', { p_idea: id, p_voter: voter, p_on: false })),
               async propose(idea, voter) {
-                const id = await call<string>('appops_board_propose', {
+                const id = await call<string>('platform_board_propose', {
                   p_app: app,
                   p_title: idea.title,
                   p_body: idea.body ?? null,

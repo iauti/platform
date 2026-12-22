@@ -80,10 +80,10 @@ importers:
 
   apps/dashboard:
     dependencies:
-      '@appops/core':
+      '@iauti/platform':
         specifier: workspace:*
         version: link:../../sdks/js-core
-      '@appops/editor':
+      '@iauti/platform-editor':
         specifier: workspace:*
         version: link:../../packages/editor
       '@supabase/ssr':
@@ -175,7 +175,7 @@ importers:
 
   plugins/cloud:
     devDependencies:
-      '@appops/core':
+      '@iauti/platform':
         specifier: workspace:*
         version: link:../../sdks/js-core
       '@types/node':
@@ -193,7 +193,7 @@ importers:
 
   plugins/firebase:
     devDependencies:
-      '@appops/core':
+      '@iauti/platform':
         specifier: workspace:*
         version: link:../../sdks/js-core
       '@types/node':
@@ -211,7 +211,7 @@ importers:
 
   plugins/sentry:
     devDependencies:
-      '@appops/core':
+      '@iauti/platform':
         specifier: workspace:*
         version: link:../../sdks/js-core
       '@types/node':
@@ -229,7 +229,7 @@ importers:
 
   plugins/supabase:
     devDependencies:
-      '@appops/core':
+      '@iauti/platform':
         specifier: workspace:*
         version: link:../../sdks/js-core
       '@types/node':
@@ -262,7 +262,7 @@ importers:
 
   sdks/react-native:
     dependencies:
-      '@appops/core':
+      '@iauti/platform':
         specifier: workspace:^
         version: link:../js-core
       expo-application:

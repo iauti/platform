@@ -1,6 +1,6 @@
 'use client';
 import { useActionState } from 'react';
-import { RichTextEditor } from '@appops/editor';
+import { RichTextEditor } from '@iauti/platform-editor';
 import { button, ErrorNote } from '@/components/ui';
 import { sendReply, type ReplyState } from '../actions';
 

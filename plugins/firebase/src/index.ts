@@ -3,7 +3,7 @@
  * pass the instances. The shapes below match @react-native-firebase directly; for the modular
  * web SDK, wrap the functions (see docs/plugins/firebase.md).
  */
-import { definePlugin, retryable, type FeedbackReport, type Plugin } from '@appops/core';
+import { definePlugin, retryable, type FeedbackReport, type Plugin } from '@iauti/platform';
 
 /** `remoteConfig()` from @react-native-firebase/remote-config. */
 export interface RemoteConfigLike {
@@ -29,7 +29,7 @@ export function firebaseRemoteConfig(
   remoteConfig: RemoteConfigLike,
   options: { param?: string; fetch?: boolean } = {},
 ): Plugin {
-  const param = options.param ?? 'appops_manifest';
+  const param = options.param ?? 'platform_manifest';
   return definePlugin({
     name: 'firebase-remote-config',
     provides: {
@@ -56,7 +56,7 @@ export function firestoreSink(
   firestore: FirestoreLike,
   options: { collection?: string; acceptsAttachments?: boolean } = {},
 ): Plugin {
-  const collection = options.collection ?? 'appops_reports';
+  const collection = options.collection ?? 'platform_reports';
   return definePlugin({
     name: 'firestore',
     provides: {
@@ -76,9 +76,9 @@ export function firestoreSink(
   });
 }
 
-/** Screenshots into Firebase Storage under `appops/reports/<id>/`. */
+/** Screenshots into Firebase Storage under `platform/reports/<id>/`. */
 export function firebaseStorageAttachments(storage: StorageLike, options: { prefix?: string } = {}): Plugin {
-  const prefix = options.prefix ?? 'appops/reports';
+  const prefix = options.prefix ?? 'platform/reports';
   return definePlugin({
     name: 'firebase-storage',
     provides: {

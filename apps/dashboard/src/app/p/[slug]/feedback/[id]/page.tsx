@@ -1,4 +1,4 @@
-import { Markdown } from '@appops/editor/markdown';
+import { Markdown } from '@iauti/platform-editor/markdown';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';

@@ -1,5 +1,5 @@
 {
-  "name": "@appops/plugin-firebase",
+  "name": "@iauti/platform-firebase",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
@@ -37,10 +37,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "peerDependencies": {
-    "@appops/core": "^0.1.0"
+    "@iauti/platform": "^0.1.0"
   },
   "devDependencies": {
-    "@appops/core": "workspace:*",
+    "@iauti/platform": "workspace:*",
     "@types/node": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",

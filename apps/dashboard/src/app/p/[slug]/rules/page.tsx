@@ -27,9 +27,9 @@ export default async function Rules({ params }: { params: Promise<{ slug: string
   // Newest first, per platform: suggestions in the version fields.
   const versions = Object.fromEntries([...byPlatform].map(([p, list]) => [p, [...new Set(list)].sort((a, b) => compareVersions(b, a))]));
 
-  const snippet = `createAppOps({ app: '${slug}' })
+  const snippet = `createPlatform({ app: '${slug}' })
   .use(reactNativePlatform())
-  .use(appOpsCloud({ key: '${project.public_key}' }))`;
+  .use(platformCloud({ key: '${project.public_key}' }))`;
 
   return (
     <>
@@ -50,7 +50,7 @@ export default async function Rules({ params }: { params: Promise<{ slug: string
           </div>
           <div>
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-gray-500">
-              <span>React Native, with <code className="font-mono">@appops/plugin-cloud</code></span>
+              <span>React Native, with <code className="font-mono">@iauti/platform-cloud</code></span>
               <CopyButton text={snippet} label="Copy snippet" />
             </div>
             <pre className="overflow-x-auto rounded-md bg-gray-900 p-3 font-mono text-xs leading-5 text-gray-100">{snippet}</pre>

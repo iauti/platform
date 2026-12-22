@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import '@appops/editor/text.css';
+@import '@iauti/platform-editor/text.css';
 @source '../../../../packages/editor/src';
 
 @theme {

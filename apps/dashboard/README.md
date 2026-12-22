@@ -1,15 +1,15 @@
-# AppOps dashboard
+# IAUTI Platform dashboard
 
-Next.js 16 app for AppOps team members: which versions installs run (and exporting the outdated ones
+Next.js 16 app for IAUTI Platform team members: which versions installs run (and exporting the outdated ones
 to notify), the feedback inbox with reply threads, the update-rules manifest editor, and project
-settings. It talks to Supabase **as the signed-in member** (`@supabase/ssr`, schema `appops`), so
+settings. It talks to Supabase **as the signed-in member** (`@supabase/ssr`, schemas `ops` and `ops_api`), so
 row-level security decides what each person sees. It never uses a service-role or secret key.
 
 ## Environment
 
 | Variable | Value |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | `https://vrikczqbetcgztgczzlt.supabase.co` (AppOps Cloud) or your self-hosted project |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://vrikczqbetcgztgczzlt.supabase.co` (IAUTI Platform Cloud) or your self-hosted project |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the project's **publishable** key (`sb_publishable_…`) or legacy anon key |
 
 Copy `.env.example` to `.env.local` (gitignored). To get the key:

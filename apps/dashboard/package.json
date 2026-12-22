@@ -5,14 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 4410",
-    "build": "pnpm --filter @appops/core --filter @appops/editor build && next build",
+    "build": "pnpm --filter @iauti/platform --filter @iauti/platform-editor build && next build",
     "start": "next start -p 4410",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
-    "@appops/core": "workspace:*",
-    "@appops/editor": "workspace:*",
+    "@iauti/platform": "workspace:*",
+    "@iauti/platform-editor": "workspace:*",
     "@supabase/ssr": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "next": "catalog:",

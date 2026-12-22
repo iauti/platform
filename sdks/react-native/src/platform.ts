@@ -10,7 +10,7 @@ import {
   type Attachment,
   type KeyValueStorage,
   type Plugin,
-} from '@appops/core';
+} from '@iauti/platform';
 
 declare const require: (name: string) => unknown;
 declare const __DEV__: boolean | undefined;
@@ -52,7 +52,7 @@ interface ExpoSensors {
 }
 
 export interface ReactNativePlatformOptions {
-  /** Where AppOps keeps its state. Default: MMKV when installed, else memory (lost on restart). */
+  /** Where IAUTI Platform keeps its state. Default: MMKV when installed, else memory (lost on restart). */
   storage?: KeyValueStorage;
   /** Override what the native modules report. */
   info?: Partial<Omit<AppInfo, 'app'>>;
@@ -60,7 +60,7 @@ export interface ReactNativePlatformOptions {
   shakeThreshold?: number;
 }
 
-/** An MMKV instance as AppOps storage (react-native-mmkv 3 or 4). */
+/** An MMKV instance as IAUTI Platform storage (react-native-mmkv 3 or 4). */
 export function mmkvStorage(mmkv: {
   getString(key: string): string | undefined;
   set(key: string, value: string): void;
@@ -74,7 +74,7 @@ export function mmkvStorage(mmkv: {
   };
 }
 
-/** @react-native-async-storage/async-storage as AppOps storage. */
+/** @react-native-async-storage/async-storage as IAUTI Platform storage. */
 export function asyncStorage(storage: {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
@@ -89,13 +89,13 @@ function defaultStorage(): KeyValueStorage {
     MMKV?: new (o: { id: string }) => Parameters<typeof mmkvStorage>[0];
   }>(() => require('react-native-mmkv'));
   try {
-    if (mmkv?.createMMKV) return mmkvStorage(mmkv.createMMKV({ id: 'appops' }));
-    if (mmkv?.MMKV) return mmkvStorage(new mmkv.MMKV({ id: 'appops' }));
+    if (mmkv?.createMMKV) return mmkvStorage(mmkv.createMMKV({ id: 'iauti-platform' }));
+    if (mmkv?.MMKV) return mmkvStorage(new mmkv.MMKV({ id: 'iauti-platform' }));
   } catch {
     /* MMKV not linked in this binary (Expo Go): fall through */
   }
   if (typeof __DEV__ !== 'undefined' && __DEV__)
-    console.warn('[appops] No storage passed and react-native-mmkv is unavailable: state is kept in memory only.');
+    console.warn('[platform] No storage passed and react-native-mmkv is unavailable: state is kept in memory only.');
   return memoryStorage();
 }
 

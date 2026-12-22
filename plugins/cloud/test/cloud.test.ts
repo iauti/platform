@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createAppOps, feedback, memoryPlatform, memoryStorage, updates } from '@appops/core';
-import { appOpsCloud } from '../src';
+import { createPlatform, feedback, memoryPlatform, memoryStorage, updates } from '@iauti/platform';
+import { platformCloud } from '../src';
 
 const MANIFEST = {
   schemaVersion: 1,
@@ -12,7 +12,7 @@ function fakeServer() {
   const calls: { method: string; path: string; headers: Record<string, string>; body: unknown }[] = [];
   let reportStatus = 201;
   const fakeFetch = (async (url: string, init: RequestInit = {}): Promise<Response> => {
-    const path = new URL(url).pathname.replace('/functions/v1/appops-api', '');
+    const path = new URL(url).pathname.replace('/functions/v1/platform-api', '');
     const headers = init.headers as Record<string, string>;
     calls.push({ method: init.method ?? 'GET', path, headers, body: init.body ? JSON.parse(String(init.body)) : undefined });
     if (path === '/v1/manifest') {
@@ -31,13 +31,13 @@ function fakeServer() {
 
 let clock = 1_000_000;
 const make = (server: ReturnType<typeof fakeServer>, storage = memoryStorage()) =>
-  createAppOps({ app: 'demo', onError: () => {}, now: () => clock })
+  createPlatform({ app: 'demo', onError: () => {}, now: () => clock })
     .use(memoryPlatform({ platform: 'ios', version: '1.5.0' }, { storage }))
-    .use(appOpsCloud({ key: 'aop_' + '0'.repeat(36), host: 'https://x.supabase.co/functions/v1/appops-api', fetch: server.fetch }))
+    .use(platformCloud({ key: 'ipk_' + '0'.repeat(36), host: 'https://x.supabase.co/functions/v1/platform-api', fetch: server.fetch }))
     .with(updates())
     .with(feedback());
 
-describe('appOpsCloud', () => {
+describe('platformCloud', () => {
   it('loads the manifest with the key, then revalidates with the ETag', async () => {
     const server = fakeServer();
     const ops = make(server);
@@ -45,7 +45,7 @@ describe('appOpsCloud', () => {
     expect(ops.updates.get()).toMatchObject({ outcome: 'recommended', target: '2.0.0' });
     await ops.refresh();
     const manifestCalls = server.calls.filter((c) => c.path === '/v1/manifest');
-    expect(manifestCalls[0]?.headers['x-appops-key']).toMatch(/^aop_/);
+    expect(manifestCalls[0]?.headers['x-platform-key']).toMatch(/^ipk_/);
     expect(manifestCalls[1]?.headers['if-none-match']).toBe('"r2"');
     expect(ops.updates.get().outcome).toBe('recommended');
   });

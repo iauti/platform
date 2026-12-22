@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Linking, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { parseText, type TextBlock, type TextFormat, type TextInline } from '@appops/core';
+import { parseText, type TextBlock, type TextFormat, type TextInline } from '@iauti/platform';
 
-export interface AppOpsTextProps {
+export interface PlatformTextProps {
   source: string;
   /** From the manifest (spec §10). `plain` shows the text as typed. Default `plain`. */
   format?: TextFormat;
@@ -23,7 +23,7 @@ const italic: TextStyle = { fontStyle: 'italic' };
  * A message body the way the manifest asks for it: plain as typed, or formatted (bold, italic,
  * links, lists; spec §10.1) with nested native `Text`. No native module, works in Expo Go.
  */
-export function AppOpsText({ source, format = 'plain', style, linkStyle, gap = 8, onLink, containerStyle }: AppOpsTextProps) {
+export function PlatformText({ source, format = 'plain', style, linkStyle, gap = 8, onLink, containerStyle }: PlatformTextProps) {
   if (format !== 'markdown') return <Text style={style}>{source}</Text>;
   const open = onLink ?? ((url: string) => void Linking.openURL(url).catch(() => {}));
 

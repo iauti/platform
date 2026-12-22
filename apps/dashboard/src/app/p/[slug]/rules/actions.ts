@@ -18,7 +18,7 @@ export async function publishManifest(input: { project: string; slug: string; te
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, error: 'The manifest must be a JSON object.' };
   const manifest = parsed as Record<string, unknown>;
-  if (manifest.schemaVersion !== 1) return { ok: false, error: 'schemaVersion must be 1 (AppOps manifest v1).' };
+  if (manifest.schemaVersion !== 1) return { ok: false, error: 'schemaVersion must be 1 (IAUTI Platform manifest v1).' };
   // Spec §1: manifestVersion increases on every publish. Keep it equal to the server revision.
   manifest.manifestVersion = input.expectedRevision + 1;
   manifest.publishedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');

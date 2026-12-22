@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  AppOpsSetupError,
+  PlatformSetupError,
   bundledConfig,
-  createAppOps,
+  createPlatform,
   definePlugin,
   feedback,
   memoryPlatform,
@@ -26,13 +26,13 @@ const MANIFEST: Manifest = {
 };
 
 const base = (opts: { storage?: ReturnType<typeof memoryStorage>; now?: () => number } = {}) =>
-  createAppOps({ app: 'test', onError: () => {}, ...(opts.now ? { now: opts.now } : {}) }).use(
+  createPlatform({ app: 'test', onError: () => {}, ...(opts.now ? { now: opts.now } : {}) }).use(
     memoryPlatform(INFO, { storage: opts.storage ?? memoryStorage() }),
   );
 
 describe('start', () => {
   it('needs a platform plugin', async () => {
-    await expect(createAppOps({ app: 'x' }).start()).rejects.toBeInstanceOf(AppOpsSetupError);
+    await expect(createPlatform({ app: 'x' }).start()).rejects.toBeInstanceOf(PlatformSetupError);
   });
 
   it('needs the ports a module requires', async () => {
@@ -65,7 +65,7 @@ describe('start', () => {
       name: 'slow',
       provides: { configSource: { name: 'slow', load: () => new Promise((r) => setTimeout(() => r(MANIFEST), 5000)) } },
     });
-    const ops = createAppOps({ app: 't', timeouts: { config: 30 }, onError: () => {} })
+    const ops = createPlatform({ app: 't', timeouts: { config: 30 }, onError: () => {} })
       .use(memoryPlatform(INFO))
       .use(slow)
       .with(updates());
@@ -86,7 +86,7 @@ describe('start', () => {
 
   it('refuses plugins built for a newer API', async () => {
     const onError = vi.fn();
-    const ops = createAppOps({ app: 't', onError })
+    const ops = createPlatform({ app: 't', onError })
       .use(memoryPlatform(INFO))
       .use({ name: 'future', apiVersion: 99, provides: { configSource: { name: 'f', load: async () => MANIFEST } } })
       .with(updates());
@@ -340,7 +340,7 @@ describe('presence', () => {
     const storage = memoryStorage();
     let t = 1_000_000;
     const make = (version: string) =>
-      createAppOps({ app: 'test', onError: () => {}, now: () => t, presenceIntervalMs: 1000 })
+      createPlatform({ app: 'test', onError: () => {}, now: () => t, presenceIntervalMs: 1000 })
         .use(memoryPlatform({ ...INFO, version }, { storage }))
         .use(p.plugin);
     await make('1.4.0').start();

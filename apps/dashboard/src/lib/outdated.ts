@@ -1,5 +1,5 @@
 import 'server-only';
-import type { AppOpsClient } from './supabase/server';
+import type { PlatformClient } from './supabase/server';
 import { compareVersions, latestByPlatform } from './versions';
 
 export const OUTDATED_COLUMNS = [
@@ -12,7 +12,7 @@ export const OUTDATED_COLUMNS = [
  * reached (they have a user id or a push token). Reads in pages of 1000 (PostgREST's cap).
  */
 export async function outdatedInstalls(
-  supabase: AppOpsClient,
+  supabase: PlatformClient,
   projectId: string,
   opts: { days: number; platform: string; manifest: unknown },
 ) {

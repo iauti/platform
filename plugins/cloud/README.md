@@ -1,13 +1,13 @@
-# @appops/plugin-cloud
+# @iauti/platform-cloud
 
-Connects the AppOps SDK to AppOps Cloud or a [self-hosted AppOps server](../../docs/self-hosting.md)
+Connects the IAUTI Platform SDK to IAUTI Platform Cloud or a [self-hosted IAUTI Platform server](../../docs/self-hosting.md)
 with one public project key: the manifest, feedback reports, reply threads and install check-ins
 (`identify`).
 
 ```ts
-createAppOps({ app: 'my-app' })
+createPlatform({ app: 'my-app' })
   .use(reactNativePlatform())
-  .use(appOpsCloud({ key: 'aop_…' }))
+  .use(platformCloud({ key: 'ipk_…' }))
 ```
 
 Docs: [docs/cloud.md](../../docs/cloud.md).

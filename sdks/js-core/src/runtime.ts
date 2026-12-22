@@ -16,8 +16,8 @@ import {
 } from './plugin';
 import { createStore, type Store, type WritableStore } from './store';
 
-export class AppOpsSetupError extends Error {
-  override name = 'AppOpsSetupError';
+export class PlatformSetupError extends Error {
+  override name = 'PlatformSetupError';
 }
 
 export interface Timeouts {
@@ -29,7 +29,7 @@ export interface Timeouts {
   storeVersion: number;
 }
 
-export interface AppOpsOptions {
+export interface PlatformOptions {
   /** Your app id: the manifest's `app`, also the storage namespace. */
   app: string;
   timeouts?: Partial<Timeouts>;
@@ -68,7 +68,7 @@ export interface Runtime {
 
 export interface Module<K extends string, A> {
   key: K;
-  /** Ports this module cannot work without: `start()` throws AppOpsSetupError when one is missing. */
+  /** Ports this module cannot work without: `start()` throws PlatformSetupError when one is missing. */
   requires?: PortName[];
   create(runtime: Runtime): A;
   /** After facts and the cached manifest are in, before the remote config arrives. */
@@ -82,7 +82,7 @@ export interface StartResult {
 
 type Listener<K extends keyof Hooks> = Hooks[K];
 
-export interface AppOpsBase {
+export interface PlatformBase {
   readonly runtime: Runtime;
   /** Add a plugin. Order matters for single ports: the last one wins. */
   use(plugin: Plugin): this;
@@ -105,8 +105,8 @@ export interface AppOpsBase {
   checkIn(options?: { force?: boolean }): Promise<boolean>;
 }
 
-export type AppOps<M> = AppOpsBase & M & {
-  with<K extends string, A>(module: Module<K, A>): AppOps<M & { [P in K]: A }>;
+export type Platform<M> = PlatformBase & M & {
+  with<K extends string, A>(module: Module<K, A>): Platform<M & { [P in K]: A }>;
 };
 
 const DEFAULT_TIMEOUTS: Timeouts = { config: 1500, facts: 300, storeVersion: 3000 };
@@ -128,14 +128,14 @@ function fallbackId(): string {
  * Create the client. Add plugins with `use()`, features with `with()`, then `start()`.
  *
  * ```ts
- * const ops = createAppOps({ app: 'suitcase' })
+ * const ops = createPlatform({ app: 'suitcase' })
  *   .use(reactNativePlatform())
- *   .use(staticConfig({ url: 'https://example.com/appops/suitcase.json' }))
+ *   .use(staticConfig({ url: 'https://example.com/platform/suitcase.json' }))
  *   .with(updates()).with(feedback())
  * await ops.start()
  * ```
  */
-export function createAppOps(options: AppOpsOptions): AppOps<object> {
+export function createPlatform(options: PlatformOptions): Platform<object> {
   const timeouts = { ...DEFAULT_TIMEOUTS, ...options.timeouts };
   const now = options.now ?? (() => Date.now());
   const plugins: Plugin[] = [];
@@ -157,7 +157,7 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
     try {
       if (options.onError) options.onError({ where, error: err, ...(plugin ? { plugin } : {}) });
       else if ((globalThis as { __DEV__?: boolean }).__DEV__)
-        console.warn(`[appops] ${plugin ? `${plugin}: ` : ''}${where}`, err);
+        console.warn(`[platform] ${plugin ? `${plugin}: ` : ''}${where}`, err);
     } catch {
       /* an error reporter must not throw */
     }
@@ -212,10 +212,10 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
 
   const kv = (): KeyValueStorage => {
     const storage = port('platform')?.storage;
-    if (!storage) throw new AppOpsSetupError('No platform plugin: add one with use() before start().');
+    if (!storage) throw new PlatformSetupError('No platform plugin: add one with use() before start().');
     return storage;
   };
-  const prefix = `appops:${options.app}:`;
+  const prefix = `platform:${options.app}:`;
   const storage: Runtime['storage'] = {
     async get<T>(key: string) {
       try {
@@ -268,7 +268,7 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
     facts$,
     started$,
     info() {
-      if (!info) throw new AppOpsSetupError('AppOps is not started yet.');
+      if (!info) throw new PlatformSetupError('IAUTI Platform is not started yet.');
       return info;
     },
     context() {
@@ -322,7 +322,7 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
     const raw = await within<unknown>(timeouts.config, (async () => source.load(loaded))(), undefined, 'config', source.name);
     const manifest = raw === undefined ? null : parseManifest(raw);
     if (raw !== undefined && raw !== null && !manifest)
-      error('config', new Error('Not an AppOps v1 manifest; keeping the cached one.'), source.name);
+      error('config', new Error('Not an IAUTI Platform v1 manifest; keeping the cached one.'), source.name);
     if (manifest) {
       manifest$.set(manifest);
       await storage.set('manifest', manifest);
@@ -336,11 +336,11 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
 
   const doStart = async (): Promise<StartResult> => {
     const platform = port('platform');
-    if (!platform) throw new AppOpsSetupError('No platform plugin: add reactNativePlatform() or memoryPlatform().');
+    if (!platform) throw new PlatformSetupError('No platform plugin: add reactNativePlatform() or memoryPlatform().');
     for (const { module } of modules)
       for (const name of module.requires ?? [])
         if (name === 'feedbackSinks' ? sinks().length === 0 : !port(name))
-          throw new AppOpsSetupError(`Module "${module.key}" needs a ${name} plugin.`);
+          throw new PlatformSetupError(`Module "${module.key}" needs a ${name} plugin.`);
 
     const base = await within(timeouts.config, (async () => platform.info())(), null, 'platform.info');
     info = { platform: 'unknown', version: '0.0.0', ...(base ?? {}), app: options.app };
@@ -453,7 +453,7 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
       if (plugin.apiVersion > PLUGIN_API_VERSION) {
         error(
           'use',
-          new AppOpsSetupError(
+          new PlatformSetupError(
             `Plugin "${plugin.name}" needs plugin API ${plugin.apiVersion}; this SDK has ${PLUGIN_API_VERSION}. It was not added.`,
           ),
           plugin.name,
@@ -465,7 +465,7 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
     },
     with(module: Module<string, unknown>) {
       if (modules.some((m) => m.module.key === module.key))
-        throw new AppOpsSetupError(`Module "${module.key}" was added twice.`);
+        throw new PlatformSetupError(`Module "${module.key}" was added twice.`);
       const api = module.create(runtime);
       modules.push({ module, api });
       (self as Record<string, unknown>)[module.key] = api;
@@ -512,7 +512,7 @@ export function createAppOps(options: AppOpsOptions): AppOps<object> {
       return () => set.delete(listener as (arg: never) => void);
     },
   };
-  return self as unknown as AppOps<object>;
+  return self as unknown as Platform<object>;
 }
 
 /** Derived store helper for modules. */

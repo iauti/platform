@@ -1,5 +1,5 @@
 /**
- * Spec §10.1: the Markdown that AppOps text may contain, read into blocks an app can render with
+ * Spec §10.1: the Markdown that IAUTI Platform text may contain, read into blocks an app can render with
  * its own text views. Pure and small on purpose: every SDK implements the same rules and passes the
  * same conformance cases (spec/conformance/text.json), so a message looks the same everywhere.
  */

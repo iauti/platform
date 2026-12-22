@@ -6,7 +6,7 @@ import type { FeedbackKind, Facts, Manifest, Notice } from './manifest';
 export const PLUGIN_API_VERSION = 1;
 
 export interface AppInfo {
-  /** Your app id in AppOps (the manifest's `app`). */
+  /** Your app id in IAUTI Platform (the manifest's `app`). */
   app: string;
   platform: string;
   version: string;
@@ -203,7 +203,7 @@ export function definePlugin(plugin: Omit<Plugin, 'apiVersion'> & { apiVersion?:
   return { apiVersion: PLUGIN_API_VERSION, ...plugin };
 }
 
-const RETRYABLE = Symbol.for('appops.retryable');
+const RETRYABLE = Symbol.for('iauti.platform.retryable');
 /** Mark an error as temporary: the report stays in the queue and is sent again later. */
 export function retryable(error: unknown): Error {
   const e = error instanceof Error ? error : new Error(String(error));

@@ -1,11 +1,11 @@
-/* Shared look for edited and rendered AppOps text. Import once (the dashboard's globals.css does). */
-.appops-text p { margin: 0 0 0.5em; }
-.appops-text p:last-child { margin-bottom: 0; }
-.appops-text ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.5em; }
-.appops-text ol { list-style: decimal; padding-left: 1.6em; margin: 0 0 0.5em; }
-.appops-text li > p { margin: 0; }
-.appops-text a { color: var(--color-accent, #4f46e5); text-decoration: underline; text-underline-offset: 2px; }
-.appops-text p.is-editor-empty:first-child::before {
+/* Shared look for edited and rendered IAUTI Platform text. Import once (the dashboard's globals.css does). */
+.platform-text p { margin: 0 0 0.5em; }
+.platform-text p:last-child { margin-bottom: 0; }
+.platform-text ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.5em; }
+.platform-text ol { list-style: decimal; padding-left: 1.6em; margin: 0 0 0.5em; }
+.platform-text li > p { margin: 0; }
+.platform-text a { color: var(--color-accent, #4f46e5); text-decoration: underline; text-underline-offset: 2px; }
+.platform-text p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: #9ca3af;
   float: left;

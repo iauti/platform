@@ -1,8 +1,8 @@
 {
-  "name": "@appops/editor",
+  "name": "@iauti/platform-editor",
   "version": "0.1.0",
   "private": true,
-  "description": "Rich-text editing for AppOps text that apps show: Tiptap in, Markdown out, and a Markdown viewer.",
+  "description": "Rich-text editing for IAUTI Platform text that apps show: Tiptap in, Markdown out, and a Markdown viewer.",
   "license": "MIT",
   "type": "module",
   "sideEffects": [

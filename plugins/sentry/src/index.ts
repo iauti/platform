@@ -1,13 +1,13 @@
 /**
  * Sentry, when the app already has it. No dependency on @sentry/*: pass your `Sentry` object.
  *
- * - `tagRules`: every Sentry event carries `appops.rule`, `appops.outcome`, `appops.manifest`,
+ * - `tagRules`: every Sentry event carries `platform.rule`, `platform.outcome`, `platform.manifest`,
  *   so crashes split by rule and rollout bucket.
  * - `linkEvents`: reports carry `sentry.event` (the last event id) in their visible context, so
  *   a bug report links to the crash the user just saw.
  * - `mirrorFeedback`: reports also go to Sentry User Feedback, next to your other sinks.
  */
-import { definePlugin, type FeedbackReport, type Plugin } from '@appops/core';
+import { definePlugin, type FeedbackReport, type Plugin } from '@iauti/platform';
 
 export interface SentryLike {
   setTag(key: string, value: string): void;
@@ -51,11 +51,11 @@ export function sentry(Sentry: SentryLike, options: SentryPluginOptions = {}): P
       ? {
           onConfig: ({ manifest }) => {
             manifestVersion = manifest?.manifestVersion;
-            if (manifestVersion !== undefined) Sentry.setTag('appops.manifest', String(manifestVersion));
+            if (manifestVersion !== undefined) Sentry.setTag('platform.manifest', String(manifestVersion));
           },
           onUpdateOutcome: (result) => {
-            Sentry.setTag('appops.outcome', result.outcome);
-            Sentry.setTag('appops.rule', result.ruleId ?? 'none');
+            Sentry.setTag('platform.outcome', result.outcome);
+            Sentry.setTag('platform.rule', result.ruleId ?? 'none');
           },
         }
       : {},
@@ -80,8 +80,8 @@ export function sentry(Sentry: SentryLike, options: SentryPluginOptions = {}): P
                     ...(report.email ? { email: report.email } : {}),
                     ...(event ? { associatedEventId: event } : {}),
                     tags: {
-                      'appops.report': report.id,
-                      ...(report.update?.ruleId ? { 'appops.rule': report.update.ruleId } : {}),
+                      'platform.report': report.id,
+                      ...(report.update?.ruleId ? { 'platform.rule': report.update.ruleId } : {}),
                     },
                   },
                   {

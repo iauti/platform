@@ -1,25 +1,25 @@
 /**
- * AppOps Cloud (or your self-hosted AppOps server): one plugin for the manifest, feedback,
+ * IAUTI Platform Cloud (or your self-hosted IAUTI Platform server): one plugin for the manifest, feedback,
  * reply threads and install check-ins, authenticated with the project's public key.
  *
  * ```ts
- * createAppOps({ app: 'suitcase' })
+ * createPlatform({ app: 'suitcase' })
  *   .use(reactNativePlatform())
- *   .use(appOpsCloud({ key: 'aop_…' }))            // or { key, host: 'https://<ref>.supabase.co/functions/v1/appops-api' }
+ *   .use(platformCloud({ key: 'ipk_…' }))            // or { key, host: 'https://<ref>.supabase.co/functions/v1/platform-api' }
  *   .with(updates()).with(feedback())
  * ```
  */
-import { definePlugin, retryable, type FeedbackReport, type Plugin, type PresenceSnapshot } from '@appops/core';
+import { definePlugin, retryable, type FeedbackReport, type Plugin, type PresenceSnapshot } from '@iauti/platform';
 
-/** The hosted AppOps Cloud API. Self-hosters pass their own `host`. */
-export const APPOPS_CLOUD_HOST = 'https://vrikczqbetcgztgczzlt.supabase.co/functions/v1/appops-api';
+/** The hosted IAUTI Platform Cloud API. Self-hosters pass their own `host`. */
+export const PLATFORM_CLOUD_HOST = 'https://vrikczqbetcgztgczzlt.supabase.co/functions/v1/platform-api';
 
 type Fetch = typeof fetch;
 
-export interface AppOpsCloudOptions {
-  /** The project's public key (`aop_…`) from the dashboard. Safe to ship in the app. */
+export interface PlatformCloudOptions {
+  /** The project's public key (`ipk_…`) from the dashboard. Safe to ship in the app. */
   key: string;
-  /** Base URL of the API. Default: AppOps Cloud. */
+  /** Base URL of the API. Default: IAUTI Platform Cloud. */
   host?: string;
   /** Leave out pieces you get elsewhere (e.g. keep Firebase Remote Config for the manifest). */
   config?: boolean;
@@ -30,8 +30,8 @@ export interface AppOpsCloudOptions {
   fetch?: Fetch;
 }
 
-export function appOpsCloud(options: AppOpsCloudOptions): Plugin {
-  const host = (options.host ?? APPOPS_CLOUD_HOST).replace(/\/+$/, '');
+export function platformCloud(options: PlatformCloudOptions): Plugin {
+  const host = (options.host ?? PLATFORM_CLOUD_HOST).replace(/\/+$/, '');
   const doFetch: Fetch = options.fetch ?? ((...args) => fetch(...args));
   let etag: string | null = null;
   let lastManifest: string | null = null;
@@ -41,7 +41,7 @@ export function appOpsCloud(options: AppOpsCloudOptions): Plugin {
       return await doFetch(`${host}${path}`, {
         method,
         headers: {
-          'x-appops-key': options.key,
+          'x-platform-key': options.key,
           accept: 'application/json',
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           ...headers,
@@ -60,13 +60,13 @@ export function appOpsCloud(options: AppOpsCloudOptions): Plugin {
   };
 
   return definePlugin({
-    name: 'appops-cloud',
+    name: 'platform-cloud',
     provides: {
       ...(options.config === false
         ? {}
         : {
             configSource: {
-              name: 'appops-cloud',
+              name: 'platform-cloud',
               async load() {
                 const response = await call('GET', '/v1/manifest', undefined, etag ? { 'if-none-match': etag } : {});
                 check(response, 'manifest');
@@ -81,7 +81,7 @@ export function appOpsCloud(options: AppOpsCloudOptions): Plugin {
         ? {}
         : {
             feedbackSink: {
-              name: 'appops-cloud',
+              name: 'platform-cloud',
               acceptsAttachments: true,
               async submit(report: FeedbackReport) {
                 const response = await call('POST', '/v1/reports', { report });
@@ -95,7 +95,7 @@ export function appOpsCloud(options: AppOpsCloudOptions): Plugin {
         ? {}
         : {
             threadSource: {
-              name: 'appops-cloud',
+              name: 'platform-cloud',
               async messages(token: string) {
                 const response = await call('GET', `/v1/threads/${encodeURIComponent(token)}`);
                 if (response.status === 404) return [];
@@ -111,7 +111,7 @@ export function appOpsCloud(options: AppOpsCloudOptions): Plugin {
         ? {}
         : {
             presence: {
-              name: 'appops-cloud',
+              name: 'platform-cloud',
               async report(snapshot: PresenceSnapshot) {
                 check(await call('POST', '/v1/check-in', snapshot), 'check-in');
               },

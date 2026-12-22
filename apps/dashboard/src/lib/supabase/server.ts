@@ -23,4 +23,4 @@ export async function supabaseServer() {
   });
 }
 
-export type AppOpsClient = Awaited<ReturnType<typeof supabaseServer>>;
+export type PlatformClient = Awaited<ReturnType<typeof supabaseServer>>;

@@ -1,7 +1,7 @@
 {
-  "name": "@appops/core",
+  "name": "@iauti/platform",
   "version": "0.1.0",
-  "description": "AppOps core: update rules, notices, feedback, review moments and the plugin API. Pure TypeScript, no dependencies.",
+  "description": "IAUTI Platform core: update rules, notices, feedback, review moments and the plugin API. Pure TypeScript, no dependencies.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

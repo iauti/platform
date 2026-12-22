@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bundledConfig, createAppOps, feedback, memoryPlatform, memorySink, updates } from '@appops/core';
+import { bundledConfig, createPlatform, feedback, memoryPlatform, memorySink, updates } from '@iauti/platform';
 import { sentry, type SentryLike } from '../src';
 
 function fakeSentry() {
@@ -17,7 +17,7 @@ describe('sentry plugin', () => {
   it('tags outcomes, links events, mirrors reports', async () => {
     const { S, tags, feedbacks } = fakeSentry();
     const sink = memorySink();
-    const ops = createAppOps({ app: 'x', onError: () => {} })
+    const ops = createPlatform({ app: 'x', onError: () => {} })
       .use(memoryPlatform({ platform: 'ios', version: '1.0.0' }))
       .use(bundledConfig({ schemaVersion: 1, manifestVersion: 4, rules: [{ id: 'r1', outcome: 'notice' }] }))
       .use(sink)
@@ -25,13 +25,13 @@ describe('sentry plugin', () => {
       .with(updates())
       .with(feedback());
     await ops.start();
-    expect(tags).toEqual({ 'appops.manifest': '4', 'appops.outcome': 'notice', 'appops.rule': 'r1' });
+    expect(tags).toEqual({ 'platform.manifest': '4', 'platform.outcome': 'notice', 'platform.rule': 'r1' });
     const preview = await ops.feedback.preview({ message: 'crashed' });
     expect(preview.context['sentry.event']).toBe('evt-1');
     expect((await ops.feedback.submit({ message: 'crashed', attachments: [{ filename: 'a.jpg', contentType: 'image/jpeg', data: 'AQID' }] })).status).toBe('sent');
     expect(sink.reports).toHaveLength(1);
     expect(feedbacks[0]).toMatchObject({
-      f: { message: '[bug] crashed', associatedEventId: 'evt-1', tags: { 'appops.rule': 'r1' } },
+      f: { message: '[bug] crashed', associatedEventId: 'evt-1', tags: { 'platform.rule': 'r1' } },
       h: { attachments: [{ filename: 'a.jpg', data: new Uint8Array([1, 2, 3]) }] },
     });
   });

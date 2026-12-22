@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createAppOps, feedback, memoryPlatform, updates } from '@appops/core';
+import { createPlatform, feedback, memoryPlatform, updates } from '@iauti/platform';
 import { firebaseRemoteConfig, firebaseStorageAttachments, firestoreSink, type FirestoreLike } from '../src';
 
 describe('firebase plugins', () => {
@@ -21,7 +21,7 @@ describe('firebase plugins', () => {
       }),
     };
     let now = 0;
-    const ops = createAppOps({ app: 'x', onError: () => {}, now: () => now })
+    const ops = createPlatform({ app: 'x', onError: () => {}, now: () => now })
       .use(memoryPlatform({ platform: 'android', version: '1.0.0' }))
       .use(
         firebaseRemoteConfig({
@@ -40,7 +40,7 @@ describe('firebase plugins', () => {
     now += 60_000;
     await ops.feedback.flush();
     const id = (first as { id: string }).id;
-    expect(docs.get(`appops_reports/${id}`)).toMatchObject({ message: 'hi', status: 'new', attachments: [{ url: `https://fs/appops/reports/${id}/a.jpg` }] });
+    expect(docs.get(`platform_reports/${id}`)).toMatchObject({ message: 'hi', status: 'new', attachments: [{ url: `https://fs/platform/reports/${id}/a.jpg` }] });
     expect(uploads).toHaveLength(1);
   });
 });

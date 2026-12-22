@@ -3,7 +3,7 @@ import { MarkdownManager } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 
 /**
- * What AppOps text may contain (spec §10): paragraphs and line breaks, bold, italic, links and
+ * What IAUTI Platform text may contain (spec §10): paragraphs and line breaks, bold, italic, links and
  * lists. Everything else is off so the Markdown stays readable as plain text in any app.
  */
 export function textExtensions(): Extensions {

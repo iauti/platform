@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { opened } from './react-native.mock';
-import { createAppOps, feedback, mailSink, memoryStorage, mmkvStorage, reactNativePlatform, updates } from '../src';
+import { createPlatform, feedback, mailSink, memoryStorage, mmkvStorage, reactNativePlatform, updates } from '../src';
 
 describe('react native platform', () => {
   it('reports the device and sends feedback through the mail composer', async () => {
-    const ops = createAppOps({ app: 'suitcase', onError: () => {} })
+    const ops = createPlatform({ app: 'suitcase', onError: () => {} })
       .use(reactNativePlatform({ storage: memoryStorage(), info: { version: '0.2.0', build: 41 } }))
       .use(mailSink({ to: 'support@example.com' }))
       .with(updates())

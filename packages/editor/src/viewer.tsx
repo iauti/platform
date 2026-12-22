@@ -5,7 +5,7 @@ import { parseMarkdown, textExtensions } from './schema';
 export function Markdown({ source, className }: { source: string; className?: string }) {
   if (!source.trim()) return null;
   return (
-    <div className={`appops-text ${className ?? ''}`}>
+    <div className={`platform-text ${className ?? ''}`}>
       {renderToReactElement({ content: parseMarkdown(source), extensions: textExtensions() })}
     </div>
   );

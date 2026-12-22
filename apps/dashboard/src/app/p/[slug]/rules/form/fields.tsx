@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { RichTextEditor } from '@appops/editor';
+import { RichTextEditor } from '@iauti/platform-editor';
 import { input } from '@/components/ui';
 import { setText, splitList, type Text } from '@/lib/manifest-form';
 
