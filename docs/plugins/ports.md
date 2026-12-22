@@ -75,6 +75,17 @@ isAvailable(): Promise<boolean>
 request(): Promise<void>
 ```
 
+## `presence: PresenceSink`
+
+```ts
+report(snapshot: PresenceSnapshot): Promise<void>   // throw to have it retried on the next start/refresh
+```
+
+Receives install check-ins: install id, app version/build/OS, sessions, the current update
+outcome and the identity from `ops.identify()`. Sent after `start()`/`refresh()` when something
+changed or the last one is older than `presenceIntervalMs` (12 h). See [cloud.md](../cloud.md).
+Write one to send check-ins to your own backend or analytics.
+
 ## Facts, context, hooks
 
 ```ts

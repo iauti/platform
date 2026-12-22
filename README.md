@@ -34,6 +34,7 @@ await ops.review.moment('export_done');
 |---|---|
 | [`@appops/core`](sdks/js-core) | Pure TypeScript: evaluation, runtime, plugin API, built-in plugins. No dependencies. |
 | [`@appops/react-native`](sdks/react-native) | Platform plugin, store review, mail sink, React hooks. Works in Expo Go. |
+| [`@appops/plugin-cloud`](plugins/cloud) | AppOps Cloud or your self-hosted server: manifest, feedback, replies, install check-ins |
 | [`@appops/plugin-sentry`](plugins/sentry) | Tag Sentry events with rules, link reports to crashes, mirror feedback |
 | [`@appops/plugin-supabase`](plugins/supabase) | Manifest, reports, threads, board and screenshots in your Supabase project |
 | [`@appops/plugin-firebase`](plugins/firebase) | Remote Config manifest, Firestore reports, Storage screenshots |
@@ -44,7 +45,8 @@ await ops.review.moment('export_done');
 
 - [Concepts](docs/concepts.md): manifest, modules, plugins, outcomes, privacy
 - Integrate: [React Native / Expo](docs/react-native.md) · [iOS](docs/ios.md) · [Android](docs/android.md)
-- [Host the manifest](docs/hosting.md)
+- [Host the manifest](docs/hosting.md) · [AppOps Cloud and `identify`](docs/cloud.md) ·
+  [Self-host the server](docs/self-hosting.md) ([`server/`](server))
 - Plugins: [write your own](docs/plugins/writing-plugins.md) · [ports reference](docs/plugins/ports.md) ·
   [built-in](docs/plugins/builtin.md) · [Sentry](docs/plugins/sentry.md) · [Supabase](docs/plugins/supabase.md) ·
   [Firebase](docs/plugins/firebase.md)

@@ -1,0 +1,69 @@
+# Self-hosting the AppOps server
+
+The server is plain Supabase: SQL migrations, one edge function, one storage bucket. The hosted
+AppOps Cloud runs exactly this; you can run it in any Supabase project, hosted or on your own
+machines with [self-hosted Supabase](https://supabase.com/docs/guides/self-hosting/docker).
+
+```
+server/
+  supabase/migrations/        schemas `appops` (data, dashboard functions) and `appops_api` (app API)
+  supabase/functions/appops-api/   the HTTP API apps talk to
+  supabase/config.toml        exposed schemas, verify_jwt = false for appops-api
+  scripts/bootstrap.sh        install into a project (re-runnable)
+  scripts/create-project.sh   add an app, print its public key
+apps/dashboard/               the web dashboard (Next.js), points at the same project
+```
+
+## Schemas
+
+Everything lives outside `public`, so AppOps can share a Supabase project with your app without
+touching its tables:
+
+- **`appops`**: projects, members, manifests (+ history), installs, reports, messages. RLS on
+  every table; team members (Supabase Auth users listed in `appops.members`) read their own
+  projects. `anon` has no access to the schema at all.
+- **`appops_api`**: the functions the edge function calls (`manifest`, `check_in`,
+  `submit_report`, `thread`, `thread_reply`). Executable by `service_role` only.
+- Storage bucket **`appops-attachments`** (private): screenshots under `<project id>/<report id>/`.
+
+## Hosted Supabase project
+
+Needs the [Supabase CLI](https://supabase.com/docs/guides/cli), logged in (`supabase login`).
+
+```bash
+server/scripts/bootstrap.sh --project-ref <ref>
+server/scripts/create-project.sh --slug my-app --name "My App" --project-ref <ref>
+# → prints aop_… : use it in appOpsCloud({ key, host: 'https://<ref>.supabase.co/functions/v1/appops-api' })
+```
+
+`bootstrap.sh` pushes the migrations, deploys `appops-api` without JWT verification (apps send
+the project key instead) and runs `supabase config push`, which exposes the `appops` and
+`appops_api` schemas.
+
+> `config push` sends **all** of `server/supabase/config.toml`, auth settings included. In a
+> project you already use for something else, add `appops, appops_api` to *Settings → API →
+> Exposed schemas* by hand instead, and skip that step.
+
+## Self-hosted Supabase (Docker)
+
+```bash
+server/scripts/bootstrap.sh --db-url postgresql://postgres:<password>@<host>:5432/postgres \
+  --functions-url https://supabase.example.com/functions/v1
+```
+
+then the two manual steps it prints: add the schemas to `PGRST_DB_SCHEMAS`, copy the function
+into `volumes/functions/appops-api` and let it run without JWT verification. Create projects
+with `create-project.sh --db-url …`.
+
+## The dashboard
+
+See [apps/dashboard/README.md](../apps/dashboard/README.md): set `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` to your project, deploy anywhere Next.js runs, and set the
+project's Auth *Site URL* to the dashboard's URL so magic links land there. A user who signs in
+can create projects; to give someone access to an existing project, run
+`create-project.sh --slug <slug> --owner their@email` after they signed in once.
+
+## Upgrading
+
+Pull the repo and run `bootstrap.sh` again: it applies new migrations and redeploys the function.
+Migrations only add; they never drop your data.
