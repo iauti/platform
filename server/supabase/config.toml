@@ -421,6 +421,10 @@ enabled = true
 # Apps authenticate with the project's public key (x-platform-key), not a Supabase JWT.
 verify_jwt = false
 
+[functions.billing]
+# Stripe calls the webhook without a JWT; checkout and portal verify the user's JWT themselves.
+verify_jwt = false
+
 [functions.appops-api]
 # Legacy name of platform-api (same code), kept for SDK builds from before the rename.
 verify_jwt = false
