@@ -1,5 +1,5 @@
 /** The runtime: resolves plugins into ports, starts modules, keeps fail-open promises. */
-import { evaluateUpdate, type EvalContext } from './evaluate';
+import { evaluateUpdate, type EvalContext, type UpdateResult } from './evaluate';
 import { sha256Hex } from './hash';
 import { parseManifest, type Facts, type Manifest } from './manifest';
 import {
@@ -261,6 +261,9 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
         error(`listener ${hook}`, err);
       }
     }
+    // The installs table shows the decision the app acts on: check in once it is final (after
+    // the manifest arrived and the store lookup finished), not only on start.
+    if (hook === 'onUpdateOutcome' && info) void checkIn();
   };
 
   const runtime: Runtime = {
@@ -381,7 +384,14 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
     if (!info || !installId) return null;
     const session = await storage.get<{ sessions: number; firstSeenAt: number }>('session');
     const manifest = manifest$.get();
-    const update = manifest ? evaluateUpdate(manifest, runtime.context(), facts$.get()) : null;
+    // Prefer the updates module's decision: it includes the store version lookup.
+    const tracked = modules.find((m) => m.module.key === 'updates')?.api as { get?(): UpdateResult } | undefined;
+    const current = tracked?.get?.();
+    const update = !manifest
+      ? null
+      : current && current.reason !== 'no_manifest'
+        ? current
+        : evaluateUpdate(manifest, runtime.context(), facts$.get());
     return {
       installId,
       app: {

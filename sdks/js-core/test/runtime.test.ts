@@ -380,6 +380,23 @@ describe('presence', () => {
     expect(await ops.checkIn()).toBe(true);
   });
 
+  it('checks in again with the final decision once the store lookup changes it', async () => {
+    const p = presence();
+    let release: (v: string) => void = () => {};
+    const store = definePlugin({
+      name: 'store',
+      provides: { storeVersion: { name: 'store', latestVersion: () => new Promise<string>((r) => (release = r)) } },
+    });
+    const ops = base().use(bundledConfig(MANIFEST)).use(store).use(p.plugin).with(updates());
+    await ops.start();
+    await vi.waitFor(() => expect(p.sent).toHaveLength(1));
+    expect(p.sent[0]?.update).toMatchObject({ outcome: 'recommended', target: '1.5.0' });
+    release('1.4.5'); // the store does not serve 1.5.0 yet
+    await vi.waitFor(() => expect(p.sent).toHaveLength(2));
+    expect(p.sent[1]?.update).toEqual({ outcome: 'none' });
+    expect(ops.updates.get()).toMatchObject({ outcome: 'none', reason: 'store_not_ready' });
+  });
+
   it('identify without a presence plugin only stores', async () => {
     const ops = base();
     await ops.start();
