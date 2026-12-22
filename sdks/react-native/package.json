@@ -48,7 +48,8 @@
     "expo-localization": "*",
     "expo-sensors": "*",
     "expo-store-review": "*",
-    "react-native-view-shot": "*"
+    "react-native-view-shot": "*",
+    "react-native-mmkv": ">=3"
   },
   "peerDependenciesMeta": {
     "expo-application": {
@@ -67,6 +68,9 @@
       "optional": true
     },
     "react-native-view-shot": {
+      "optional": true
+    },
+    "react-native-mmkv": {
       "optional": true
     }
   },

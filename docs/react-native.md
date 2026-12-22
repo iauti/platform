@@ -13,6 +13,24 @@ so it runs in Expo Go, dev clients and bare apps.
 | Shake | `expo-sensors` | no shake |
 | Review prompt | `expo-store-review` (`storeReview()` plugin) | `moment()` → `unavailable` |
 
+Every optional module is looked up with a `require` written directly in a `try` block, which
+Metro (Expo and React Native defaults, `allowOptionalDependencies`) treats as optional: a module
+the app has not installed does not fail the bundle, the feature is just off. No resolver
+workaround is needed. To skip the lookup, pass the modules in:
+
+```ts
+import * as Application from 'expo-application';
+import Constants from 'expo-constants';
+
+reactNativePlatform({
+  storage,
+  modules: { application: Application, constants: Constants, viewShot: null, sensors: null },
+});
+```
+
+A module passed in is used as is, `null` turns that feature off, a key left out is looked up.
+`storeReview(StoreReview)` takes `expo-store-review` the same way.
+
 ## Install
 
 ```bash

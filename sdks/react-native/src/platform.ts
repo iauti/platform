@@ -15,47 +15,134 @@ import {
 declare const require: (name: string) => unknown;
 declare const __DEV__: boolean | undefined;
 
-/** Metro treats a require inside try/catch as optional: missing modules resolve to undefined. */
-function optional<T>(load: () => unknown): T | undefined {
+/*
+ * Optional peers. Metro resolves every `require('…')` while bundling and fails the bundle when the
+ * module is missing, unless the call sits directly in a `try` block (Metro's
+ * `allowOptionalDependencies`, on in the Expo and React Native defaults): then a missing module
+ * throws at run time and the catch skips the feature. So each require below is written inline in
+ * its own try block, never through a helper, and apps need no resolver workaround. Apps can also
+ * pass the modules in (`modules` option), which skips the lookup altogether.
+ */
+function loadApplication(): unknown {
   try {
-    return load() as T;
+    return require('expo-application');
+  } catch {
+    return undefined;
+  }
+}
+function loadConstants(): unknown {
+  try {
+    return require('expo-constants');
+  } catch {
+    return undefined;
+  }
+}
+function loadLocalization(): unknown {
+  try {
+    return require('expo-localization');
+  } catch {
+    return undefined;
+  }
+}
+function loadViewShot(): unknown {
+  try {
+    return require('react-native-view-shot');
+  } catch {
+    return undefined;
+  }
+}
+function loadSensors(): unknown {
+  try {
+    return require('expo-sensors');
+  } catch {
+    return undefined;
+  }
+}
+function loadMmkv(): unknown {
+  try {
+    return require('react-native-mmkv');
+  } catch {
+    return undefined;
+  }
+}
+function loadStoreReview(): unknown {
+  try {
+    return require('expo-store-review');
   } catch {
     return undefined;
   }
 }
 
-interface ExpoApplication {
-  nativeApplicationVersion: string | null;
-  nativeBuildVersion: string | null;
-  applicationId: string | null;
+/** An injected module wins; `null` turns the feature off; `undefined` looks the module up. */
+function pick<T>(injected: T | null | undefined, load: () => unknown): T | undefined {
+  if (injected === null) return undefined;
+  return injected ?? ((load() ?? undefined) as T | undefined);
 }
-interface ExpoConstants {
-  default?: {
-    expoConfig?: {
-      version?: string;
-      ios?: { version?: string; buildNumber?: string; bundleIdentifier?: string };
-      android?: { version?: string; versionCode?: number; package?: string };
-    };
-  };
+
+/** `require` gives the module namespace; with some interop settings the API sits on `default`. */
+function unwrap<T>(module: unknown, field: string): T | undefined {
+  if (!module || typeof module !== 'object') return undefined;
+  const m = module as Record<string, unknown> & { default?: Record<string, unknown> };
+  if (field in m) return m as T;
+  if (m.default && typeof m.default === 'object' && field in m.default) return m.default as T;
+  return m as T;
 }
-interface ExpoLocalization {
+
+export interface ExpoApplicationModule {
+  nativeApplicationVersion?: string | null;
+  nativeBuildVersion?: string | null;
+  applicationId?: string | null;
+  /** iOS: APP_STORE (5) for TestFlight and App Store, DEVELOPMENT (3), AD_HOC (4), SIMULATOR (1)… */
+  getIosApplicationReleaseTypeAsync?(): Promise<number>;
+  /** iOS, expo-application 7+: StoreKit's environment; `sandbox` for TestFlight. */
+  getAppleStoreEnvironmentAsync?(): Promise<string | null>;
+  /** Android: the Play install referrer (`utm_source=google-play…` for Play installs). */
+  getInstallReferrerAsync?(): Promise<string>;
+}
+export interface ExpoConstantsModule {
+  expoConfig?: {
+    version?: string;
+    ios?: { version?: string; buildNumber?: string; bundleIdentifier?: string };
+    android?: { version?: string; versionCode?: number; package?: string };
+  } | null;
+}
+export interface ExpoLocalizationModule {
   getLocales(): { languageTag: string; regionCode: string | null }[];
 }
-interface ViewShot {
+export interface ViewShotModule {
   captureScreen(options: { format: 'jpg'; quality: number; result: 'base64' }): Promise<string>;
 }
-interface ExpoSensors {
+export interface ExpoSensorsModule {
   Accelerometer: {
     setUpdateInterval(ms: number): void;
     addListener(cb: (m: { x: number; y: number; z: number }) => void): { remove(): void };
   };
 }
 
+/**
+ * The optional native modules, passed in rather than looked up:
+ * `modules: { application: Application, constants: Constants }` after
+ * `import * as Application from 'expo-application'` and `import Constants from 'expo-constants'`.
+ * `null` turns one off. Leave a key out to use the module when the app has it installed.
+ */
+export interface ReactNativeModules {
+  application?: ExpoApplicationModule | null;
+  constants?: ExpoConstantsModule | { default: ExpoConstantsModule } | null;
+  localization?: ExpoLocalizationModule | null;
+  viewShot?: ViewShotModule | null;
+  sensors?: ExpoSensorsModule | null;
+}
+
 export interface ReactNativePlatformOptions {
   /** Where IAUTI Platform keeps its state. Default: MMKV when installed, else memory (lost on restart). */
   storage?: KeyValueStorage;
-  /** Override what the native modules report. */
+  /**
+   * Override what the native modules report, e.g. `{ version: '1.4.2', build: 41 }` in an app
+   * without expo-application and expo-constants. Wins over every lookup.
+   */
   info?: Partial<Omit<AppInfo, 'app'>>;
+  /** Pass optional native modules in instead of having them looked up (see `ReactNativeModules`). */
+  modules?: ReactNativeModules;
   /** Default 2.6 g. */
   shakeThreshold?: number;
 }
@@ -84,10 +171,12 @@ export function asyncStorage(storage: {
 }
 
 function defaultStorage(): KeyValueStorage {
-  const mmkv = optional<{
-    createMMKV?: (o: { id: string }) => Parameters<typeof mmkvStorage>[0];
-    MMKV?: new (o: { id: string }) => Parameters<typeof mmkvStorage>[0];
-  }>(() => require('react-native-mmkv'));
+  const mmkv = loadMmkv() as
+    | {
+        createMMKV?: (o: { id: string }) => Parameters<typeof mmkvStorage>[0];
+        MMKV?: new (o: { id: string }) => Parameters<typeof mmkvStorage>[0];
+      }
+    | undefined;
   try {
     if (mmkv?.createMMKV) return mmkvStorage(mmkv.createMMKV({ id: 'iauti-platform' }));
     if (mmkv?.MMKV) return mmkvStorage(new mmkv.MMKV({ id: 'iauti-platform' }));
@@ -107,27 +196,41 @@ function osVersion(): string | undefined {
   return typeof Platform.Version === 'string' ? Platform.Version : String(Platform.Version);
 }
 
-function deviceInfo(): Omit<AppInfo, 'app'> {
-  const application = optional<ExpoApplication>(() => require('expo-application'));
-  const config = optional<ExpoConstants>(() => require('expo-constants'))?.default?.expoConfig;
-  const locales = optional<ExpoLocalization>(() => require('expo-localization'))?.getLocales?.();
+const text = (v: unknown): string | undefined =>
+  typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : undefined;
+
+/**
+ * Version, build and bundle id: expo-application (the native values) when installed, else
+ * expo-constants' `expoConfig` (app.json / app.config: `version`, `ios.buildNumber`,
+ * `android.versionCode`). The `info` option overrides both.
+ */
+function deviceInfo(modules: ReactNativeModules = {}): Omit<AppInfo, 'app'> {
+  const application = unwrap<ExpoApplicationModule>(
+    pick(modules.application, loadApplication),
+    'nativeApplicationVersion',
+  );
+  const config = unwrap<ExpoConstantsModule>(pick(modules.constants, loadConstants), 'expoConfig')?.expoConfig ?? undefined;
+  const localization = unwrap<ExpoLocalizationModule>(pick(modules.localization, loadLocalization), 'getLocales');
+  let locales: { languageTag: string; regionCode: string | null }[] | undefined;
+  try {
+    locales = localization?.getLocales?.();
+  } catch {
+    locales = undefined;
+  }
   const locale = locales?.[0]?.languageTag ?? Intl.DateTimeFormat().resolvedOptions().locale;
   const region = locales?.[0]?.regionCode ?? locale.split('-')[1];
   const ios = Platform.OS === 'ios';
   const buildText =
-    application?.nativeBuildVersion ??
-    (ios ? config?.ios?.buildNumber : config?.android?.versionCode?.toString()) ??
-    undefined;
+    text(application?.nativeBuildVersion) ?? text(ios ? config?.ios?.buildNumber : config?.android?.versionCode);
   const build = buildText !== undefined && /^\d+$/.test(buildText) ? Number(buildText) : undefined;
-  const bundleId =
-    application?.applicationId ?? (ios ? config?.ios?.bundleIdentifier : config?.android?.package) ?? undefined;
+  const bundleId = text(application?.applicationId) ?? text(ios ? config?.ios?.bundleIdentifier : config?.android?.package);
   const os = osVersion();
   return {
     platform: Platform.OS,
     version:
-      application?.nativeApplicationVersion ??
-      (ios ? config?.ios?.version : config?.android?.version) ??
-      config?.version ??
+      text(application?.nativeApplicationVersion) ??
+      text(ios ? config?.ios?.version : config?.android?.version) ??
+      text(config?.version) ??
       '0.0.0',
     ...(build !== undefined ? { build } : {}),
     ...(os ? { osVersion: os } : {}),
@@ -138,16 +241,18 @@ function deviceInfo(): Omit<AppInfo, 'app'> {
   };
 }
 
-async function captureScreen(): Promise<Attachment | null> {
-  const shot = optional<ViewShot>(() => require('react-native-view-shot'));
-  if (!shot?.captureScreen) return null;
-  const data = await shot.captureScreen({ format: 'jpg', quality: 0.7, result: 'base64' });
-  return { filename: 'screen.jpg', contentType: 'image/jpeg', data, bytes: Math.floor((data.length * 3) / 4) };
+function screenCapture(modules: ReactNativeModules) {
+  return async (): Promise<Attachment | null> => {
+    const shot = unwrap<ViewShotModule>(pick(modules.viewShot, loadViewShot), 'captureScreen');
+    if (!shot?.captureScreen) return null;
+    const data = await shot.captureScreen({ format: 'jpg', quality: 0.7, result: 'base64' });
+    return { filename: 'screen.jpg', contentType: 'image/jpeg', data, bytes: Math.floor((data.length * 3) / 4) };
+  };
 }
 
-function shakeListener(threshold: number) {
+function shakeListener(threshold: number, modules: ReactNativeModules) {
   return (listener: () => void) => {
-    const sensors = optional<ExpoSensors>(() => require('expo-sensors'));
+    const sensors = unwrap<ExpoSensorsModule>(pick(modules.sensors, loadSensors), 'Accelerometer');
     if (!sensors?.Accelerometer) return () => {};
     let last = 0;
     sensors.Accelerometer.setUpdateInterval(100);
@@ -166,35 +271,40 @@ function shakeListener(threshold: number) {
 /** Device info, storage, links, screenshots (react-native-view-shot) and shake (expo-sensors). */
 export function reactNativePlatform(options: ReactNativePlatformOptions = {}): Plugin {
   const storage = options.storage ?? defaultStorage();
+  const modules = options.modules ?? {};
   return definePlugin({
     name: 'react-native',
     provides: {
       platform: {
-        info: () => ({ ...deviceInfo(), ...options.info }),
+        info: () => ({ ...deviceInfo(modules), ...options.info }),
         storage,
         openUrl: async (url) => void (await Linking.openURL(url)),
-        captureScreen,
-        onShake: shakeListener(options.shakeThreshold ?? 2.6),
+        captureScreen: screenCapture(modules),
+        onShake: shakeListener(options.shakeThreshold ?? 2.6, modules),
       },
     },
   });
 }
 
-interface ExpoStoreReview {
+export interface ExpoStoreReviewModule {
   isAvailableAsync(): Promise<boolean>;
   requestReview(): Promise<void>;
 }
 
-/** The system review prompt via expo-store-review (StoreKit on iOS, Play In-App Review). */
-export function storeReview(): Plugin {
-  const module = optional<ExpoStoreReview>(() => require('expo-store-review'));
+/**
+ * The system review prompt via expo-store-review (StoreKit on iOS, Play In-App Review). Pass the
+ * module (`storeReview(StoreReview)` after `import * as StoreReview from 'expo-store-review'`) or
+ * leave it out to use it when installed.
+ */
+export function storeReview(injected?: ExpoStoreReviewModule | null): Plugin {
+  const module = unwrap<ExpoStoreReviewModule>(pick(injected, loadStoreReview), 'requestReview');
   return definePlugin({
     name: 'expo-store-review',
     provides: {
       reviewPresenter: {
         name: 'expo-store-review',
-        isAvailable: async () => (module ? module.isAvailableAsync() : false),
-        request: async () => module?.requestReview(),
+        isAvailable: async () => (module?.isAvailableAsync ? module.isAvailableAsync() : false),
+        request: async () => module?.requestReview?.(),
       },
     },
   });
