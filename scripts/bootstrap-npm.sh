@@ -124,7 +124,8 @@ wait_for_package() {
 }
 
 trusted() {
-  npm trust list "$1" 2>/dev/null | grep -q "$REPOSITORY"
+  # Match the repository line only: the package name (@iauti/platform) contains the repo name too.
+  npm trust list "$1" 2>/dev/null | grep -qE "^[[:space:]]*repository:[[:space:]]*$REPOSITORY[[:space:]]*$"
 }
 
 for package in "${PACKAGES[@]}"; do
