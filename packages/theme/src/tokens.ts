@@ -26,9 +26,11 @@ export const colors = {
   secondary: '#4DA3FF',
   'secondary-text': '#1F6FD1',
   'secondary-soft': '#E8F3FF',
-  /** Logo mark and the sign-in wash only. */
+  /** The sign-in wash and headline only. */
   'gradient-from': '#6624FF',
   'gradient-to': '#4DA3FF',
+  /** The cursor in the IAUTI LABS logo (as on iautilabs.com). */
+  'logo-pointer': '#ADADAD',
 
   // Text
   ink: '#0E0E14',
@@ -123,11 +125,10 @@ export const fonts = {
 } as const;
 
 /**
- * Brand gradients, as Tailwind utilities (`bg-brand-mark`, …). Only for the logo mark and the
- * sign-in page; everything else is flat.
+ * Brand gradients, as Tailwind utilities (`bg-brand-wash`, …). Only for the sign-in page;
+ * everything else is flat.
  */
 export const gradients = {
-  'bg-brand-mark': 'linear-gradient(135deg, var(--color-gradient-from) 0%, var(--color-gradient-to) 100%)',
   'bg-brand-wash': [
     'radial-gradient(ellipse 90% 70% at 20% 0%, color-mix(in srgb, var(--color-gradient-from) 16%, transparent) 0%, transparent 70%)',
     'radial-gradient(ellipse 70% 60% at 100% 100%, color-mix(in srgb, var(--color-gradient-to) 18%, transparent) 0%, transparent 70%)',
