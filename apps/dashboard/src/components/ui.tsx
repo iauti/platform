@@ -14,7 +14,7 @@ export function PageHeader({ title, description, children }: { title: string; de
 
 export function Card({ title, actions, children, className = '' }: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`overflow-hidden rounded-lg border border-line bg-white ${className}`}>
+    <section className={`rounded-lg border border-line bg-white ${className}`}>
       {title || actions ? (
         <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h2 className="font-medium text-gray-900">{title}</h2>

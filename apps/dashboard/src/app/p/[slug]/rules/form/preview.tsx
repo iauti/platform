@@ -1,5 +1,7 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
+import { Picker } from '@/components/picker';
+import { canonicalLocale, countryOptions, languageOptions, sourceOptions } from '@/lib/locales';
 import { evaluateNotices, evaluateUpdate, parseManifest, pickText, type Facts } from '@appops/core';
 import { Card, Chip } from '@/components/ui';
 import { platformName, splitList, type Obj } from '@/lib/manifest-form';
@@ -19,7 +21,10 @@ const REASON: Record<string, string> = {
 const TONE = { none: 'green', notice: 'blue', recommended: 'amber', required: 'red', block: 'red' } as const;
 
 /** "What does a user on 0.1.4 in Austria see?", answered by the same code the SDKs run. */
-export function Preview({ draft, platforms, locales }: { draft: Obj; platforms: string[]; locales: string[] }) {
+export function Preview({ draft, platforms, locales, versions = {} }: { draft: Obj; platforms: string[]; locales: string[]; versions?: Record<string, string[]> }) {
+  const listId = useId();
+  const countries = useMemo(() => countryOptions(), []);
+  const languages = useMemo(() => languageOptions(locales), [locales]);
   const [platform, setPlatform] = useState(platforms[0] ?? 'ios');
   const [version, setVersion] = useState('');
   const [os, setOs] = useState('');
@@ -53,13 +58,23 @@ export function Preview({ draft, platforms, locales }: { draft: Obj; platforms: 
   return (
     <Card title="Try it: what does this user see?">
       <div className="space-y-3 p-4">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid gap-2 sm:grid-cols-2">
           <Field label="Platform"><Select value={platform} onChange={setPlatform} options={options.map((p) => ({ value: p, label: platformName(p) }))} /></Field>
-          <Field label="App version"><TextInput mono value={version} placeholder="0.1.4" onChange={setVersion} /></Field>
+          <Field label="App version">
+            <TextInput mono list={listId} value={version} placeholder={versions[platform]?.[0] ?? '0.1.4'} onChange={setVersion} />
+            <datalist id={listId}>{(versions[platform] ?? []).map((v) => <option key={v} value={v} />)}</datalist>
+          </Field>
           <Field label="OS version"><TextInput mono value={os} placeholder="18.2" onChange={setOs} /></Field>
-          <Field label="Language"><Select value={locale} onChange={setLocale} options={[...new Set([...locales, 'en'])].map((l) => ({ value: l, label: l }))} /></Field>
-          <Field label="Country"><TextInput mono value={region} placeholder="AT" onChange={setRegion} /></Field>
-          <Field label="Installed from"><Select value={source} onChange={setSource} options={['appstore', 'testflight', 'play', 'sideload', 'dev', 'unknown'].map((s) => ({ value: s, label: s }))} /></Field>
+          <Field label="Installed from"><Picker value={source} onChange={setSource} options={sourceOptions()} /></Field>
+          <Field label="Language" className="sm:col-span-2">
+            <Picker value={locale} onChange={setLocale} options={languages} custom={(t) => canonicalLocale(t)} placeholder="Search languages…" />
+          </Field>
+          <Field label="Country" className="sm:col-span-2">
+            <div className="flex gap-2">
+              <Picker className="flex-1" value={region || undefined} onChange={setRegion} options={countries} placeholder="Any country" />
+              {region ? <button type="button" className="text-xs text-gray-500 hover:text-gray-900" onClick={() => setRegion('')}>Clear</button> : null}
+            </div>
+          </Field>
         </div>
         <Field label="Facts" hint="plan=pro, trial=true"><TextInput mono value={facts} placeholder="plan=pro" onChange={setFacts} /></Field>
         <Field label="Install id" hint="Rollouts pick installs by this id; change it to try another user."><TextInput mono value={installId} onChange={setInstallId} /></Field>

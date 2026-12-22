@@ -17,8 +17,8 @@ const nextId = (list: Obj[], prefix: string) => {
 function Item({ summary, open, onToggle, actions, children }: { summary: React.ReactNode; open: boolean; onToggle: () => void; actions: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="rounded-lg border border-line bg-white">
-      <div className="flex items-center gap-2 px-3 py-2">
-        <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+      <div className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center">
+        <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left sm:flex-nowrap">
           <span className="text-gray-400">{open ? '▾' : '▸'}</span>
           {summary}
         </button>
@@ -29,7 +29,7 @@ function Item({ summary, open, onToggle, actions, children }: { summary: React.R
   );
 }
 
-export function RulesSection({ rules, onChange, locale, platforms }: { rules: Obj[]; onChange: (r: Obj[]) => void; locale: string; platforms: string[] }) {
+export function RulesSection({ rules, onChange, locale, platforms, versions = [] }: { rules: Obj[]; onChange: (r: Obj[]) => void; locale: string; platforms: string[]; versions?: string[] }) {
   const [open, setOpen] = useState<number | null>(null);
   const set = (i: number, r: Obj) => onChange(rules.map((x, j) => (j === i ? r : x)));
   return (
@@ -51,7 +51,7 @@ export function RulesSection({ rules, onChange, locale, platforms }: { rules: Ob
                 <span className="w-5 shrink-0 text-xs text-gray-400 tabular-nums">{i + 1}.</span>
                 <Chip tone={OUTCOME_TONE[outcome as keyof typeof OUTCOME_TONE] ?? 'grey'}>{outcome}</Chip>
                 <span className="font-mono text-xs text-gray-500">{String(r.id ?? '')}</span>
-                <span className="truncate text-gray-700">{who ? `when ${who}` : <span className="text-amber-700">everyone</span>}</span>
+                <span className="min-w-0 basis-full truncate text-gray-700 sm:basis-auto">{who ? `when ${who}` : <span className="text-amber-700">everyone</span>}</span>
                 {r.target ? <span className="shrink-0 text-xs text-gray-500">→ {String(r.target)}</span> : null}
               </>
             }
@@ -70,7 +70,7 @@ export function RulesSection({ rules, onChange, locale, platforms }: { rules: Ob
             </div>
             <div>
               <div className="mb-2 text-xs font-semibold tracking-wide text-gray-400 uppercase">Applies when</div>
-              <ConditionEditor value={r.when} platforms={platforms} onChange={(w) => set(i, setKey(r, 'when', w))} />
+              <ConditionEditor value={r.when} platforms={platforms} versions={versions} onChange={(w) => set(i, setKey(r, 'when', w))} />
             </div>
             <Field label="Link (optional)" hint="Opens instead of the store link, e.g. release notes or a TestFlight invite.">
               <TextInput mono value={r.url as string} placeholder="https://…" onChange={(v) => set(i, setKey(r, 'url', v))} />

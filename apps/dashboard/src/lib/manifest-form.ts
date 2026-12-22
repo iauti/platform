@@ -93,9 +93,9 @@ export const RANGE_OP_LABEL: Record<string, string> = { ...OPS, in: 'one of' };
 
 function range(name: string, r: unknown): string[] {
   if (!isObj(r)) return [];
-  return Object.entries(r).map(([k, v]) =>
-    k === 'in' && Array.isArray(v) ? `${name} is ${v.join(', ')}` : `${name} ${OPS[k] ?? k} ${String(v)}`,
-  );
+  return Object.entries(r)
+    .filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0))
+    .map(([k, v]) => (k === 'in' && Array.isArray(v) ? `${name} is ${v.join(', ')}` : `${name} ${OPS[k] ?? k} ${String(v)}`));
 }
 
 /** "iOS · version < 0.2.0 · 50 % of installs". Empty string means everyone. */
@@ -115,7 +115,7 @@ export function describeWhen(when: unknown): string {
     if (when.window.until) parts.push(`until ${String(when.window.until).slice(0, 16).replace('T', ' ')}`);
   }
   if (Array.isArray(when.facts)) for (const f of when.facts) {
-    if (!isObj(f)) continue;
+    if (!isObj(f) || typeof f.fact !== 'string' || !f.fact.trim()) continue;
     const op = Object.keys(f).find((k) => k !== 'fact');
     if (op) parts.push(`${String(f.fact)} ${op === 'exists' ? (f.exists ? 'is set' : 'is not set') : `${RANGE_OP_LABEL[op] ?? op} ${JSON.stringify(f[op])}`}`);
   }

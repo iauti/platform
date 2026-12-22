@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Card, PageHeader } from '@/components/ui';
 import { CopyButton } from '@/components/copy-button';
 import { projectBySlug } from '@/lib/projects';
-import { maxVersion } from '@/lib/versions';
+import { compareVersions } from '@/lib/versions';
 import { ManifestEditor } from './manifest-editor';
 
 export const metadata: Metadata = { title: 'Update rules' };
@@ -24,7 +24,8 @@ export default async function Rules({ params }: { params: Promise<{ slug: string
   const members = Object.fromEntries((membersRes.data ?? []).map((m) => [m.user_id, m.email]));
   const byPlatform = new Map<string, string[]>();
   for (const r of versionsRes.data ?? []) byPlatform.set(r.platform, [...(byPlatform.get(r.platform) ?? []), r.app_version]);
-  const seen = Object.fromEntries([...byPlatform].flatMap(([p, list]) => { const v = maxVersion(list); return v ? [[p, v]] : []; }));
+  // Newest first, per platform: suggestions in the version fields.
+  const versions = Object.fromEntries([...byPlatform].map(([p, list]) => [p, [...new Set(list)].sort((a, b) => compareVersions(b, a))]));
 
   const snippet = `createAppOps({ app: '${slug}' })
   .use(reactNativePlatform())
@@ -36,19 +37,19 @@ export default async function Rules({ params }: { params: Promise<{ slug: string
         title="Update rules"
         description="What your apps read on every launch: which versions must or should update, where the store is, messages per language, notices, feedback and review settings."
       />
-      <ManifestEditor project={project.id} slug={slug} live={live} history={historyRes.data ?? []} userId={user.id} members={members} seen={seen} />
+      <ManifestEditor project={project.id} slug={slug} live={live} history={historyRes.data ?? []} userId={user.id} members={members} versions={versions} />
 
       <Card className="mt-6" title="Connect your app">
         <div className="space-y-4 p-4">
           <div>
             <div className="mb-1 text-xs font-medium text-gray-500">Public key (ships inside the app; it can only read the manifest and send data)</div>
-            <div className="flex items-center gap-2">
-              <code className="rounded bg-gray-50 px-2 py-1 font-mono text-xs">{project.public_key}</code>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="rounded bg-gray-50 px-2 py-1 font-mono text-xs break-all">{project.public_key}</code>
               <CopyButton text={project.public_key} />
             </div>
           </div>
           <div>
-            <div className="mb-1 flex items-center justify-between text-xs font-medium text-gray-500">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-gray-500">
               <span>React Native, with <code className="font-mono">@appops/plugin-cloud</code></span>
               <CopyButton text={snippet} label="Copy snippet" />
             </div>

@@ -13,9 +13,10 @@ export function Field({ label, hint, children, className = '' }: { label: string
   );
 }
 
-export function TextInput({ value, onChange, placeholder, mono, invalid }: { value: string | undefined; onChange: (v: string) => void; placeholder?: string; mono?: boolean; invalid?: boolean }) {
+export function TextInput({ value, onChange, placeholder, mono, invalid, list }: { value: string | undefined; onChange: (v: string) => void; placeholder?: string; mono?: boolean; invalid?: boolean; list?: string }) {
   return (
     <input
+      list={list}
       value={value ?? ''}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}

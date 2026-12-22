@@ -69,3 +69,9 @@ describe('problems', () => {
     expect(setKey({ a: 1 }, 'b', ['x'])).toEqual({ a: 1, b: ['x'] });
   });
 });
+
+describe('describeWhen while a rule is half filled in', () => {
+  it('leaves out conditions without a value yet', () => {
+    expect(describeWhen({ version: { lt: '' }, rollout: 10, facts: [{ fact: '', eq: '' }] })).toBe('10 % of installs');
+  });
+});

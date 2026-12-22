@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { button, buttonGhost, Card, ErrorNote, input } from '@/components/ui';
+import { button, buttonGhost, Card, ErrorNote } from '@/components/ui';
+import { Picker } from '@/components/picker';
+import { canonicalLocale, languageFlag, languageName, languageOptions } from '@/lib/locales';
 import { dateTime } from '@/lib/format';
 import { isLocale, isObj, localesIn, missingIn, problems, setKey, type Obj } from '@/lib/manifest-form';
 import { publishManifest, type PublishResult } from './actions';
@@ -19,7 +21,8 @@ interface Props {
   history: HistoryItem[];
   userId: string;
   members: Record<string, string>;
-  seen: Record<string, string>;
+  /** Versions seen in check-ins in the last 30 days, newest first, per platform. */
+  versions: Record<string, string[]>;
 }
 
 type Tab = 'platforms' | 'rules' | 'notices' | 'feedback' | 'json';
@@ -31,10 +34,8 @@ const canon = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (isO
 /** Server-stamped on publish, so they never count as an edit. */
 const strip = (m: Obj) => { const { manifestVersion: _v, publishedAt: _p, ...rest } = m; return rest; };
 
-/** Common app languages offered in the "add language" menu. Any BCP 47 tag can be typed too. */
-const SUGGESTED = ['de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'ro', 'ru', 'uk', 'tr', 'ja', 'zh'];
 
-export function ManifestEditor({ project, slug, live, history, userId, members, seen }: Props) {
+export function ManifestEditor({ project, slug, live, history, userId, members, versions }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<Obj>(() => asObj(live.manifest));
   const [base, setBase] = useState(live.revision);
@@ -48,6 +49,8 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
   const [follow, setFollow] = useState(false);
 
   const locales = localesIn(draft, extraLocales);
+  const seen = useMemo(() => Object.fromEntries(Object.entries(versions).flatMap(([p, l]) => (l[0] ? [[p, l[0]]] : []))), [versions]);
+  const allVersions = useMemo(() => [...new Set(Object.values(versions).flat())], [versions]);
   const platforms = isObj(draft.platforms) ? Object.keys(draft.platforms) : [];
   const { errors, warnings } = useMemo(() => problems(draft), [draft]);
   const dirty = canon(strip(draft)) !== canon(strip(asObj(live.manifest))) || base !== live.revision;
@@ -89,18 +92,18 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
   ];
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0 space-y-4">
         {/* Sticky bar: tabs, language, publish. */}
-        <div className="sticky top-0 z-10 -mx-1 space-y-2 rounded-lg border border-line bg-white/95 p-2 backdrop-blur">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <nav className="flex flex-wrap gap-1">
+        <div className="z-10 space-y-2 rounded-lg border border-line bg-white/95 p-2 backdrop-blur lg:sticky lg:top-0">
+          <div className="flex flex-col gap-2 2xl:flex-row 2xl:items-center 2xl:justify-between">
+            <nav className="-mx-1 flex gap-1 overflow-x-auto px-1">
               {tabs.map((t) => (
                 <button
                   key={t.key}
                   type="button"
                   onClick={() => openTab(t.key)}
-                  className={`rounded-md px-2.5 py-1.5 text-sm ${tab === t.key ? 'bg-gray-900 font-medium text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+                  className={`shrink-0 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap ${tab === t.key ? 'bg-gray-900 font-medium text-white' : 'text-gray-600 hover:bg-gray-100'}`}
                 >
                   {t.label}
                   {t.badge ? <span className={`ml-1.5 text-xs ${tab === t.key ? 'text-gray-300' : 'text-gray-400'}`}>{t.badge}</span> : null}
@@ -108,7 +111,7 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
               ))}
             </nav>
             <div className="flex items-center gap-2">
-              <span className="hidden text-xs text-gray-500 sm:inline">{dirty ? 'Unsaved changes' : `Live: revision ${live.revision}`}</span>
+              <span className="mr-auto text-xs text-gray-500 2xl:mr-0">{dirty ? 'Unsaved changes' : `Live: revision ${live.revision}`}</span>
               <button type="button" className={buttonGhost} disabled={!dirty} onClick={() => { reset(live.manifest, live.revision); setResult(null); }}>Discard</button>
               <button type="button" className={button} disabled={pending || blocked || !dirty} onClick={() => publish(base)}>
                 {pending ? 'Publishing…' : `Publish revision ${base + 1}`}
@@ -154,10 +157,10 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
         ) : null}
 
         {tab === 'platforms' ? (
-          <PlatformsSection platforms={isObj(draft.platforms) ? draft.platforms : {}} locale={locale} seen={seen} onChange={(p) => update({ ...draft, platforms: p })} />
+          <PlatformsSection platforms={isObj(draft.platforms) ? draft.platforms : {}} locale={locale} seen={seen} versions={versions} onChange={(p) => update({ ...draft, platforms: p })} />
         ) : null}
         {tab === 'rules' ? (
-          <RulesSection rules={(Array.isArray(draft.rules) ? draft.rules : []).filter(isObj)} locale={locale} platforms={platforms} onChange={(r) => update(setKey(draft, 'rules', r))} />
+          <RulesSection rules={(Array.isArray(draft.rules) ? draft.rules : []).filter(isObj)} locale={locale} platforms={platforms} versions={allVersions} onChange={(r) => update(setKey(draft, 'rules', r))} />
         ) : null}
         {tab === 'notices' ? (
           <NoticesSection notices={(Array.isArray(draft.notices) ? draft.notices : []).filter(isObj)} locale={locale} platforms={platforms} onChange={(n) => update(setKey(draft, 'notices', n))} />
@@ -198,10 +201,11 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
         ) : null}
       </div>
 
-      <div className="space-y-6">
-        <Preview draft={draft} platforms={platforms} locales={locales} />
+      <div className="grid gap-6 lg:grid-cols-2 xl:sticky xl:top-0 xl:max-h-screen xl:grid-cols-1 xl:content-start xl:overflow-y-auto">
+        <Preview draft={draft} platforms={platforms} locales={locales} versions={versions} />
         <Card title="History">
           <ol className="max-h-[420px] divide-y divide-line overflow-y-auto">
+            {history.length === 0 ? <li className="px-4 py-6 text-center text-gray-500">Nothing published from the dashboard yet.</li> : null}
             {history.map((h) => (
               <li key={h.revision} className="px-4 py-2">
                 <div className="flex items-center justify-between gap-2">
@@ -230,38 +234,39 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
 }
 
 function LanguageBar({ locales, locale, missing, onPick, onAdd }: { locales: string[]; locale: string; missing: (l: string) => number; onPick: (l: string) => void; onAdd: (l: string) => void }) {
-  const [adding, setAdding] = useState(false);
-  const [text, setText] = useState('');
-  const add = (l: string) => { if (isLocale(l)) { onAdd(l); setAdding(false); setText(''); } };
+  const options = useMemo(() => languageOptions().filter((o) => !locales.includes(o.value)), [locales]);
   return (
-    <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
-      <span className="mr-1 text-xs text-gray-500">Language</span>
-      {locales.map((l) => {
-        const gaps = missing(l);
-        return (
-          <button
-            key={l}
-            type="button"
-            onClick={() => onPick(l)}
-            title={gaps ? `${gaps} message${gaps === 1 ? '' : 's'} not translated` : undefined}
-            className={`rounded-md border px-2 py-0.5 font-mono text-xs ${l === locale ? 'border-accent bg-accent-soft text-accent' : 'border-line text-gray-600 hover:bg-gray-50'}`}
-          >
-            {l}{l === 'en' ? ' (fallback)' : ''}
-            {gaps ? <span className="ml-1 rounded-full bg-amber-100 px-1 text-[10px] text-amber-700">{gaps}</span> : null}
-          </button>
-        );
-      })}
-      {adding ? (
-        <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); add(text.trim()); }}>
-          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="de or de-AT" list="locale-suggestions" className={`${input} w-28 py-0.5 font-mono text-xs`} />
-          <datalist id="locale-suggestions">{SUGGESTED.filter((s) => !locales.includes(s)).map((s) => <option key={s} value={s} />)}</datalist>
-          <button type="submit" className="text-xs text-accent" disabled={!isLocale(text.trim())}>Add</button>
-          <button type="button" className="text-xs text-gray-400" onClick={() => setAdding(false)}>Cancel</button>
-        </form>
-      ) : (
-        <button type="button" onClick={() => setAdding(true)} className="rounded-md border border-dashed border-line px-2 py-0.5 text-xs text-gray-500 hover:border-gray-400">+ Language</button>
-      )}
-      <span className="ml-auto hidden text-xs text-gray-400 md:inline">Apps pick the user&apos;s language, then its base (de-AT → de), then en.</span>
+    <div className="flex flex-col gap-2 border-t border-line pt-2 sm:flex-row sm:items-center">
+      <span className="shrink-0 text-xs text-gray-500">Editing language</span>
+      <div className="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 pb-0.5">
+        {locales.map((l) => {
+          const gaps = missing(l);
+          const flagIcon = languageFlag(l);
+          return (
+            <button
+              key={l}
+              type="button"
+              onClick={() => onPick(l)}
+              title={gaps ? `${gaps} message${gaps === 1 ? '' : 's'} not translated into ${languageName(l)}` : languageName(l)}
+              className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs whitespace-nowrap ${l === locale ? 'border-accent bg-accent-soft text-accent' : 'border-line text-gray-700 hover:bg-gray-50'}`}
+            >
+              {flagIcon ? <span>{flagIcon}</span> : null}
+              <span className="font-medium">{languageName(l)}</span>
+              <span className="font-mono text-[10px] opacity-60">{l}{l === 'en' ? ' · fallback' : ''}</span>
+              {gaps ? <span className="rounded-full bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-700">{gaps}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      <Picker
+        className="w-full shrink-0 sm:w-56"
+        value={undefined}
+        options={options}
+        placeholder="+ Add language…"
+        custom={(t) => { const c = canonicalLocale(t); return c && isLocale(c) && !locales.includes(c) ? c : null; }}
+        empty="Type a language tag, e.g. de-AT"
+        onChange={onAdd}
+      />
     </div>
   );
 }

@@ -1,6 +1,9 @@
 'use client';
+import { useId } from 'react';
 import { input } from '@/components/ui';
-import { isObj, platformName, RANGE_OP_LABEL, RANGE_OPS, setKey, type Obj } from '@/lib/manifest-form';
+import { MultiPicker, type PickerOption } from '@/components/picker';
+import { countryOptions, sourceOptions } from '@/lib/locales';
+import { isObj, KNOWN_PLATFORMS, platformName, RANGE_OP_LABEL, RANGE_OPS, setKey, type Obj } from '@/lib/manifest-form';
 import { ListInput, NumberInput, TextInput } from './fields';
 
 /** Spec §3 condition keys, in the order the form offers them. */
@@ -17,7 +20,8 @@ const KINDS = [
   { key: 'installAllowlist', label: 'Specific installs' },
 ] as const;
 
-const SOURCES = ['appstore', 'testflight', 'play', 'sideload', 'dev', 'unknown'];
+const COUNTRIES = countryOptions();
+const SOURCES = sourceOptions();
 
 const DEFAULTS: Record<string, unknown> = {
   platform: [],
@@ -36,9 +40,11 @@ interface Props {
   value: unknown;
   onChange: (v: Obj | undefined) => void;
   platforms: string[];
+  /** Versions seen in check-ins, offered as suggestions. */
+  versions?: string[];
 }
 
-export function ConditionEditor({ value, onChange, platforms }: Props) {
+export function ConditionEditor({ value, onChange, platforms, versions = [] }: Props) {
   const when: Obj = isObj(value) ? value : {};
   const set = (k: string, v: unknown) => {
     const next = setKey(when, k, v);
@@ -56,12 +62,12 @@ export function ConditionEditor({ value, onChange, platforms }: Props) {
     <div className="space-y-2">
       {active.length === 0 ? <div className="text-xs text-gray-500">Applies to everyone. Add a condition to narrow it down; all conditions must match.</div> : null}
       {active.map((k) => (
-        <div key={k.key} className="flex items-start gap-2 rounded-md bg-gray-50 p-2">
-          <div className="w-32 shrink-0 pt-1.5 text-xs font-medium text-gray-600">{k.label}</div>
+        <div key={k.key} className="relative flex flex-col gap-1.5 rounded-md bg-gray-50 p-2 pr-8 sm:flex-row sm:items-start sm:gap-2">
+          <div className="shrink-0 text-xs font-medium text-gray-600 sm:w-32 sm:pt-2">{k.label}</div>
           <div className="min-w-0 flex-1">
-            <Row kind={k.key} value={when[k.key]} onChange={(v) => set(k.key, v)} platforms={platforms} />
+            <Row kind={k.key} value={when[k.key]} onChange={(v) => set(k.key, v)} platforms={platforms} versions={versions} />
           </div>
-          <button type="button" onClick={() => remove(k.key)} className="rounded px-1.5 py-1 text-xs text-gray-400 hover:bg-gray-200 hover:text-gray-800" aria-label={`Remove ${k.label}`}>✕</button>
+          <button type="button" onClick={() => remove(k.key)} className="absolute top-1.5 right-1.5 rounded px-1.5 py-1 text-xs text-gray-400 hover:bg-gray-200 hover:text-gray-800" aria-label={`Remove ${k.label}`}>✕</button>
         </div>
       ))}
       {free.length ? (
@@ -78,35 +84,26 @@ export function ConditionEditor({ value, onChange, platforms }: Props) {
   );
 }
 
-function Row({ kind, value, onChange, platforms }: { kind: string; value: unknown; onChange: (v: unknown) => void; platforms: string[] }) {
+function Row({ kind, value, onChange, platforms, versions }: { kind: string; value: unknown; onChange: (v: unknown) => void; platforms: string[]; versions: string[] }) {
   switch (kind) {
     case 'platform': {
       const list = typeof value === 'string' ? [value] : Array.isArray(value) ? value.map(String) : [];
-      const options = [...new Set([...platforms, ...list])];
+      const keys = [...new Set([...platforms, ...KNOWN_PLATFORMS.map((p) => p.key), ...list])];
+      const options: PickerOption[] = keys.map((p) => ({ value: p, label: platformName(p), hint: platforms.includes(p) ? undefined : 'not set up' }));
       return (
-        <div className="flex flex-wrap gap-3 pt-1">
-          {options.length === 0 ? <span className="text-xs text-gray-500">Add a platform first.</span> : null}
-          {options.map((p) => (
-            <label key={p} className="flex items-center gap-1.5 text-sm">
-              <input
-                type="checkbox"
-                checked={list.includes(p)}
-                onChange={(e) => {
-                  const next = e.target.checked ? [...list, p] : list.filter((x) => x !== p);
-                  // One platform is written as a string, like the spec examples.
-                  onChange(next.length === 1 ? next[0] : next);
-                }}
-                className="size-4 accent-[var(--color-accent)]"
-              />
-              {platformName(p)}
-            </label>
-          ))}
-        </div>
+        <MultiPicker
+          value={list}
+          options={options}
+          placeholder="Pick platforms…"
+          custom={(t) => (/^[a-z][a-z0-9-]{1,30}$/.test(t.toLowerCase()) ? t.toLowerCase() : null)}
+          // One platform is written as a string, like the spec examples.
+          onChange={(next) => onChange(next.length === 1 ? next[0] : next)}
+        />
       );
     }
     case 'version':
     case 'os':
-      return <RangeEditor value={value} onChange={onChange} numeric={false} placeholder={kind === 'os' ? '17.0' : '1.4.2'} />;
+      return <RangeEditor value={value} onChange={onChange} numeric={false} placeholder={kind === 'os' ? '17.0' : '1.4.2'} suggestions={kind === 'version' ? versions : []} />;
     case 'build':
       return <RangeEditor value={value} onChange={onChange} numeric placeholder="41" />;
     case 'rollout':
@@ -117,20 +114,16 @@ function Row({ kind, value, onChange, platforms }: { kind: string; value: unknow
         </div>
       );
     case 'region':
-      return <ListInput value={Array.isArray(value) ? value.map(String) : []} onChange={(v) => onChange(v.map((x) => x.toUpperCase()))} placeholder="AT, DE, MD" />;
-    case 'installSource': {
-      const list = Array.isArray(value) ? value.map(String) : [];
       return (
-        <div className="flex flex-wrap gap-3 pt-1">
-          {SOURCES.map((s) => (
-            <label key={s} className="flex items-center gap-1.5 text-sm">
-              <input type="checkbox" checked={list.includes(s)} onChange={(e) => onChange(e.target.checked ? [...list, s] : list.filter((x) => x !== s))} className="size-4 accent-[var(--color-accent)]" />
-              {s}
-            </label>
-          ))}
-        </div>
+        <MultiPicker
+          value={Array.isArray(value) ? value.map((x) => String(x).toUpperCase()) : []}
+          options={COUNTRIES}
+          placeholder="Search countries…"
+          onChange={onChange}
+        />
       );
-    }
+    case 'installSource':
+      return <MultiPicker value={Array.isArray(value) ? value.map(String) : []} options={SOURCES} placeholder="Pick install sources…" onChange={onChange} />;
     case 'window': {
       const w = isObj(value) ? value : {};
       return (
@@ -156,7 +149,8 @@ function Row({ kind, value, onChange, platforms }: { kind: string; value: unknow
 }
 
 /** { lt: "0.2.0", gte: "0.1.0" } as rows of operator + value. */
-function RangeEditor({ value, onChange, numeric, placeholder }: { value: unknown; onChange: (v: unknown) => void; numeric: boolean; placeholder: string }) {
+function RangeEditor({ value, onChange, numeric, placeholder, suggestions = [] }: { value: unknown; onChange: (v: unknown) => void; numeric: boolean; placeholder: string; suggestions?: string[] }) {
+  const listId = useId();
   const r: Obj = isObj(value) ? value : {};
   const entries = Object.entries(r);
   const parse = (s: string) => (numeric ? (s === '' ? undefined : Number(s)) : s);
@@ -166,10 +160,11 @@ function RangeEditor({ value, onChange, numeric, placeholder }: { value: unknown
     <div className="space-y-1.5">
       {entries.map(([op, v], i) => (
         <div key={op} className="flex items-center gap-2">
+          {suggestions.length ? <datalist id={listId}>{suggestions.map((x) => <option key={x} value={x} />)}</datalist> : null}
           <select
             value={op}
             onChange={(e) => write(entries.map(([k, x], j) => (j === i ? [e.target.value, e.target.value === 'in' ? [] : Array.isArray(x) ? '' : x] : [k, x])))}
-            className={`${input} w-28 cursor-pointer`}
+            className={`${input} w-28! shrink-0 cursor-pointer`}
           >
             {[op, ...free].map((o) => <option key={o} value={o}>{RANGE_OP_LABEL[o]}</option>)}
           </select>
@@ -182,6 +177,7 @@ function RangeEditor({ value, onChange, numeric, placeholder }: { value: unknown
           ) : (
             <TextInput
               mono
+              list={suggestions.length ? listId : undefined}
               value={v === undefined ? '' : String(v)}
               placeholder={placeholder}
               onChange={(s) => write(entries.map(([k, x], j) => (j === i ? [k, parse(s)] : [k, x])))}
@@ -222,17 +218,17 @@ function FactsEditor({ value, onChange }: { value: unknown; onChange: (v: unknow
         const v = f[op];
         const update = (patch: Obj) => write(list.map((x, j) => (j === i ? patch : x)));
         return (
-          <div key={i} className="flex items-center gap-2">
-            <div className="w-36"><TextInput mono value={String(f.fact ?? '')} placeholder="plan" onChange={(s) => update({ ...f, fact: s })} /></div>
+          <div key={i} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="shrink-0 sm:w-36"><TextInput mono value={String(f.fact ?? '')} placeholder="plan" onChange={(s) => update({ ...f, fact: s })} /></div>
             <select
               value={op}
               onChange={(e) => update({ fact: f.fact, [e.target.value]: e.target.value === 'exists' ? true : e.target.value === 'in' ? [] : '' })}
-              className={`${input} w-28 cursor-pointer`}
+              className={`${input} w-28! shrink-0 cursor-pointer`}
             >
               {FACT_OPS.map((o) => <option key={o} value={o}>{FACT_LABEL[o]}</option>)}
             </select>
             {op === 'exists' ? (
-              <select value={String(v)} onChange={(e) => update({ fact: f.fact, exists: e.target.value === 'true' })} className={`${input} w-28 cursor-pointer`}>
+              <select value={String(v)} onChange={(e) => update({ fact: f.fact, exists: e.target.value === 'true' })} className={`${input} w-28! shrink-0 cursor-pointer`}>
                 <option value="true">yes</option>
                 <option value="false">no</option>
               </select>
@@ -265,7 +261,7 @@ function DateTime({ value, onChange }: { value: unknown; onChange: (v: string | 
       type="datetime-local"
       value={local}
       onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString().replace(/\.\d{3}Z$/, 'Z') : undefined)}
-      className={`${input} w-auto`}
+      className={`${input} w-auto! shrink-0`}
     />
   );
 }

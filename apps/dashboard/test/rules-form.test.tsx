@@ -30,15 +30,17 @@ const noop = () => {};
 describe('rules form renders', () => {
   it('the editor with preview and history', () => {
     const html = renderToString(
-      <ManifestEditor project="p" slug="suitcase" live={{ manifest, revision: 3, updated_at: '2026-12-22T10:00:00Z' }} history={[{ revision: 3, published_at: '2026-12-22T10:00:00Z', published_by: 'u', manifest }]} userId="u" members={{}} seen={{ ios: '0.2.1' }} />,
+      <ManifestEditor project="p" slug="suitcase" live={{ manifest, revision: 3, updated_at: '2026-12-22T10:00:00Z' }} history={[{ revision: 3, published_at: '2026-12-22T10:00:00Z', published_by: 'u', manifest }]} userId="u" members={{}} versions={{ ios: ['0.2.1', '0.1.0'] }} />,
     );
     expect(html).toContain('Platforms &amp; stores');
     expect(html).toContain('Publish revision 4');
     expect(html).toContain('Try it: what does this user see?');
-    expect(html).toContain('en (fallback)');
+    expect(html).toContain('English');
+    expect(html).toContain('en · fallback');
+    expect(html).toContain('+ Add language…');
   });
   it('platforms with store ids and the newest seen version', () => {
-    const html = renderToString(<PlatformsSection platforms={manifest.platforms} locale="de" seen={{ ios: '0.2.1' }} onChange={noop} />);
+    const html = renderToString(<PlatformsSection platforms={manifest.platforms} locale="de" seen={{ ios: '0.2.1' }} versions={{ ios: ['0.2.1'] }} onChange={noop} />);
     expect(html).toContain('6836793095');
     expect(html).toContain('com.a.b');
     expect(html).toContain('Newest seen in check-ins: 0.2.1');
@@ -52,6 +54,9 @@ describe('rules form renders', () => {
     expect(renderToString(<ReviewSection value={manifest.review} platforms={[]} onChange={noop} />)).toContain('export_done');
     const all = { platform: ['ios', 'android'], version: { gte: '0.1.0', lt: '0.2.0' }, build: { in: [40, 41] }, os: { lt: '17' }, rollout: 25, region: ['AT'], installSource: ['testflight'], window: { from: '2026-12-01T00:00:00Z' }, facts: [{ fact: 'plan', in: ['pro'] }, { fact: 'beta', exists: false }], installAllowlist: ['a'.repeat(64)] };
     const html = renderToString(<ConditionEditor value={all} platforms={['ios', 'android']} onChange={noop} />);
+    expect(html).toContain('🇦🇹');
+    expect(html).toContain('Austria');
+    expect(html).toContain('TestFlight');
     for (const label of ['Platform', 'App version', 'Build number', 'OS version', 'Rollout %', 'Country', 'Installed from', 'Date range', 'App value (fact)', 'Specific installs']) expect(html).toContain(label);
   });
 });
