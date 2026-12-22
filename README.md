@@ -62,6 +62,8 @@ pnpm test:android     # the Kotlin modules
 python3 scripts/gen-conformance.py   # regenerate spec/conformance after editing the cases
 ```
 
+Releases: [docs/releasing.md](docs/releasing.md) (npm via changesets and trusted publishing).
+
 A behaviour change starts in `spec/`: change the document and the cases, then every SDK.
 
 MIT licensed.
