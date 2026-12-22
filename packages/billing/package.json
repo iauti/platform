@@ -1,0 +1,21 @@
+{
+  "name": "@iauti/platform-billing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "IAUTI Platform plans and billing: the plan catalogue, entitlements and gates (pure), the Stripe adapter over fetch, webhook verification and event handling, and in-memory fakes.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
