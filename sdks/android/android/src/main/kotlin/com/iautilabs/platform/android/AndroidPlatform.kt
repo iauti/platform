@@ -28,17 +28,25 @@ public object AndroidPlatform {
         )
     }
 
-    /** `dev` for debuggable builds, `play` when Google Play installed it, `sideload` otherwise. */
+    /**
+     * `dev` for debuggable builds, otherwise from the installer package: `play` for Google Play,
+     * `sideload` for no installer or the system package installer, `unknown` for other stores.
+     */
     public fun installSource(context: Context): String {
         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) return "dev"
         return try {
-            when (installerPackage(context)) {
-                PLAY_STORE_PACKAGE -> "play"
-                else -> "sideload"
-            }
+            installSourceFromInstaller(installerPackage(context))
         } catch (_: Exception) {
             "unknown"
         }
+    }
+
+    /** The same mapping as the React Native SDK's `installSourceFromInstaller`. */
+    public fun installSourceFromInstaller(installer: String?): String = when {
+        installer.isNullOrEmpty() -> "sideload"
+        installer == PLAY_STORE_PACKAGE -> "play"
+        installer == "com.android.packageinstaller" || installer == "com.google.android.packageinstaller" -> "sideload"
+        else -> "unknown"
     }
 
     private fun installerPackage(context: Context): String? {

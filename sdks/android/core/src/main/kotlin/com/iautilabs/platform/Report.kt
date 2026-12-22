@@ -134,8 +134,11 @@ public enum class FeedbackError(public val wire: String) {
 }
 
 public sealed class SubmitResult {
-    /** Saved to the queue. [sent] is true when the primary sink already took it. */
-    public data class Queued(val reportId: String, val sent: Boolean) : SubmitResult()
+    /**
+     * Saved to the queue. [sent] is true when the primary sink already took it; [threadToken] is
+     * what it answered (replies: `PlatformCloud.messages`).
+     */
+    public data class Queued(val reportId: String, val sent: Boolean, val threadToken: String? = null) : SubmitResult()
 
     public data class Invalid(val error: FeedbackError) : SubmitResult()
 }

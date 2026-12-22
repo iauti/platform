@@ -216,6 +216,62 @@ class ConformanceTest {
         }
     }
 
+    private fun presenceApp(o: JsonObject) = PresenceSnapshot.App(
+        id = o.str("id")!!, platform = o.str("platform")!!, version = o.str("version")!!,
+        build = (o["build"] as? JsonPrimitive)?.long, osVersion = o.str("osVersion"), locale = o.str("locale"),
+        region = o.str("region"), installSource = o.str("installSource"),
+    )
+
+    private fun presenceUpdate(e: JsonElement?) = (e as? JsonObject)?.let {
+        PresenceSnapshot.Update(it.str("outcome")!!, it.str("ruleId"), it.str("target"))
+    }
+
+    private fun identity(e: JsonElement?) = (e as? JsonObject)?.let { Identity.fromJsonObject(it) }
+
+    /** Objects compare without key order; ISO times compare as instants. */
+    private fun normalized(e: JsonElement, key: String? = null): Any? = when {
+        e is JsonObject -> e.mapValues { (k, v) -> normalized(v, k) }
+        e is JsonArray -> e.map { normalized(it) }
+        (key == "at" || key == "firstSeenAt") && e is JsonPrimitive -> parseTime(e.content)
+        e is JsonPrimitive && !e.isString -> e.doubleOrNull ?: e.booleanOrNull
+        else -> (e as? JsonPrimitive)?.content
+    }
+
+    @TestFactory
+    fun presenceSnapshot() = load("presence.json").getValue("snapshot").jsonArray.map { it.jsonObject }.map { c ->
+        DynamicTest.dynamicTest(c.str("name")!!) {
+            val i = c.getValue("input").jsonObject
+            val snapshot = PresenceSnapshot(
+                installId = i.str("installId")!!,
+                app = presenceApp(i.getValue("app").jsonObject),
+                sessions = i.getValue("sessions").jsonPrimitive.int,
+                firstSeenAt = parseTime(i.str("firstSeenAt")!!)!!,
+                update = presenceUpdate(i["update"]),
+                identity = identity(i["identity"]),
+                at = parseTime(i.str("now")!!)!!,
+            )
+            assertEquals(normalized(c.getValue("expect")), normalized(Json.parseToJsonElement(snapshot.toJson())))
+        }
+    }
+
+    @TestFactory
+    fun presenceDue() = load("presence.json").getValue("due").jsonArray.map { it.jsonObject }.map { c ->
+        DynamicTest.dynamicTest(c.str("name")!!) {
+            fun key(o: JsonObject) = presenceKey(presenceApp(o.getValue("app").jsonObject), presenceUpdate(o["update"]), identity(o["identity"]))
+            val now = 1_800_000_000_000L
+            val previous = c["previous"] as? JsonObject
+            val due = checkInDue(
+                lastKey = previous?.let(::key),
+                lastAt = previous?.let { now - c.getValue("elapsedSeconds").jsonPrimitive.long * 1000 },
+                key = key(c.getValue("current").jsonObject),
+                now = now,
+                intervalMs = c.getValue("intervalSeconds").jsonPrimitive.long * 1000,
+                force = c.getValue("force").jsonPrimitive.booleanOrNull!!,
+            )
+            assertEquals(c.getValue("expect").jsonPrimitive.booleanOrNull, due)
+        }
+    }
+
     @org.junit.jupiter.api.Test
     fun formattedTextReadsAsPlainText() {
         assertEquals("Hi there\n\n• a\n• b\n\n2. c", textToPlain(parseText("**Hi** [there](https://x.y)\n\n- a\n- b\n\n2. c")))

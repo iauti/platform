@@ -59,6 +59,8 @@ public class IautiPlatform private constructor(
     private val newId: () -> String,
     private val scope: CoroutineScope,
     private val autoRetry: Boolean,
+    private val presenceSink: PresenceSink?,
+    private val presenceIntervalMs: Long,
 ) {
     public companion object {
         public fun builder(app: String, info: AppInfo): Builder = Builder(app, info)
@@ -72,6 +74,10 @@ public class IautiPlatform private constructor(
     private var facts: Facts = staticFacts
     private var history = ReviewHistory(sessions = 0, firstSeenAt = clock())
     private var rawUpdate: UpdateResult = UpdateResult.NO_MANIFEST
+    private val presenceMutex = Mutex()
+    private var identity: Identity? = null
+    private var identityLoaded = false
+    private var lastOutcomeKey: String? = null
 
     private val _manifest = MutableStateFlow<Manifest?>(null)
 
@@ -97,6 +103,97 @@ public class IautiPlatform private constructor(
             error("start", e)
         }
         if (autoRetry) scope.launchSafely("flush") { feedback.flush() }
+        scheduleCheckIn()
+    }
+
+    // ---- check-ins and identity (spec §12) ---------------------------------------------------
+
+    /**
+     * Tells the presence sink who this install is (after sign-in, when a push token arrives).
+     * [userId] and [pushToken] replace the stored values when given; [traits] merge. Kept on the
+     * device and sent with every check-in. Without a presence plugin it is only stored.
+     */
+    public suspend fun identify(userId: String? = null, traits: Map<String, Any?>? = null, pushToken: String? = null) {
+        presenceMutex.withLock {
+            ensureIdentity()
+            val next = (identity ?: Identity()).merged(Identity(userId, traits, pushToken))
+            identity = next
+            guard("storage") { storage.set(key + "identity", next.toJsonObject().toString()) }
+        }
+        if (started) checkIn(force = true)
+    }
+
+    /** Forgets the identity (sign-out). The install stays counted, anonymously. */
+    public suspend fun resetIdentity() {
+        presenceMutex.withLock {
+            identityLoaded = true
+            identity = null
+            guard("storage") { storage.remove(key + "identity") }
+        }
+        if (started) checkIn(force = true)
+    }
+
+    /** What `identify` stored. */
+    public suspend fun identity(): Identity? = presenceMutex.withLock { ensureIdentity(); identity }
+
+    /** The check-in the presence sink would receive now; null before `start`. */
+    public suspend fun presenceSnapshot(): PresenceSnapshot? = presenceMutex.withLock { snapshotLocked() }
+
+    /**
+     * Sends a check-in now unless an identical one went out within the presence interval (12 h by
+     * default). One at a time; returns whether one was sent. `start()` and `updates.check()` call it.
+     */
+    public suspend fun checkIn(force: Boolean = false): Boolean = presenceMutex.withLock {
+        val sink = presenceSink ?: return@withLock false
+        val snapshot = snapshotLocked() ?: return@withLock false
+        val dedup = snapshot.dedupKey
+        val last = guard("storage") { storage.get(key + "presence") }?.split('\n', limit = 2)
+        val lastAt = last?.getOrNull(0)?.toLongOrNull()
+        if (!checkInDue(last?.getOrNull(1), lastAt, dedup, clock(), presenceIntervalMs, force)) return@withLock false
+        val ok = bounded("presence", PRESENCE_TIMEOUT_MS) { sink.report(snapshot); true } ?: false
+        if (ok) guard("storage") { storage.set(key + "presence", "${clock()}\n$dedup") }
+        ok
+    }
+
+    @Volatile private var backgroundCheckIn: Job? = null
+
+    /** Waits for the check-in `start()`, `updates.check()` or a new decision started in the background. For tests. */
+    public suspend fun awaitBackgroundCheckIn() {
+        backgroundCheckIn?.join()
+    }
+
+    private fun scheduleCheckIn() {
+        val previous = backgroundCheckIn
+        backgroundCheckIn = scope.launchSafely("presence") {
+            previous?.join()
+            checkIn()
+        }
+    }
+
+    private suspend fun ensureIdentity() {
+        if (identityLoaded) return
+        identityLoaded = true
+        identity = guard("storage") { storage.get(key + "identity") }?.let(::identityFromJson)
+    }
+
+    private suspend fun snapshotLocked(): PresenceSnapshot? {
+        val id = installId ?: return null
+        ensureIdentity()
+        val m = _manifest.value
+        val u = rawUpdate
+        return PresenceSnapshot(
+            installId = id,
+            app = PresenceSnapshot.App(
+                id = app, platform = info.platform, version = info.version, build = info.build,
+                osVersion = info.osVersion, locale = info.locale, region = info.region?.uppercase(),
+                installSource = info.installSource,
+            ),
+            sessions = history.sessions.coerceAtLeast(1),
+            firstSeenAt = history.firstSeenAt,
+            update = if (m == null) null else PresenceSnapshot.Update(u.outcome.wire, u.ruleId, u.target),
+            identity = identity,
+            at = clock(),
+        )
     }
 
     private suspend fun startLocked() {
@@ -198,6 +295,14 @@ public class IautiPlatform private constructor(
         notices.publish(m, ctx)
         feedback.publishConfig(m, ctx)
         emit { it.onUpdateOutcome?.invoke(UpdateOutcomeEvent(result, m?.manifestVersion)) }
+        // The installs table shows the decision the app acts on: check in when it changes after
+        // this launch's config load (the store lookup finished, a refresh brought a new rule).
+        val outcomeKey = updatePromptKey(result) ?: "${result.outcome.wire}|${result.reason.wire}"
+        if (outcomeKey != lastOutcomeKey) {
+            val changed = lastOutcomeKey != null
+            lastOutcomeKey = outcomeKey
+            if (changed && updates.settled.value) scheduleCheckIn()
+        }
     }
 
     // ---- sub-APIs ---------------------------------------------------------------------------
@@ -223,6 +328,7 @@ public class IautiPlatform private constructor(
             } catch (e: Throwable) {
                 error("updates.check", e)
             }
+            scheduleCheckIn()
             return _state.value
         }
 
@@ -367,6 +473,9 @@ public class IautiPlatform private constructor(
         private val appContext = LinkedHashMap<String, String>()
         private var retryJob: Job? = null
 
+        /** The primary sink's thread token per report sent this session, for [submit]'s answer. */
+        private val threadTokens = java.util.concurrent.ConcurrentHashMap<String, String>()
+
         /** Whether feedback shows and how the form looks (spec §9). */
         public val config: StateFlow<FeedbackConfig> = _config.asStateFlow()
 
@@ -419,7 +528,7 @@ public class IautiPlatform private constructor(
             }
             emit { it.onReportQueued?.invoke(report.id) }
             flush()
-            return SubmitResult.Queued(report.id, item.primarySent)
+            return SubmitResult.Queued(report.id, item.primarySent, threadTokens.remove(report.id))
         }
 
         private fun validate(message: String, email: String?): FeedbackError? {
@@ -455,9 +564,12 @@ public class IautiPlatform private constructor(
                         }
                         val report = if (sink.acceptsAttachments) item.report else item.report.copy(attachments = emptyList())
                         try {
-                            sink.submit(report)
+                            val result = sink.submit(report, SinkMeta(installId))
                             item.sinks.remove(name)
-                            if (name == item.primary) item.primarySent = true
+                            if (name == item.primary) {
+                                item.primarySent = true
+                                result.threadToken?.let { threadTokens[item.report.id] = it }
+                            }
                             emit { it.onReportSent?.invoke(item.report.id, name) }
                         } catch (e: CancellationException) {
                             throw e
@@ -597,6 +709,8 @@ public class IautiPlatform private constructor(
         private var newId: () -> String = { UUID.randomUUID().toString() }
         private var scope: CoroutineScope? = null
         private var autoRetry = true
+        private var presence: PresenceSink? = null
+        private var presenceIntervalMs = 12 * 60 * 60 * 1000L
 
         /** @throws IllegalArgumentException when the plugin needs a newer plugin API than this SDK has. */
         public fun use(plugin: Plugin): Builder = apply {
@@ -611,7 +725,15 @@ public class IautiPlatform private constructor(
             plugin.facts?.let { factsProviders += it }
             plugin.reportContext?.let { contextProviders += it }
             plugin.hooks?.let { hooks += it }
+            plugin.presence?.let { presence = it }
         }
+
+        /** Installs a plugin bundle such as `PlatformCloud(key)`. */
+        public fun use(provider: PluginProvider): Builder = use(provider.asPlugin())
+        public fun use(sink: PresenceSink): Builder = use(Plugin(name = sink.name, presence = sink))
+
+        /** Spec §12: an unchanged check-in is sent again after this long. Default 12 h. */
+        public fun presenceInterval(ms: Long): Builder = apply { presenceIntervalMs = ms }
 
         public fun use(source: ConfigSource): Builder = use(Plugin(name = "config", configSource = source))
         public fun use(sink: FeedbackSink): Builder = use(Plugin(name = sink.name, feedbackSinks = listOf(sink)))
@@ -654,9 +776,13 @@ public class IautiPlatform private constructor(
             newId = newId,
             scope = scope ?: CoroutineScope(SupervisorJob() + Dispatchers.Default),
             autoRetry = autoRetry,
+            presenceSink = presence,
+            presenceIntervalMs = presenceIntervalMs,
         )
     }
 }
+
+private const val PRESENCE_TIMEOUT_MS = 10_000L
 
 /** Tries per sink before the report is given up for that sink. */
 public const val MAX_ATTEMPTS: Int = 8

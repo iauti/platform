@@ -14,6 +14,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val NOW = 1_766_397_600_000L // 2025-12-22T10:00:00Z
@@ -418,5 +419,105 @@ class RuntimeTest {
         assertEquals(Outcome.RECOMMENDED, ops.updates.state.value.outcome)
         assertContains(errors, "hook")
         assertFalse(errors.contains("start"))
+    }
+
+    private class RecordingPresence : PresenceSink {
+        override val name = "presence"
+        val snapshots = java.util.Collections.synchronizedList(mutableListOf<PresenceSnapshot>())
+        override suspend fun report(snapshot: PresenceSnapshot) {
+            snapshots += snapshot
+        }
+    }
+
+    @Test
+    fun startChecksInOnceAndRepeatsOnlyWhenSomethingChanged() = runBlocking {
+        val storage = MemoryStorage()
+        val presence = RecordingPresence()
+        val ops = builder(storage = storage).use(BundledConfig(MANIFEST)).use(presence).build()
+        ops.start()
+        ops.awaitBackgroundCheckIn()
+        assertEquals(1, presence.snapshots.size)
+        val first = presence.snapshots[0]
+        assertEquals("recommended", first.update?.outcome)
+        assertEquals("1.5.0", first.update?.target)
+        assertEquals("1.2.0", first.app.version)
+        assertEquals(1, first.sessions)
+        assertEquals(storage.get("platform.suitcase.installId"), first.installId)
+
+        ops.updates.check()
+        ops.awaitBackgroundCheckIn()
+        assertFalse(ops.checkIn())
+        assertEquals(1, presence.snapshots.size)
+
+        now += 12 * 60 * 60 * 1000L
+        assertTrue(ops.checkIn())
+        assertEquals(2, presence.snapshots.size)
+    }
+
+    @Test
+    fun identifyMergesTraitsForcesACheckInAndSurvivesARelaunch() = runBlocking {
+        val storage = MemoryStorage()
+        val presence = RecordingPresence()
+        val ops = builder(storage = storage).use(presence).build()
+        ops.identify(userId = "early") // before start: stored, sent with the first check-in
+        ops.start()
+        ops.awaitBackgroundCheckIn()
+        assertEquals("early", presence.snapshots.single().identity?.userId)
+        assertNull(presence.snapshots.single().update, "no manifest, no update decision")
+
+        ops.identify(userId = "u_42", traits = mapOf("plan" to "pro"))
+        ops.identify(traits = mapOf("seats" to 3), pushToken = "fcm")
+        val identity = presence.snapshots.last().identity!!
+        assertEquals(3, presence.snapshots.size)
+        assertEquals("u_42", identity.userId)
+        assertEquals("fcm", identity.pushToken)
+        assertEquals(mapOf("plan" to "pro", "seats" to 3), identity.traits)
+
+        val relaunched = builder(storage = storage).use(presence).build()
+        assertEquals("u_42", relaunched.identity()?.userId)
+        assertEquals(3L, relaunched.identity()?.traits?.get("seats"))
+        relaunched.start()
+        relaunched.awaitBackgroundCheckIn()
+        relaunched.resetIdentity()
+        assertNull(presence.snapshots.last().identity)
+        assertNull(storage.get("platform.suitcase.identity"))
+    }
+
+    @Test
+    fun failedCheckInIsNotRecordedAsSent() = runBlocking {
+        var fail = true
+        val sent = mutableListOf<PresenceSnapshot>()
+        val ops = builder().use(object : PresenceSink {
+            override val name = "flaky"
+            override suspend fun report(snapshot: PresenceSnapshot) {
+                if (fail) throw java.io.IOException("offline")
+                sent += snapshot
+            }
+        }).build()
+        ops.start()
+        ops.awaitBackgroundCheckIn()
+        assertFalse(ops.checkIn())
+        fail = false
+        assertTrue(ops.checkIn())
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun sinksGetTheInstallIdAndTheThreadToken() = runBlocking {
+        val metas = mutableListOf<SinkMeta>()
+        val storage = MemoryStorage()
+        val ops = builder(storage = storage).use(object : FeedbackSink {
+            override val name = "meta"
+            override val acceptsAttachments = true
+            override suspend fun submit(report: FeedbackReport) = SinkResult()
+            override suspend fun submit(report: FeedbackReport, meta: SinkMeta): SinkResult {
+                metas += meta
+                return SinkResult(threadToken = "t-1")
+            }
+        }).build()
+        ops.start()
+        val result = ops.feedback.submit(FeedbackDraft("hello"))
+        assertEquals(SubmitResult.Queued(result.let { (it as SubmitResult.Queued).reportId }, sent = true, threadToken = "t-1"), result)
+        assertEquals(listOf(SinkMeta(storage.get("platform.suitcase.installId"))), metas)
     }
 }
