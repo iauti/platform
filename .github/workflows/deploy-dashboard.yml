@@ -29,9 +29,9 @@ jobs:
       VERCEL_ORG_ID: team_eniWX9yFy3di8ajWFRL0rVP3
       VERCEL_PROJECT_ID: prj_w7vUQrKIzhBjU4JbxlqNtzrkl0Ln
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
 
