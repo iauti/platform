@@ -1,0 +1,351 @@
+import Foundation
+
+/// What evaluation knows about the device (spec §2).
+public struct EvalContext: Sendable, Hashable {
+  public var platform: String
+  public var version: String
+  public var build: Int?
+  public var osVersion: String?
+  public var region: String?
+  public var locale: String?
+  public var installSource: String?
+  public var installId: String?
+  public var installHash: String?
+  public var now: Date
+
+  public init(
+    platform: String, version: String, build: Int? = nil, osVersion: String? = nil,
+    region: String? = nil, locale: String? = nil, installSource: String? = nil,
+    installId: String? = nil, installHash: String? = nil, now: Date = Date()
+  ) {
+    self.platform = platform
+    self.version = version
+    self.build = build
+    self.osVersion = osVersion
+    self.region = region
+    self.locale = locale
+    self.installSource = installSource
+    self.installId = installId
+    self.installHash = installHash
+    self.now = now
+  }
+}
+
+/// Parses ISO 8601 the way the manifest writes it: with or without fractional seconds, or a
+/// plain date.
+public func parseISODate(_ text: String) -> Date? {
+  let t = text.trimmingCharacters(in: .whitespaces)
+  if let d = try? Date(t, strategy: .iso8601) { return d }
+  if let d = try? Date(t, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) { return d }
+  if let d = try? Date(t, strategy: Date.ISO8601FormatStyle().year().month().day()) { return d }
+  return nil
+}
+
+func formatISODate(_ date: Date) -> String {
+  date.formatted(Date.ISO8601FormatStyle())
+}
+
+private func versionRange(_ value: String?, _ range: VersionRange) -> Bool {
+  guard let value else { return false }
+  let cmp = { (other: String) in compareVersions(value, other) }
+  if let x = range.eq, cmp(x) != 0 { return false }
+  if let x = range.ne, cmp(x) == 0 { return false }
+  if let x = range.lt, !(cmp(x) < 0) { return false }
+  if let x = range.lte, !(cmp(x) <= 0) { return false }
+  if let x = range.gt, !(cmp(x) > 0) { return false }
+  if let x = range.gte, !(cmp(x) >= 0) { return false }
+  if let x = range.in, !x.contains(where: { cmp($0) == 0 }) { return false }
+  return true
+}
+
+private func numberRange(_ value: Int?, _ range: NumberRange) -> Bool {
+  guard let value else { return false }
+  let v = Double(value)
+  if let x = range.eq, v != x { return false }
+  if let x = range.ne, v == x { return false }
+  if let x = range.lt, !(v < x) { return false }
+  if let x = range.lte, !(v <= x) { return false }
+  if let x = range.gt, !(v > x) { return false }
+  if let x = range.gte, !(v >= x) { return false }
+  if let x = range.in, !x.contains(v) { return false }
+  return true
+}
+
+private func factHolds(_ facts: Facts, _ c: FactCondition) -> Bool {
+  let value = facts[c.fact]
+  let present = value != nil
+  if let exists = c.exists, exists != present { return false }
+  guard let value else {
+    // A missing fact matches only `exists: false` and `ne`.
+    var keys: [String] = []
+    if c.eq != nil { keys.append("eq") }
+    if c.ne != nil { keys.append("ne") }
+    if c.in != nil { keys.append("in") }
+    if c.lt != nil { keys.append("lt") }
+    if c.lte != nil { keys.append("lte") }
+    if c.gt != nil { keys.append("gt") }
+    if c.gte != nil { keys.append("gte") }
+    if c.exists != nil { keys.append("exists") }
+    return !keys.isEmpty && keys.allSatisfy { $0 == "ne" || ($0 == "exists" && c.exists == false) }
+  }
+  if let x = c.eq, value != x { return false }
+  if let x = c.ne, value == x { return false }
+  if let x = c.in, !x.contains(value) { return false }
+  let number: Double? = if case .number(let n) = value { n } else { nil }
+  func numeric(_ bound: Double?, _ test: (Double, Double) -> Bool) -> Bool {
+    guard let bound else { return true }
+    guard let number else { return false }
+    return test(number, bound)
+  }
+  return numeric(c.lt, <) && numeric(c.lte, <=) && numeric(c.gt, >) && numeric(c.gte, >=)
+}
+
+/// Spec §3. `key` is the id the rollout bucket is keyed by.
+public func conditionMatches(_ when: Condition?, _ ctx: EvalContext, _ facts: Facts, key: String) -> Bool {
+  guard let when else { return true }
+  if when.malformed { return false }
+  if let list = when.platform, !list.contains(ctx.platform) { return false }
+  if let r = when.version, !versionRange(ctx.version, r) { return false }
+  if let r = when.os, !versionRange(ctx.osVersion, r) { return false }
+  if let r = when.build, !numberRange(ctx.build, r) { return false }
+  if let list = when.installSource {
+    guard let source = ctx.installSource, list.contains(source) else { return false }
+  }
+  if let list = when.region {
+    guard let region = ctx.region?.uppercased(), list.contains(where: { $0.uppercased() == region }) else {
+      return false
+    }
+  }
+  if let rollout = when.rollout, !inRollout(key, ctx.installId, rollout) { return false }
+  if let list = when.installAllowlist {
+    guard let hash = ctx.installHash?.lowercased(), list.contains(where: { $0.lowercased() == hash }) else {
+      return false
+    }
+  }
+  if let window = when.window {
+    if let from = window.from, let date = parseISODate(from), ctx.now < date { return false }
+    if let until = window.until {
+      guard let date = parseISODate(until), ctx.now < date else { return false }
+    }
+  }
+  if let list = when.facts, !list.allSatisfy({ factHolds(facts, $0) }) { return false }
+  return true
+}
+
+public enum UpdateReason: String, Sendable, Hashable, Codable {
+  case exempt, rule
+  case belowMinimum = "below_minimum"
+  case belowLatest = "below_latest"
+  case upToDate = "up_to_date"
+  case osUnsupported = "os_unsupported"
+  case storeNotReady = "store_not_ready"
+  case noPlatform = "no_platform"
+  case noManifest = "no_manifest"
+}
+
+/// The update outcome (spec §6).
+public struct UpdateResult: Sendable, Hashable, Codable {
+  public var outcome: Outcome
+  public var reason: UpdateReason
+  public var ruleId: String?
+  public var target: String?
+  public var storeUrl: String?
+  public var url: String?
+  public var message: LocalizedText?
+
+  public init(
+    outcome: Outcome, reason: UpdateReason, ruleId: String? = nil, target: String? = nil,
+    storeUrl: String? = nil, url: String? = nil, message: LocalizedText? = nil
+  ) {
+    self.outcome = outcome
+    self.reason = reason
+    self.ruleId = ruleId
+    self.target = target
+    self.storeUrl = storeUrl
+    self.url = url
+    self.message = message
+  }
+
+  public static let noManifest = UpdateResult(outcome: .none, reason: .noManifest)
+}
+
+/// Spec §6. `storeVersion` is the version the store serves now, when it was looked up.
+public func evaluateUpdate(
+  _ manifest: Manifest?, _ ctx: EvalContext, facts: Facts = [:], storeVersion: String? = nil
+) -> UpdateResult {
+  guard let manifest else { return .noManifest }
+  let p = manifest.platforms[ctx.platform]
+  let cmp = { (other: String) in compareVersions(ctx.version, other) }
+  let storeUrl = p?.storeUrl
+
+  if let exempt = p?.exempt, exempt.contains(where: { cmp($0) == 0 }) {
+    return UpdateResult(outcome: .none, reason: .exempt, storeUrl: storeUrl)
+  }
+
+  var result: UpdateResult
+  if let rule = manifest.rules.first(where: { conditionMatches($0.when, ctx, facts, key: $0.id) }) {
+    result = UpdateResult(
+      outcome: rule.outcome, reason: .rule, ruleId: rule.id, target: rule.target ?? p?.latest,
+      storeUrl: storeUrl, url: rule.url, message: rule.message ?? p?.message)
+  } else {
+    guard let p else { return UpdateResult(outcome: .none, reason: .noPlatform) }
+    if let minimum = p.minimum, cmp(minimum) < 0 {
+      result = UpdateResult(outcome: .required, reason: .belowMinimum)
+    } else if let latest = p.latest, cmp(latest) < 0, !(p.skip ?? []).contains(where: { cmp($0) == 0 }) {
+      result = UpdateResult(outcome: .recommended, reason: .belowLatest)
+    } else {
+      result = UpdateResult(outcome: .none, reason: .upToDate)
+    }
+    result.storeUrl = storeUrl
+    result.target = p.latest ?? p.minimum
+    if result.outcome != .none { result.message = p.message }
+  }
+
+  // Floor: the minimum version is a hard line no rule can soften.
+  if result.reason == .rule, let minimum = p?.minimum, cmp(minimum) < 0, result.outcome < .required {
+    result.outcome = .required
+    result.reason = .belowMinimum
+    result.ruleId = nil
+    if result.target == nil { result.target = p?.latest ?? p?.minimum }
+  }
+
+  if result.outcome == .required || result.outcome == .recommended {
+    let none = { (reason: UpdateReason) in UpdateResult(outcome: .none, reason: reason, storeUrl: storeUrl) }
+    if let target = result.target, cmp(target) >= 0 { return none(.upToDate) }
+    if let minOs = p?.minOs, let os = ctx.osVersion, compareVersions(os, minOs) < 0 {
+      return none(.osUnsupported)
+    }
+    if let target = result.target, let storeVersion, compareVersions(storeVersion, target) < 0 {
+      return none(.storeNotReady)
+    }
+  }
+  return result
+}
+
+/// Spec §7.
+public func evaluateNotices(
+  _ manifest: Manifest?, _ ctx: EvalContext, facts: Facts = [:], dismissed: Set<String> = []
+) -> [Notice] {
+  (manifest?.notices ?? []).filter {
+    !dismissed.contains($0.id) && conditionMatches($0.when, ctx, facts, key: $0.id)
+  }
+}
+
+public struct ReviewPrompt: Sendable, Hashable, Codable {
+  public var at: Date
+  public var version: String
+  public init(at: Date, version: String) {
+    self.at = at
+    self.version = version
+  }
+}
+
+public struct ReviewHistory: Sendable, Hashable, Codable {
+  public var sessions: Int
+  /// The first launch the SDK saw.
+  public var firstSeenAt: Date
+  public var prompts: [ReviewPrompt]
+  public init(sessions: Int, firstSeenAt: Date, prompts: [ReviewPrompt] = []) {
+    self.sessions = sessions
+    self.firstSeenAt = firstSeenAt
+    self.prompts = prompts
+  }
+}
+
+public enum ReviewReason: String, Sendable, Hashable, Codable {
+  case disabled
+  case unknownMoment = "unknown_moment"
+  case condition
+  case minSessions = "min_sessions"
+  case minDays = "min_days"
+  case oncePerVersion = "once_per_version"
+  case cooldown
+  case yearlyCap = "yearly_cap"
+  case ok
+  /// Runtime only: an update outcome of required or block is showing.
+  case updatePending = "update_pending"
+  /// Runtime only: no ReviewPresenter plugin is installed.
+  case noPresenter = "no_presenter"
+}
+
+public struct ReviewDecision: Sendable, Hashable {
+  public var show: Bool
+  public var reason: ReviewReason
+  public init(show: Bool, reason: ReviewReason) {
+    self.show = show
+    self.reason = reason
+  }
+}
+
+private let day: TimeInterval = 86_400
+
+/// Spec §8.
+public func evaluateReview(
+  _ manifest: Manifest?, _ ctx: EvalContext, facts: Facts = [:], moment momentId: String,
+  history: ReviewHistory
+) -> ReviewDecision {
+  let no = { (reason: ReviewReason) in ReviewDecision(show: false, reason: reason) }
+  guard let review = manifest?.review, review.enabled != false else { return no(.disabled) }
+  guard let moment = review.moments.first(where: { $0.id == momentId }) else { return no(.unknownMoment) }
+  if !conditionMatches(moment.when, ctx, facts, key: moment.id) { return no(.condition) }
+  if history.sessions < (moment.minSessions ?? 0) { return no(.minSessions) }
+  let now = ctx.now
+  if now.timeIntervalSince(history.firstSeenAt) / day < (moment.minDaysSinceInstall ?? 0) {
+    return no(.minDays)
+  }
+  if moment.oncePerVersion ?? true, history.prompts.contains(where: { compareVersions($0.version, ctx.version) == 0 }) {
+    return no(.oncePerVersion)
+  }
+  let times = history.prompts.map(\.at)
+  if let last = times.max(), now.timeIntervalSince(last) / day < (review.cooldownDays ?? 120) {
+    return no(.cooldown)
+  }
+  if times.filter({ now.timeIntervalSince($0) < 365 * day }).count >= (review.maxPerYear ?? 3) {
+    return no(.yearlyCap)
+  }
+  return ReviewDecision(show: true, reason: .ok)
+}
+
+/// The resolved feedback settings (spec §9).
+public struct FeedbackConfig: Sendable, Hashable {
+  public var enabled: Bool
+  public var shake: Bool
+  public var screenshot: Bool
+  public var email: EmailMode
+  public var kinds: [FeedbackKind]
+  public var maxLength: Int
+
+  public init(
+    enabled: Bool = true, shake: Bool = false, screenshot: Bool = true, email: EmailMode = .optional,
+    kinds: [FeedbackKind] = FeedbackKind.allCases, maxLength: Int = 4000
+  ) {
+    self.enabled = enabled
+    self.shake = shake
+    self.screenshot = screenshot
+    self.email = email
+    self.kinds = kinds
+    self.maxLength = maxLength
+  }
+}
+
+/// Spec §9.
+public func resolveFeedbackConfig(_ manifest: Manifest?, _ ctx: EvalContext, facts: Facts = [:]) -> FeedbackConfig {
+  let f = manifest?.feedback ?? FeedbackSettings()
+  return FeedbackConfig(
+    enabled: (f.enabled ?? true) && conditionMatches(f.when, ctx, facts, key: "feedback"),
+    shake: f.shake ?? false,
+    screenshot: f.screenshot ?? true,
+    email: f.email ?? .optional,
+    kinds: (f.kinds?.isEmpty == false) ? f.kinds! : FeedbackKind.allCases,
+    maxLength: f.maxLength ?? 4000)
+}
+
+/// Spec §10: exact locale, then its language, then `en`, then the first entry.
+public func pickText(_ text: LocalizedText?, locale: String?) -> TextEntry? {
+  guard let text, !text.entries.isEmpty else { return nil }
+  func find(_ wanted: String) -> TextEntry? {
+    text.entries.first(where: { $0.locale.lowercased() == wanted.lowercased() })?.text
+  }
+  let language = locale?.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init)
+  return (locale.flatMap(find)) ?? (language.flatMap(find)) ?? find("en") ?? text.entries[0].text
+}

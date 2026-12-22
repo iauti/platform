@@ -1,0 +1,607 @@
+import Foundation
+
+#if canImport(Combine)
+  import Combine
+#endif
+
+/// Everything the UI needs, readable synchronously on the main actor.
+public struct AppOpsState: Sendable, Hashable {
+  /// `start()` finished.
+  public var started = false
+  public var configOrigin: ConfigOrigin = .none
+  public var manifestVersion: Int?
+  public var update: UpdateResult = .noManifest
+  /// The user dismissed this recommended update (stored per target version).
+  public var updateDismissed = false
+  public var notices: [Notice] = []
+  public var feedback = FeedbackConfig()
+  /// Reports whose primary sink has not accepted them yet.
+  public var pendingReports = 0
+}
+
+/// The AppOps runtime: update rules, notices, feedback and review moments.
+///
+/// ```swift
+/// let ops = AppOps(app: "suitcase")
+///   .use(StaticConfig(url: URL(string: "https://cdn.example.com/suitcase.json")!))
+///   .use(WebhookSink(url: URL(string: "https://example.com/feedback")!))
+/// await ops.start()
+/// ```
+@MainActor
+public final class AppOps {
+  public static let configTimeout: Double = 1.5
+  public static let factsTimeout: Double = 0.3
+  public static let storeTimeout: Double = 1.5
+  public static let sinkTimeout: Double = 30
+
+  public let app: String
+  public private(set) var info: AppInfo
+  public private(set) var state = AppOpsState() {
+    willSet {
+      #if canImport(Combine)
+        if newValue != state { objectWillChange.send() }
+      #endif
+    }
+    didSet { if state != oldValue { publish() } }
+  }
+  public private(set) var manifest: Manifest?
+  public private(set) var facts: Facts = [:]
+  public private(set) var installId = ""
+  public private(set) var installHash = ""
+  /// Names of plugins refused because they need a newer plugin API.
+  public private(set) var refusedPlugins: [String] = []
+  /// The store version from the last lookup, if any.
+  public private(set) var storeVersion: String?
+
+  // Ports
+  private var configSource: (any ConfigSource)?
+  private var storeSource: (any StoreVersionSource)?
+  private var presenter: (any ReviewPresenter)?
+  private var storageOverride: (any KeyValueStorage)?
+  private var sinks: [any FeedbackSink] = []
+  private var factProviders: [FactsProvider] = []
+  private var contextProviders: [ReportContextProvider] = []
+  private var hooks: [Hooks] = []
+
+  // State
+  private let now: @Sendable () -> Date
+  private var storage: any KeyValueStorage = MemoryStorage()
+  private var appFacts: Facts = [:]
+  private var appContext: [String: String] = [:]
+  private var sessions = 0
+  private var firstSeenAt = Date()
+  private var dismissedNotices: Set<String> = []
+  private var dismissedUpdateTarget: String?
+  private var prompts: [ReviewPrompt] = []
+  private var queue: [QueuedReport] = []
+  private var flushTask: Task<Void, Never>?
+  private var retryTask: Task<Void, Never>?
+  private var lastOutcomeKey: String?
+  private var startTask: Task<Void, Never>?
+  private var continuations: [UUID: AsyncStream<AppOpsState>.Continuation] = [:]
+  private var changeHandlers: [UUID: @MainActor (AppOpsState) -> Void] = [:]
+
+  /// - Parameters:
+  ///   - app: the AppOps app id.
+  ///   - info: what the app knows about itself; defaults to `AppInfo.current(app:)`.
+  ///   - now: the clock (tests pass a fake one).
+  public init(app: String, info: AppInfo? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
+    self.app = app
+    self.info = info ?? AppInfo.current(app: app)
+    self.now = now
+  }
+
+  // MARK: Plugins
+
+  /// Installs a plugin. Single-claim ports: the last one wins. Feedback sinks add up.
+  @discardableResult
+  public func use(_ plugin: some AppOpsPlugin) -> AppOps {
+    let p = plugin.asPlugin()
+    guard p.apiVersion <= Plugin.currentAPIVersion else {
+      refusedPlugins.append(p.name)
+      emitError("plugin", "\(p.name) needs plugin API \(p.apiVersion); this SDK speaks \(Plugin.currentAPIVersion)")
+      return self
+    }
+    if let c = p.config { configSource = c }
+    if let s = p.storeVersion { storeSource = s }
+    if let r = p.reviewPresenter { presenter = r }
+    if let s = p.storage { storageOverride = s }
+    sinks.append(contentsOf: p.feedbackSinks)
+    factProviders.append(contentsOf: p.facts)
+    contextProviders.append(contentsOf: p.reportContext)
+    hooks.append(p.hooks)
+    return self
+  }
+
+  /// Names of the installed sinks, primary first.
+  public var sinkNames: [String] { sinks.map(\.name) }
+
+  // MARK: Lifecycle
+
+  /// Loads the cache, collects facts, fetches the config and evaluates everything. Never throws.
+  /// Worst case it waits for the config budget (1.5 s), the facts budget (300 ms, in parallel)
+  /// and, when an update is due and a store source is installed, the store lookup (1.5 s).
+  /// Calling it again waits for the first run.
+  public func start() async {
+    if let startTask {
+      await startTask.value
+      return
+    }
+    let task = Task { await self.runStart() }
+    startTask = task
+    await task.value
+  }
+
+  private func runStart() async {
+    storage = storageOverride ?? UserDefaultsStorage()
+    loadPersisted()
+    sessions += 1
+    storage.set(key("sessions"), String(sessions))
+    evaluate()
+    await refresh()
+    state.started = true
+    Task { await self.flush() }
+  }
+
+  /// Fetches the config and the facts again and re-evaluates.
+  public func refresh() async {
+    let info = self.info
+    let source = configSource
+    let providers = factProviders
+    async let fetched = Self.fetchConfig(source, info: info)
+    async let collected = Self.collectFacts(providers)
+    let (configResult, factsResult) = await (fetched, collected)
+
+    var merged: Facts = [:]
+    for (facts, error) in factsResult {
+      if let error { emitError("facts", error) }
+      merged.merge(facts) { _, new in new }
+    }
+    facts = merged.merging(appFacts) { _, new in new }
+
+    switch configResult {
+    case .success(let data?):
+      if let parsed = Manifest.parse(data) {
+        manifest = parsed
+        state.configOrigin = .network
+        storage.set(key("manifest"), String(decoding: data, as: UTF8.self))
+      } else {
+        emitError("config", "invalid manifest; keeping the cached one")
+      }
+    case .success(nil):
+      break  // not modified, or no source: keep the cache
+    case .failure(let error):
+      emitError("config", describe(error))
+    }
+    state.manifestVersion = manifest?.manifestVersion
+    let event = ConfigEvent(origin: state.configOrigin, manifestVersion: manifest?.manifestVersion)
+    hooks.forEach { $0.onConfig?(event) }
+
+    evaluate()
+    if state.update.outcome == .recommended || state.update.outcome == .required, storeSource != nil {
+      await lookUpStoreVersion()
+      evaluate()
+    }
+  }
+
+  private nonisolated static func fetchConfig(_ source: (any ConfigSource)?, info: AppInfo) async -> Result<Data?, Error> {
+    guard let source else { return .success(nil) }
+    return await withTimeout(configTimeout) { try await source.load(info: info) }
+  }
+
+  private nonisolated static func collectFacts(_ providers: [FactsProvider]) async -> [(Facts, String?)] {
+    await withTaskGroup(of: (Int, Facts, String?).self) { group in
+      for (index, provider) in providers.enumerated() {
+        group.addTask {
+          switch await withTimeout(factsTimeout, { await provider() }) {
+          case .success(let facts): return (index, facts, nil)
+          case .failure: return (index, [:], "facts provider \(index) timed out")
+          }
+        }
+      }
+      var out = [(Facts, String?)](repeating: ([:], nil), count: providers.count)
+      for await (index, facts, error) in group { out[index] = (facts, error) }
+      return out
+    }
+  }
+
+  private func lookUpStoreVersion() async {
+    guard let source = storeSource else { return }
+    let info = self.info
+    switch await withTimeout(Self.storeTimeout, { try await source.latestVersion(info: info) }) {
+    case .success(let version): storeVersion = version
+    case .failure(let error):
+      storeVersion = nil
+      emitError("store", describe(error))
+    }
+  }
+
+  /// Sets an app fact (`nil` removes it) and re-evaluates. App facts win over plugin facts.
+  public func setFact(_ name: String, _ value: FactValue?) {
+    appFacts[name] = value
+    facts[name] = value
+    evaluate()
+  }
+
+  // MARK: Evaluation
+
+  public var context: EvalContext {
+    EvalContext(
+      platform: info.platform, version: info.version, build: info.build, osVersion: info.osVersion,
+      region: info.region, locale: info.locale, installSource: info.installSource,
+      installId: installId.isEmpty ? nil : installId, installHash: installHash.isEmpty ? nil : installHash,
+      now: now())
+  }
+
+  private func evaluate() {
+    let ctx = context
+    let update = evaluateUpdate(manifest, ctx, facts: facts, storeVersion: storeVersion)
+    state.update = update
+    state.updateDismissed = update.outcome == .recommended && update.target != nil
+      && update.target == dismissedUpdateTarget
+    state.notices = evaluateNotices(manifest, ctx, facts: facts, dismissed: dismissedNotices)
+    state.feedback = resolveFeedbackConfig(manifest, ctx, facts: facts)
+    state.pendingReports = pendingCount
+    let outcomeKey = "\(update.outcome.rawValue)|\(update.ruleId ?? "")|\(update.reason.rawValue)"
+    if outcomeKey != lastOutcomeKey {
+      lastOutcomeKey = outcomeKey
+      hooks.forEach { $0.onUpdateOutcome?(update) }
+    }
+  }
+
+  // MARK: Persistence
+
+  private func key(_ name: String) -> String { "appops.\(app).\(name)" }
+
+  private func loadPersisted() {
+    if let id = storage.get(key("installId")), !id.isEmpty {
+      installId = id
+    } else {
+      installId = UUID().uuidString.lowercased()
+      storage.set(key("installId"), installId)
+    }
+    installHash = sha256Hex(installId)
+    sessions = storage.get(key("sessions")).flatMap { Int($0) } ?? 0
+    if let raw = storage.get(key("firstSeenAt")), let seconds = Double(raw) {
+      firstSeenAt = Date(timeIntervalSince1970: seconds)
+    } else {
+      firstSeenAt = now()
+      storage.set(key("firstSeenAt"), String(firstSeenAt.timeIntervalSince1970))
+    }
+    dismissedNotices = Set(decode([String].self, key("notices.dismissed")) ?? [])
+    dismissedUpdateTarget = storage.get(key("update.dismissed"))
+    prompts = decode([ReviewPrompt].self, key("review.prompts")) ?? []
+    queue = decode([QueuedReport].self, key("feedback.queue")) ?? []
+    if let raw = storage.get(key("manifest")), let cached = Manifest.parse(Data(raw.utf8)) {
+      manifest = cached
+      state.configOrigin = .cache
+      state.manifestVersion = cached.manifestVersion
+    }
+  }
+
+  private func decode<T: Decodable>(_ type: T.Type, _ storageKey: String) -> T? {
+    guard let raw = storage.get(storageKey) else { return nil }
+    do {
+      return try JSONDecoder().decode(T.self, from: Data(raw.utf8))
+    } catch {
+      emitError("storage", "could not read \(storageKey)")
+      return nil
+    }
+  }
+
+  private func save<T: Encodable>(_ value: T, _ storageKey: String) {
+    guard let data = try? JSONEncoder().encode(value) else { return }
+    storage.set(storageKey, String(decoding: data, as: UTF8.self))
+  }
+
+  // MARK: Observation
+
+  /// A stream of state changes; starts with the current state.
+  public func states() -> AsyncStream<AppOpsState> {
+    let id = UUID()
+    return AsyncStream { continuation in
+      continuation.yield(state)
+      continuations[id] = continuation
+      continuation.onTermination = { [weak self] _ in
+        Task { @MainActor in self?.continuations[id] = nil }
+      }
+    }
+  }
+
+  /// Calls `handler` on every state change until the returned token is cancelled.
+  @discardableResult
+  public func onChange(_ handler: @escaping @MainActor (AppOpsState) -> Void) -> AppOpsSubscription {
+    let id = UUID()
+    changeHandlers[id] = handler
+    return AppOpsSubscription { [weak self] in
+      Task { @MainActor in self?.changeHandlers[id] = nil }
+    }
+  }
+
+  private func publish() {
+    continuations.values.forEach { $0.yield(state) }
+    changeHandlers.values.forEach { $0(state) }
+  }
+
+  // MARK: Hooks
+
+  private func emitError(_ stage: String, _ message: String) {
+    let event = ErrorEvent(stage: stage, message: message)
+    hooks.forEach { $0.onError?(event) }
+  }
+
+  private func describe(_ error: Error) -> String {
+    switch error {
+    case AppOpsError.timeout: "timed out"
+    case AppOpsError.retryable(let m), AppOpsError.permanent(let m): m
+    case let e as URLError: "network error \(e.code.rawValue)"
+    default: String(describing: type(of: error))
+    }
+  }
+
+  // MARK: Updates
+
+  public var updates: Updates { Updates(ops: self) }
+
+  @MainActor public struct Updates {
+    let ops: AppOps
+
+    /// The current outcome. Show a blocking screen for `.required` and `.block`.
+    public var current: UpdateResult { ops.state.update }
+    /// The user dismissed this recommended update.
+    public var isDismissed: Bool { ops.state.updateDismissed }
+    /// `.recommended` and not dismissed.
+    public var shouldShowBanner: Bool { current.outcome == .recommended && !isDismissed }
+    public var storeURL: URL? { current.storeUrl.flatMap(URL.init(string:)) }
+    /// The message in the device locale.
+    public var text: TextEntry? { pickText(current.message, locale: ops.info.locale) }
+
+    /// Looks up the store version (when a source is installed) and re-evaluates.
+    @discardableResult
+    public func check() async -> UpdateResult {
+      await ops.lookUpStoreVersion()
+      ops.evaluate()
+      return current
+    }
+
+    /// Hides a recommended update until a newer target is published. Required and block
+    /// outcomes cannot be dismissed.
+    public func dismiss() {
+      guard current.outcome == .recommended, let target = current.target else { return }
+      ops.dismissedUpdateTarget = target
+      ops.storage.set(ops.key("update.dismissed"), target)
+      ops.evaluate()
+    }
+  }
+
+  // MARK: Notices
+
+  public var notices: Notices { Notices(ops: self) }
+
+  @MainActor public struct Notices {
+    let ops: AppOps
+
+    public var active: [Notice] { ops.state.notices }
+
+    public func text(for notice: Notice) -> TextEntry? { pickText(notice.text, locale: ops.info.locale) }
+
+    /// Hides a notice for good. Ignored for notices that are not dismissible.
+    public func dismiss(_ id: String) {
+      if let notice = active.first(where: { $0.id == id }), !notice.dismissible { return }
+      ops.dismissedNotices.insert(id)
+      ops.save(Array(ops.dismissedNotices).sorted(), ops.key("notices.dismissed"))
+      ops.evaluate()
+    }
+  }
+
+  // MARK: Review
+
+  public var review: Review { Review(ops: self) }
+
+  @MainActor public struct Review {
+    let ops: AppOps
+
+    /// Call when the user finished something worth celebrating. Shows the store prompt only
+    /// when the manifest's moment allows it (spec §8).
+    @discardableResult
+    public func moment(_ id: String) async -> (shown: Bool, reason: ReviewReason) {
+      let result = await decide(id)
+      let event = ReviewEvent(momentId: id, shown: result.shown, reason: result.reason)
+      ops.hooks.forEach { $0.onReviewMoment?(event) }
+      return result
+    }
+
+    private func decide(_ id: String) async -> (shown: Bool, reason: ReviewReason) {
+      let outcome = ops.state.update.outcome
+      if outcome == .required || outcome == .block { return (false, .updatePending) }
+      let ctx = ops.context
+      let history = ReviewHistory(sessions: ops.sessions, firstSeenAt: ops.firstSeenAt, prompts: ops.prompts)
+      let decision = evaluateReview(ops.manifest, ctx, facts: ops.facts, moment: id, history: history)
+      guard decision.show else { return (false, decision.reason) }
+      guard let presenter = ops.presenter else { return (false, .noPresenter) }
+      ops.prompts.append(ReviewPrompt(at: ctx.now, version: ctx.version))
+      ops.prompts = ops.prompts.filter { ctx.now.timeIntervalSince($0.at) < 400 * 86_400 }
+      ops.save(ops.prompts, ops.key("review.prompts"))
+      await presenter.requestReview()
+      return (true, .ok)
+    }
+  }
+
+  // MARK: Feedback
+
+  public var feedback: Feedback { Feedback(ops: self) }
+
+  @MainActor public struct Feedback {
+    let ops: AppOps
+
+    public var config: FeedbackConfig { ops.state.feedback }
+    /// Reports whose primary sink has not accepted them yet.
+    public var pendingCount: Int { ops.pendingCount }
+
+    /// Adds a line to every report's context (`nil` removes it). The user sees it before sending.
+    public func setContext(_ key: String, _ value: String?) { ops.appContext[key] = value }
+
+    /// Checks a draft without sending it.
+    public func validate(_ draft: FeedbackDraft) -> FeedbackValidationError? {
+      if case .failure(let error) = validateFeedbackDraft(draft, config: config) { return error }
+      if ops.sinks.isEmpty { return .noSink }
+      return nil
+    }
+
+    /// The exact report `submit` would send. Show it to the user.
+    public func preview(_ draft: FeedbackDraft) async -> FeedbackReport {
+      let email = (try? validateFeedbackDraft(draft, config: config).get()) ?? nil
+      return await ops.buildReport(draft, email: email)
+    }
+
+    /// Validates, saves to the offline queue and tries the sinks once.
+    public func submit(_ draft: FeedbackDraft) async -> SubmitResult {
+      let email: String?
+      switch validateFeedbackDraft(draft, config: config) {
+      case .failure(let error): return .invalid(error)
+      case .success(let e): email = e
+      }
+      guard !ops.sinks.isEmpty else { return .invalid(.noSink) }
+      let report = await ops.buildReport(draft, email: email)
+      ops.enqueue(report)
+      await ops.flush()
+      if let token = ops.primaryResults[report.id] { return .sent(reportId: report.id, threadToken: token) }
+      return .queued(reportId: report.id)
+    }
+
+    /// Tries every queued delivery whose backoff has passed.
+    public func flush() async { await ops.flush() }
+  }
+
+
+  private func buildReport(_ draft: FeedbackDraft, email: String?) async -> FeedbackReport {
+    var context: [String: String] = [:]
+    for provider in contextProviders {
+      if case .success(let lines) = await withTimeout(Self.factsTimeout, { await provider() }) {
+        context.merge(lines) { _, new in new }
+      }
+    }
+    context.merge(appContext) { _, new in new }
+    let update = state.update
+    return FeedbackReport(
+      id: UUID().uuidString.lowercased(),
+      kind: draft.kind,
+      message: draft.message,
+      email: email,
+      context: context,
+      attachments: state.feedback.screenshot || draft.attachments.isEmpty ? draft.attachments : [],
+      app: .init(
+        id: app, platform: info.platform, version: info.version, build: info.build,
+        osVersion: info.osVersion, locale: info.locale),
+      update: .init(ruleId: update.ruleId, outcome: update.outcome, manifestVersion: manifest?.manifestVersion),
+      createdAt: now())
+  }
+
+  // MARK: Queue
+
+  /// threadToken (or nil) per report id whose primary accepted it, for `submit`'s answer.
+  private var primaryResults: [String: String?] = [:]
+
+  private var pendingCount: Int { queue.filter { $0.primary?.state == .pending }.count }
+
+  private func enqueue(_ report: FeedbackReport) {
+    queue.append(QueuedReport(report: report, deliveries: sinks.map { Delivery(sink: $0.name) }))
+    persistQueue()
+    let event = ReportEvent(reportId: report.id, sink: nil, threadToken: nil, error: nil, willRetry: true)
+    hooks.forEach { $0.onReportQueued?(event) }
+  }
+
+  private func persistQueue() {
+    save(queue, key("feedback.queue"))
+    state.pendingReports = pendingCount
+  }
+
+  private func flush() async {
+    while let running = flushTask { await running.value }
+    let task = Task {
+      await self.flushPass()
+      self.flushTask = nil
+    }
+    flushTask = task
+    await task.value
+    scheduleRetry()
+  }
+
+  private func flushPass() async {
+    let clock = now().timeIntervalSince1970
+    for item in queue {
+      for (index, delivery) in item.deliveries.enumerated()
+      where delivery.state == .pending && delivery.nextAttemptAt <= clock {
+        guard let sink = sinks.first(where: { $0.name == delivery.sink }) else {
+          update(item.report.id, index) { $0.state = .failed }
+          continue
+        }
+        var stripped = item.report
+        if !sink.acceptsAttachments { stripped.attachments = [] }
+        let report = stripped
+        let outcome = await withTimeout(Self.sinkTimeout) { try await sink.submit(report) }
+        let isPrimary = index == 0
+        switch outcome {
+        case .success(let result):
+          update(item.report.id, index) {
+            $0.state = .sent
+            $0.attempts += 1
+            $0.threadToken = result.threadToken
+          }
+          if isPrimary { primaryResults[item.report.id] = .some(result.threadToken) }
+          let event = ReportEvent(
+            reportId: item.report.id, sink: sink.name, threadToken: result.threadToken, error: nil, willRetry: false)
+          hooks.forEach { $0.onReportSent?(event) }
+        case .failure(let error):
+          let attempts = delivery.attempts + 1
+          let limit = isPrimary ? RetryPolicy.primaryMaxAttempts : RetryPolicy.mirrorMaxAttempts
+          let retry = RetryPolicy.isRetryable(error) && attempts < limit
+          update(item.report.id, index) {
+            $0.attempts = attempts
+            if retry {
+              $0.nextAttemptAt = self.now().timeIntervalSince1970 + RetryPolicy.backoff(afterAttempt: attempts)
+            } else {
+              $0.state = .failed
+            }
+          }
+          let event = ReportEvent(
+            reportId: item.report.id, sink: sink.name, threadToken: nil, error: describe(error), willRetry: retry)
+          hooks.forEach { $0.onReportFailed?(event) }
+        }
+      }
+    }
+    queue.removeAll(where: \.isFinished)
+    persistQueue()
+  }
+
+  private func update(_ reportId: String, _ index: Int, _ change: (inout Delivery) -> Void) {
+    guard let i = queue.firstIndex(where: { $0.report.id == reportId }), index < queue[i].deliveries.count else {
+      return
+    }
+    change(&queue[i].deliveries[index])
+    persistQueue()
+  }
+
+  private func scheduleRetry() {
+    retryTask?.cancel()
+    let next = queue.flatMap(\.deliveries).filter { $0.state == .pending }.map(\.nextAttemptAt).min()
+    guard let next else { return }
+    let delay = max(1, next - now().timeIntervalSince1970)
+    retryTask = Task { [weak self] in
+      try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+      guard !Task.isCancelled else { return }
+      await self?.flush()
+    }
+  }
+}
+
+/// Cancels an `onChange` registration.
+public final class AppOpsSubscription: Sendable {
+  private let cancelAction: @Sendable () -> Void
+  init(_ cancel: @escaping @Sendable () -> Void) { cancelAction = cancel }
+  public func cancel() { cancelAction() }
+}
+
+#if canImport(Combine)
+  extension AppOps: ObservableObject {}
+#endif

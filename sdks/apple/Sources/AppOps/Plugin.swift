@@ -1,0 +1,230 @@
+import Foundation
+
+/// Errors the SDK and its plugins throw.
+public enum AppOpsError: Error, Sendable, Equatable {
+  /// Try again later (offline, 5xx, rate limited). The queue retries with backoff.
+  case retryable(String)
+  /// Never try again (rejected, 4xx). The queue drops the delivery.
+  case permanent(String)
+  /// An operation took longer than its budget.
+  case timeout
+}
+
+// MARK: Ports
+
+/// Where the manifest comes from. Return `nil` to keep the cached manifest (for example on HTTP 304).
+public protocol ConfigSource: Sendable {
+  func load(info: AppInfo) async throws -> Data?
+}
+
+/// What a sink returns once it accepted a report.
+public struct SinkResult: Sendable, Hashable {
+  /// An id the sink can use to continue the conversation (a ticket, a thread), if it has one.
+  public var threadToken: String?
+  public init(threadToken: String? = nil) { self.threadToken = threadToken }
+}
+
+/// Receives feedback reports. Throw `AppOpsError.retryable` to be retried later and
+/// `AppOpsError.permanent` to give up. Treat `report.id` as an idempotency key.
+public protocol FeedbackSink: Sendable {
+  var name: String { get }
+  var acceptsAttachments: Bool { get }
+  func submit(_ report: FeedbackReport) async throws -> SinkResult
+}
+
+/// Looks up the version the store serves now, so the SDK never asks for an update the store
+/// cannot deliver yet.
+public protocol StoreVersionSource: Sendable {
+  func latestVersion(info: AppInfo) async throws -> String?
+}
+
+/// Shows the platform's review prompt.
+public protocol ReviewPresenter: Sendable {
+  func requestReview() async
+}
+
+/// Small string storage for SDK state (install id, cache, queue, dismissals).
+public protocol KeyValueStorage: Sendable {
+  func get(_ key: String) -> String?
+  func set(_ key: String, _ value: String)
+  func remove(_ key: String)
+}
+
+/// Extra values for conditions (`plan: "pro"`). Each provider gets 300 ms.
+public typealias FactsProvider = @Sendable () async -> Facts
+
+/// Extra lines for feedback reports (`screen: "export"`). The user sees them before sending.
+public typealias ReportContextProvider = @Sendable () async -> [String: String]
+
+// MARK: Hooks
+
+public enum ConfigOrigin: String, Sendable, Hashable { case none, cache, network }
+
+public struct ConfigEvent: Sendable, Hashable {
+  public var origin: ConfigOrigin
+  public var manifestVersion: Int?
+}
+
+/// Ids and states only; hooks never see report text.
+public struct ReportEvent: Sendable, Hashable {
+  public var reportId: String
+  public var sink: String?
+  public var threadToken: String?
+  public var error: String?
+  public var willRetry: Bool
+}
+
+public struct ReviewEvent: Sendable, Hashable {
+  public var momentId: String
+  public var shown: Bool
+  public var reason: ReviewReason
+}
+
+public struct ErrorEvent: Sendable, Hashable {
+  /// `config`, `facts`, `store`, `plugin`, `storage`, `feedback`.
+  public var stage: String
+  public var message: String
+}
+
+/// Callbacks a plugin can register. They run on the main actor and must return quickly.
+public struct Hooks: Sendable {
+  public var onConfig: (@Sendable (ConfigEvent) -> Void)?
+  public var onUpdateOutcome: (@Sendable (UpdateResult) -> Void)?
+  public var onReportQueued: (@Sendable (ReportEvent) -> Void)?
+  public var onReportSent: (@Sendable (ReportEvent) -> Void)?
+  public var onReportFailed: (@Sendable (ReportEvent) -> Void)?
+  public var onReviewMoment: (@Sendable (ReviewEvent) -> Void)?
+  public var onError: (@Sendable (ErrorEvent) -> Void)?
+
+  public init(
+    onConfig: (@Sendable (ConfigEvent) -> Void)? = nil,
+    onUpdateOutcome: (@Sendable (UpdateResult) -> Void)? = nil,
+    onReportQueued: (@Sendable (ReportEvent) -> Void)? = nil,
+    onReportSent: (@Sendable (ReportEvent) -> Void)? = nil,
+    onReportFailed: (@Sendable (ReportEvent) -> Void)? = nil,
+    onReviewMoment: (@Sendable (ReviewEvent) -> Void)? = nil,
+    onError: (@Sendable (ErrorEvent) -> Void)? = nil
+  ) {
+    self.onConfig = onConfig
+    self.onUpdateOutcome = onUpdateOutcome
+    self.onReportQueued = onReportQueued
+    self.onReportSent = onReportSent
+    self.onReportFailed = onReportFailed
+    self.onReviewMoment = onReviewMoment
+    self.onError = onError
+  }
+}
+
+// MARK: Plugin
+
+/// Anything `AppOps.use(_:)` accepts. Built-in plugins conform; so does `Plugin` itself.
+public protocol AppOpsPlugin: Sendable {
+  func asPlugin() -> Plugin
+}
+
+/// A bundle of ports, providers and hooks.
+///
+/// Single-claim ports (`config`, `storeVersion`, `reviewPresenter`, `storage`): the last `use()`
+/// wins. Feedback sinks add up: the first one is the primary, the rest are mirrors.
+public struct Plugin: AppOpsPlugin {
+  /// The plugin API this SDK speaks. Plugins asking for a higher version are refused.
+  public static let currentAPIVersion = 1
+
+  public var name: String
+  public var apiVersion: Int
+  public var config: (any ConfigSource)?
+  public var feedbackSinks: [any FeedbackSink]
+  public var storeVersion: (any StoreVersionSource)?
+  public var reviewPresenter: (any ReviewPresenter)?
+  public var storage: (any KeyValueStorage)?
+  public var facts: [FactsProvider]
+  public var reportContext: [ReportContextProvider]
+  public var hooks: Hooks
+
+  public init(
+    name: String,
+    apiVersion: Int = Plugin.currentAPIVersion,
+    config: (any ConfigSource)? = nil,
+    feedbackSinks: [any FeedbackSink] = [],
+    storeVersion: (any StoreVersionSource)? = nil,
+    reviewPresenter: (any ReviewPresenter)? = nil,
+    storage: (any KeyValueStorage)? = nil,
+    facts: [FactsProvider] = [],
+    reportContext: [ReportContextProvider] = [],
+    hooks: Hooks = Hooks()
+  ) {
+    self.name = name
+    self.apiVersion = apiVersion
+    self.config = config
+    self.feedbackSinks = feedbackSinks
+    self.storeVersion = storeVersion
+    self.reviewPresenter = reviewPresenter
+    self.storage = storage
+    self.facts = facts
+    self.reportContext = reportContext
+    self.hooks = hooks
+  }
+
+  public func asPlugin() -> Plugin { self }
+}
+
+// MARK: Timeouts
+
+/// Runs `operation` with a time budget. Returns as soon as the budget is spent, even when the
+/// operation ignores cancellation (it is cancelled and left to finish on its own).
+func withTimeout<T: Sendable>(
+  _ seconds: Double, _ operation: @escaping @Sendable () async throws -> T
+) async -> Result<T, Error> {
+  let gate = Gate<Result<T, Error>>()
+  return await withCheckedContinuation { (continuation: CheckedContinuation<Result<T, Error>, Never>) in
+    gate.arm(continuation)
+    let work = Task {
+      do { gate.resume(.success(try await operation())) } catch { gate.resume(.failure(error)) }
+    }
+    let timer = Task {
+      try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
+      if gate.resume(.failure(AppOpsError.timeout)) { work.cancel() }
+    }
+    gate.onFinish { timer.cancel() }
+  }
+}
+
+private final class Gate<T: Sendable>: @unchecked Sendable {
+  private let lock = NSLock()
+  private var continuation: CheckedContinuation<T, Never>?
+  private var done = false
+  private var finish: (@Sendable () -> Void)?
+
+  func arm(_ c: CheckedContinuation<T, Never>) {
+    lock.lock()
+    continuation = c
+    lock.unlock()
+  }
+
+  func onFinish(_ f: @escaping @Sendable () -> Void) {
+    lock.lock()
+    if done {
+      lock.unlock()
+      f()
+    } else {
+      finish = f
+      lock.unlock()
+    }
+  }
+
+  @discardableResult func resume(_ value: T) -> Bool {
+    lock.lock()
+    guard !done, let c = continuation else {
+      lock.unlock()
+      return false
+    }
+    done = true
+    continuation = nil
+    let f = finish
+    finish = nil
+    lock.unlock()
+    c.resume(returning: value)
+    f?()
+    return true
+  }
+}

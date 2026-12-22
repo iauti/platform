@@ -1,0 +1,348 @@
+# AppOps for iOS, macOS and tvOS
+
+The Swift SDK reads your AppOps manifest, decides what the app should do (ask for an update,
+show a notice, offer feedback, ask for a review) and leaves the UI to you. It has no third-party
+dependencies. It runs on iOS 15, macOS 12 and tvOS 15 or later, with Swift 6.
+
+The rules it follows are in [spec/README.md](../spec/README.md). The Swift code passes every case
+in `spec/conformance`.
+
+## Install
+
+### Swift Package Manager
+
+In Xcode: **File → Add Package Dependencies…** and enter the repository URL:
+
+```
+https://github.com/gugell/appops
+```
+
+Or in `Package.swift`:
+
+```swift
+.package(url: "https://github.com/gugell/appops", from: "0.1.0"),
+// …
+.target(name: "MyApp", dependencies: [
+  .product(name: "AppOps", package: "appops"),
+  .product(name: "AppOpsReview", package: "appops"),  // StoreKit review prompt
+  .product(name: "AppOpsSentry", package: "appops"),  // optional Sentry glue
+]),
+```
+
+### CocoaPods
+
+CocoaPods trunk is read-only, so AppOps is not published there. Install from git:
+
+```ruby
+pod 'AppOps', :git => 'https://github.com/gugell/appops.git', :tag => 'v0.1.0'
+pod 'AppOps/Review', :git => 'https://github.com/gugell/appops.git', :tag => 'v0.1.0'
+pod 'AppOps/Sentry', :git => 'https://github.com/gugell/appops.git', :tag => 'v0.1.0'
+```
+
+With CocoaPods every subspec lands in one `AppOps` module, so `import AppOps` is enough.
+With SPM, also `import AppOpsReview` and `import AppOpsSentry`.
+
+## Quick start (SwiftUI)
+
+```swift
+import AppOps
+import AppOpsReview
+import SwiftUI
+
+@main
+struct SuitcaseApp: App {
+  @StateObject private var ops = AppOps(app: "suitcase")
+    .use(StaticConfig(url: URL(string: "https://cdn.example.com/suitcase.json")!))
+    .use(ITunesLookup())
+    .use(WebhookSink(url: URL(string: "https://example.com/feedback")!))
+    .use(StoreKitReview())
+
+  var body: some Scene {
+    WindowGroup {
+      RootView()
+        .environmentObject(ops)
+        .task { await ops.start() }
+    }
+  }
+}
+
+struct RootView: View {
+  @EnvironmentObject var ops: AppOps
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    let update = ops.state.update
+    if update.outcome == .required || update.outcome == .block {
+      // Blocking screen: the user cannot continue on this version.
+      VStack(spacing: 16) {
+        Text(ops.updates.text?.title ?? "Please update")
+          .font(.title2)
+        if let body = ops.updates.text?.body { Text(body) }
+        if let url = ops.updates.storeURL {
+          Button("Update") { openURL(url) }
+        }
+      }
+      .padding()
+    } else {
+      VStack(spacing: 0) {
+        if ops.updates.shouldShowBanner {
+          // Recommended update: a banner the user can dismiss.
+          HStack {
+            Text(ops.updates.text?.title ?? "Update available")
+            Spacer()
+            if let url = ops.updates.storeURL { Button("Update") { openURL(url) } }
+            Button("Later") { ops.updates.dismiss() }
+          }
+          .padding()
+        }
+        ForEach(ops.notices.active) { notice in
+          HStack {
+            Text(ops.notices.text(for: notice)?.title ?? "")
+            Spacer()
+            if notice.dismissible { Button("OK") { ops.notices.dismiss(notice.id) } }
+          }
+          .padding()
+        }
+        HomeView()
+      }
+    }
+  }
+}
+```
+
+`start()` never throws. It loads the cached manifest, collects facts, fetches the config and
+evaluates. It waits at most 1.5 s for the config, 300 ms for each facts provider (in
+parallel), and, only when an update is due and a store source is installed, 1.5 s for the
+store lookup. If the network fails, the cached manifest is used. With no manifest at all,
+nothing is shown (`reason: .noManifest`).
+
+`AppOps` is a `@MainActor` class. `ops.state` is readable synchronously. Observe it with
+`ObservableObject` (SwiftUI), `ops.states()` (an `AsyncStream`) or `ops.onChange { … }`.
+
+### Feedback form
+
+```swift
+struct FeedbackForm: View {
+  @EnvironmentObject var ops: AppOps
+  @State private var message = ""
+  @State private var email = ""
+  @State private var preview: FeedbackReport?
+  @State private var status = ""
+
+  var body: some View {
+    Form {
+      TextField("What happened?", text: $message, axis: .vertical)
+      if ops.feedback.config.email != .hidden {
+        TextField(ops.feedback.config.email == .required ? "Email" : "Email (optional)", text: $email)
+      }
+      if let preview {
+        // Show the user everything that will be sent.
+        Section("Also sent") {
+          ForEach(preview.context.sorted(by: { $0.key < $1.key }), id: \.key) { Text("\($0.key): \($0.value)") }
+          Text("App \(preview.app.version) (\(preview.app.build.map(String.init) ?? "-")), \(preview.app.platform) \(preview.app.osVersion ?? "")")
+        }
+      }
+      Button("Send") {
+        Task {
+          let draft = FeedbackDraft(kind: .bug, message: message, email: email)
+          switch await ops.feedback.submit(draft) {
+          case .sent: status = "Thanks!"
+          case .queued: status = "Saved. We will send it when you are online."
+          case .invalid(let error): status = "Please check: \(error.rawValue)"
+          }
+        }
+      }
+      Text(status)
+    }
+    .task { preview = await ops.feedback.preview(FeedbackDraft(message: message)) }
+  }
+}
+```
+
+`submit` checks the draft first: `empty`, `too_long` (over `maxLength`), `email_required`,
+`invalid_email`, and `no_sink` when no feedback sink is installed. A valid report is saved to the
+offline queue on the device, then sent. Call `ops.feedback.flush()` when the app comes back to
+the foreground; `start()` flushes too.
+
+Add context lines with `ops.feedback.setContext("screen", "export")`. They are part of the
+report, so the preview shows them.
+
+### Review moment
+
+Call a moment when the user **finished** something, never after asking how they feel:
+
+```swift
+func exportFinished() async {
+  let result = await ops.review.moment("export_done")
+  // result.shown, result.reason: .ok, .minSessions, .cooldown, .updatePending, …
+}
+```
+
+The manifest decides when a moment may show the prompt (sessions, days since install, once per
+version, cooldown, yearly cap). The SDK skips it with `.updatePending` while a required or block
+update is showing.
+
+### Facts
+
+Facts are extra values the manifest can target (`plan: "pro"`):
+
+```swift
+ops.setFact("plan", "pro")       // from your app, re-evaluates immediately
+ops.use(Plugin(name: "plan", facts: [{ ["plan": await Store.currentPlan()] }]))  // collected at start
+```
+
+## Built-in plugins
+
+| Plugin | Port | What it does |
+|---|---|---|
+| `StaticConfig(url:session:)` | config | GETs the manifest from any URL. Sends `If-None-Match` with the last ETag seen in this process; `304` keeps the cache. |
+| `BundledConfig(data:)`, `BundledConfig(resource:bundle:)` | config | A manifest inside the app. For offline apps, previews and tests. |
+| `WebhookSink(url:headers:name:acceptsAttachments:session:)` | feedback sink | POSTs each report as spec §11 JSON with `Idempotency-Key: <report id>`. 2xx is success (a `{"threadToken": "…"}` body is read). 408, 429 and 5xx are retried; other statuses give up. |
+| `ITunesLookup(bundleId:country:session:)` | store version | Reads `https://itunes.apple.com/lookup?bundleId=…`, so the SDK never asks for an update the store does not serve yet. Sends only the bundle id and country. |
+| `StoreKitReview()` (AppOpsReview) | review presenter | `AppStore.requestReview(in:)` on iOS 16+ / macOS 13+, `SKStoreReviewController` before that, nothing on tvOS. |
+| `UserDefaultsStorage(suiteName:)` | storage | The default. Pass an app group suite to share state with extensions. |
+| `MemoryStorage()` | storage | In memory only. For tests and previews. |
+| `SentryPlugin(…)` (AppOpsSentry) | hooks, context, sink | See below. |
+
+Rules for combining plugins:
+
+- `config`, `storeVersion`, `reviewPresenter` and `storage` are single-claim: the last `use()` wins.
+- Feedback sinks add up. The first is the **primary**: a report counts as sent when the primary
+  accepts it. The others are mirrors, tried best effort (3 attempts).
+- Facts providers, report context providers and hooks add up.
+- A plugin whose `apiVersion` is higher than `Plugin.currentAPIVersion` (1) is refused; its name
+  is in `ops.refusedPlugins` and an `onError` hook fires.
+
+### Offline queue
+
+Reports wait on the device until their sinks accept them. A retryable failure
+(`AppOpsError.retryable`, a `URLError`, a timeout) waits 30 s, then 1, 2, 4 … minutes, up to 6 h,
+and gives up after 8 attempts for the primary. `AppOpsError.permanent` gives up at once.
+The same report id goes with every attempt, so sinks must ignore repeats. Keep attachments small
+(a JPEG screenshot): the queue lives in the storage plugin, which is `UserDefaults` by default.
+
+## Writing a plugin
+
+A plugin is a `Plugin` value, or any type with `asPlugin()`. Fill only the ports you need.
+
+### A config source
+
+```swift
+import AppOps
+
+/// Reads the manifest from Firebase Remote Config, Supabase storage, anything async.
+struct RemoteConfigSource: ConfigSource, AppOpsPlugin {
+  let fetch: @Sendable () async throws -> String?
+
+  func load(info: AppInfo) async throws -> Data? {
+    // Return nil to keep the cached manifest. Throwing is fine: start() fails open.
+    try await fetch().map { Data($0.utf8) }
+  }
+
+  func asPlugin() -> Plugin { Plugin(name: "remote-config", config: self) }
+}
+```
+
+### A feedback sink
+
+```swift
+import AppOps
+
+struct LinearSink: FeedbackSink, AppOpsPlugin {
+  let name = "linear"
+  let acceptsAttachments = false  // the SDK strips attachments for this sink
+  let token: String
+
+  func submit(_ report: FeedbackReport) async throws -> SinkResult {
+    var request = URLRequest(url: URL(string: "https://api.example.com/issues")!)
+    request.httpMethod = "POST"
+    request.setValue(report.id, forHTTPHeaderField: "Idempotency-Key")
+    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    request.httpBody = try report.jsonData()
+    let (_, response) = try await URLSession.shared.data(for: request)
+    switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+    case 200..<300: return SinkResult(threadToken: nil)
+    case 429, 500...: throw AppOpsError.retryable("busy")
+    default: throw AppOpsError.permanent("rejected")
+    }
+  }
+
+  func asPlugin() -> Plugin { Plugin(name: name, feedbackSinks: [self]) }
+}
+```
+
+### Hooks
+
+Hooks get ids and outcomes, never report text:
+
+```swift
+ops.use(Plugin(name: "analytics", hooks: Hooks(
+  onUpdateOutcome: { result in Analytics.track("update_outcome", ["outcome": result.outcome.rawValue]) },
+  onReportSent: { event in Analytics.track("feedback_sent", ["sink": event.sink ?? ""]) },
+  onError: { event in Log.warning("appops \(event.stage): \(event.message)") }
+)))
+```
+
+Available: `onConfig`, `onUpdateOutcome`, `onReportQueued`, `onReportSent`, `onReportFailed`,
+`onReviewMoment`, `onError`. They run on the main actor; keep them fast.
+
+## Sentry
+
+`AppOpsSentry` does not depend on sentry-cocoa, so SPM never makes you resolve it. You pass three
+closures that call your Sentry SDK:
+
+```swift
+import AppOpsSentry
+import Sentry
+
+ops.use(SentryPlugin(
+  setTag: { key, value in SentrySDK.configureScope { $0.setTag(value: value, key: key) } },
+  lastEventId: { SentrySDK.lastEventId.sentryIdString },
+  captureFeedback: { message, email, _ in SentrySDK.capture(feedback: SentryFeedback(message: message, name: nil, email: email)) }
+))
+```
+
+It tags every Sentry event with `appops.rule`, `appops.outcome` and `appops.manifest`, adds
+`sentry.event` (the last event id) to the report context (the user sees it in the preview), and,
+with `captureFeedback`, mirrors each report to Sentry User Feedback. Leave `captureFeedback` out
+to only tag and link. Check the exact Sentry calls against the sentry-cocoa version you use.
+
+## Privacy
+
+- Reading the manifest sends nothing about the user. `ITunesLookup` sends the bundle id and
+  country only.
+- The install id is a random UUID created once and kept in storage. Only its SHA-256
+  (`installHash`) is ever compared with the manifest (`installAllowlist`); the id itself never
+  leaves the device. Rollouts hash the id locally.
+- Feedback is sent only when the user taps send, and everything in the report is shown first
+  (`preview`). With `email: hidden` the email is never sent.
+- The package ships a `PrivacyInfo.xcprivacy`: no tracking, no collected data types, and the
+  `UserDefaults` required-reason API with reason `CA92.1` (app-only data). If your feedback sink
+  collects email addresses or user content, declare that in your **app's** privacy manifest and
+  App Store privacy answers.
+
+## Install source
+
+`AppInfo.detectInstallSource()` is a heuristic: `dev` for DEBUG builds and the simulator,
+`testflight` when the App Store receipt file is named `sandboxReceipt`, otherwise `appstore`.
+Override it when you know better:
+
+```swift
+var info = AppInfo.current(app: "suitcase")
+info.installSource = "sideload"
+let ops = AppOps(app: "suitcase", info: info)
+```
+
+## Testing your app
+
+Use `MemoryStorage()` and `BundledConfig(data:)`, and pass a fixed clock:
+
+```swift
+let ops = AppOps(app: "suitcase", info: AppInfo(app: "suitcase", version: "1.0.0"), now: { fixedDate })
+  .use(MemoryStorage())
+  .use(BundledConfig(data: manifestJSON))
+await ops.start()
+```
+
+The pure functions are public too: `evaluateUpdate`, `evaluateNotices`, `evaluateReview`,
+`resolveFeedbackConfig`, `pickText`, `compareVersions`, `rolloutBucket`, `Manifest.parse`.
