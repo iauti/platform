@@ -5,5 +5,5 @@ export default defineConfig({
   entry: { index: 'src/index.ts', markdown: 'src/markdown.ts' },
   format: ['esm'],
   dts: true,
-  external: [/^react/, /^@tiptap\//],
+  external: [/^react/, /^@tiptap\//, /^@iauti\//],
 });
