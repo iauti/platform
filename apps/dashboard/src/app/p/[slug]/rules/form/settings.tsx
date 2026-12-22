@@ -1,5 +1,5 @@
 'use client';
-import { buttonGhost, Card } from '@/components/ui';
+import { Button, Card, CardBody, checkbox, eyebrow, panelClass } from '@/components/ui';
 import { isObj, setKey, type Obj } from '@/lib/manifest-form';
 import { ConditionEditor } from './condition-editor';
 import { Field, ItemActions, move, NumberInput, Select, TextInput, Toggle } from './fields';
@@ -11,7 +11,7 @@ export function FeedbackSection({ value, onChange, platforms }: { value: Obj; on
   const kinds = Array.isArray(value.kinds) ? value.kinds.map(String) : [...KINDS];
   return (
     <Card title="Feedback">
-      <div className="grid gap-4 p-4 md:grid-cols-2">
+      <CardBody className="grid gap-5 md:grid-cols-2">
         <div className="space-y-3">
           <Toggle checked={value.enabled !== false} onChange={(v) => set('enabled', v ? undefined : false)} label="Feedback is on" hint="Turn off to hide every feedback entry point at once." />
           <Toggle checked={value.shake === true} onChange={(v) => set('shake', v || undefined)} label="Shake to report" />
@@ -24,7 +24,7 @@ export function FeedbackSection({ value, onChange, platforms }: { value: Obj; on
           <Field label="Kinds people can pick">
             <div className="flex flex-wrap gap-3 pt-1">
               {KINDS.map((k) => (
-                <label key={k} className="flex items-center gap-1.5 text-sm">
+                <label key={k} className="flex cursor-pointer items-center gap-2 text-control font-medium text-ink">
                   <input
                     type="checkbox"
                     checked={kinds.includes(k)}
@@ -32,7 +32,7 @@ export function FeedbackSection({ value, onChange, platforms }: { value: Obj; on
                       const next = e.target.checked ? KINDS.filter((x) => x === k || kinds.includes(x)) : kinds.filter((x) => x !== k);
                       set('kinds', next.length === KINDS.length ? undefined : next);
                     }}
-                    className="size-4 accent-[var(--color-accent)]"
+                    className={checkbox}
                   />
                   {k}
                 </label>
@@ -44,10 +44,10 @@ export function FeedbackSection({ value, onChange, platforms }: { value: Obj; on
           </Field>
         </div>
         <div className="md:col-span-2">
-          <div className="mb-2 text-xs font-semibold tracking-wide text-gray-400 uppercase">Only for (optional)</div>
+          <div className={`${eyebrow} mb-2`}>Only for (optional)</div>
           <ConditionEditor value={value.when} platforms={platforms} onChange={(w) => set('when', w)} />
         </div>
-      </div>
+      </CardBody>
     </Card>
   );
 }
@@ -58,8 +58,8 @@ export function ReviewSection({ value, onChange, platforms }: { value: Obj; onCh
   const setMoment = (i: number, m: Obj) => set('moments', moments.map((x, j) => (j === i ? m : x)));
   return (
     <Card title="Store review prompt">
-      <div className="space-y-4 p-4">
-        <p className="text-gray-500">
+      <CardBody className="space-y-5">
+        <p className="text-control text-muted">
           The app calls <code className="font-mono">review.moment(&apos;id&apos;)</code> after something went well. The store&apos;s rating prompt shows only when that moment&apos;s
           conditions and the limits below allow it. Pick moments by what the user did, never by asking how they feel first (store policy).
         </p>
@@ -69,9 +69,9 @@ export function ReviewSection({ value, onChange, platforms }: { value: Obj; onCh
           <Field label="At most per year"><NumberInput value={value.maxPerYear as number} placeholder="3" min={0} onChange={(v) => set('maxPerYear', v)} /></Field>
         </div>
         {moments.map((m, i) => (
-          <div key={i} className="space-y-3 rounded-lg border border-line p-3">
+          <div key={i} className={`${panelClass} space-y-4 p-4`}>
             <div className="flex items-center justify-between">
-              <span className="font-mono text-sm">{String(m.id || 'new moment')}</span>
+              <span className="font-mono text-control font-bold text-ink">{String(m.id || 'new moment')}</span>
               <ItemActions index={i} count={moments.length} onMove={(to) => set('moments', move(moments, i, to))} onRemove={() => set('moments', moments.filter((_, j) => j !== i))} />
             </div>
             <div className="grid gap-3 md:grid-cols-4">
@@ -83,8 +83,8 @@ export function ReviewSection({ value, onChange, platforms }: { value: Obj; onCh
             <ConditionEditor value={m.when} platforms={platforms} onChange={(w) => setMoment(i, setKey(m, 'when', w))} />
           </div>
         ))}
-        <button type="button" className={buttonGhost} onClick={() => set('moments', [...moments, { id: '', minSessions: 3, minDaysSinceInstall: 2 }])}>+ Moment</button>
-      </div>
+        <Button variant="secondary" size="sm" onClick={() => set('moments', [...moments, { id: '', minSessions: 3, minDaysSinceInstall: 2 }])}>+ Moment</Button>
+      </CardBody>
     </Card>
   );
 }

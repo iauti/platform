@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Card, Chip, PageHeader, Table, Tile, buttonGhost } from '@/components/ui';
+import { Button, ButtonLink, Card, Logo, PageHeader, Pill, Stat, Table, textLink } from '@/components/ui';
 import { ago, num, pct } from '@/lib/format';
 import { session } from '@/lib/projects';
 
@@ -23,24 +23,25 @@ export default async function Admin() {
   const outdated = sum((p) => p.outdated_required) + sum((p) => p.outdated_recommended);
 
   return (
-    <main className="min-w-0 px-4 py-6 md:px-8">
+    <main className="min-w-0 px-4 py-7 sm:px-6 md:px-10 md:py-9">
       <div className="mx-auto max-w-6xl">
+        <div className="mb-8"><Logo /></div>
         <PageHeader title="All projects" description="Everything on this IAUTI Platform instance. Only platform admins see this page.">
-          <Link href="/new" className={buttonGhost}>New project</Link>
-          <form action="/auth/signout" method="post"><button className={buttonGhost}>Sign out</button></form>
+          <ButtonLink href="/new" variant="primary">Add an app</ButtonLink>
+          <form action="/auth/signout" method="post"><Button type="submit" variant="secondary">Sign out</Button></form>
         </PageHeader>
 
-        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
-          <Tile label="Projects" value={num(projects.length)} sub={`${num(users.length)} dashboard users`} />
-          <Tile label="Active installs (7d)" value={num(sum((p) => p.active_7d))} sub={`${num(sum((p) => p.active_1d))} today`} />
-          <Tile label="Active installs (30d)" value={num(active30)} sub={`${num(sum((p) => p.installs))} ever`} />
-          <Tile
+        <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-4">
+          <Stat label="Projects" value={num(projects.length)} sub={`${num(users.length)} dashboard users`} />
+          <Stat label="Active installs (7d)" value={num(sum((p) => p.active_7d))} sub={`${num(sum((p) => p.active_1d))} today`} />
+          <Stat label="Active installs (30d)" value={num(active30)} sub={`${num(sum((p) => p.installs))} ever`} />
+          <Stat
             label="Told to update (30d)"
             value={num(outdated)}
             sub={`${pct(outdated, active30)} of active`}
-            tone={sum((p) => p.outdated_required) > 0 ? 'bad' : outdated > 0 ? 'warn' : 'default'}
+            tone={sum((p) => p.outdated_required) > 0 ? 'danger' : outdated > 0 ? 'warn' : 'neutral'}
           />
-          <Tile label="New feedback" value={num(sum((p) => p.reports_new))} sub={`${num(sum((p) => p.reports_7d))} this week`} tone={sum((p) => p.reports_new) > 0 ? 'warn' : 'default'} />
+          <Stat label="New feedback" value={num(sum((p) => p.reports_new))} sub={`${num(sum((p) => p.reports_7d))} this week`} tone={sum((p) => p.reports_new) > 0 ? 'warn' : 'neutral'} />
         </div>
 
         <Card title="Projects" className="mb-6">
@@ -51,23 +52,23 @@ export default async function Admin() {
             {projects.map((p) => (
               <tr key={p.project_id}>
                 <td>
-                  <Link href={`/p/${p.slug}`} className="font-medium text-accent hover:underline">{p.name}</Link>
-                  <div className="font-mono text-xs text-gray-500">{p.slug}</div>
+                  <Link href={`/p/${p.slug}`} className={textLink}>{p.name}</Link>
+                  <div className="font-mono text-meta text-muted">{p.slug}</div>
                 </td>
                 <td className="tabular-nums">{num(p.active_1d)} / {num(p.active_7d)} / {num(p.active_30d)}</td>
-                <td className="tabular-nums">{p.outdated_required ? <Chip tone="red">{num(p.outdated_required)}</Chip> : '–'}</td>
-                <td className="tabular-nums">{p.outdated_recommended ? <Chip tone="amber">{num(p.outdated_recommended)}</Chip> : '–'}</td>
+                <td className="tabular-nums">{p.outdated_required ? <Pill tone="danger">{num(p.outdated_required)}</Pill> : '–'}</td>
+                <td className="tabular-nums">{p.outdated_recommended ? <Pill tone="warn">{num(p.outdated_recommended)}</Pill> : '–'}</td>
                 <td className="tabular-nums" title="Installs with a user id / with a push token">{num(p.identified)} / {num(p.with_push)}</td>
-                <td className="whitespace-nowrap text-gray-600">{ago(p.last_check_in)}</td>
+                <td className="whitespace-nowrap text-body-2">{ago(p.last_check_in)}</td>
                 <td className="tabular-nums">
-                  <Link href={`/p/${p.slug}/feedback`} className="hover:underline">
-                    {p.reports_new ? <Chip tone="accent">{num(p.reports_new)}</Chip> : '0'} / {num(p.reports)}
+                  <Link href={`/p/${p.slug}/feedback`} className="hover:text-accent-text">
+                    {p.reports_new ? <Pill tone="accent">{num(p.reports_new)}</Pill> : '0'} / {num(p.reports)}
                   </Link>
-                  {p.last_report ? <div className="text-xs text-gray-500">{ago(p.last_report)}</div> : null}
+                  {p.last_report ? <div className="text-meta text-muted">{ago(p.last_report)}</div> : null}
                 </td>
-                <td className="whitespace-nowrap text-gray-600">
+                <td className="whitespace-nowrap text-body-2">
                   r{p.manifest_revision ?? '–'}
-                  <div className="text-xs text-gray-500">{ago(p.manifest_published)}</div>
+                  <div className="text-meta text-muted">{ago(p.manifest_published)}</div>
                 </td>
                 <td className="tabular-nums">{num(p.members)}</td>
               </tr>
@@ -79,11 +80,11 @@ export default async function Admin() {
           <Table head={['Email', 'Role', 'Projects', 'Signed up', 'Last sign-in']} empty="Nobody has signed in yet.">
             {users.map((u) => (
               <tr key={u.user_id}>
-                <td>{u.email}{u.email === user.email ? <span className="ml-1 text-xs text-gray-500">(you)</span> : null}</td>
-                <td>{u.is_admin ? <Chip tone="accent">admin</Chip> : <Chip>user</Chip>}</td>
-                <td className="text-gray-600">{u.projects.length ? u.projects.join(', ') : '–'}</td>
-                <td className="whitespace-nowrap text-gray-600">{ago(u.created_at)}</td>
-                <td className="whitespace-nowrap text-gray-600">{ago(u.last_sign_in_at)}</td>
+                <td>{u.email}{u.email === user.email ? <span className="ml-1 text-meta text-muted">(you)</span> : null}</td>
+                <td>{u.is_admin ? <Pill tone="accent">admin</Pill> : <Pill>user</Pill>}</td>
+                <td className="text-body-2">{u.projects.length ? u.projects.join(', ') : '–'}</td>
+                <td className="whitespace-nowrap text-body-2">{ago(u.created_at)}</td>
+                <td className="whitespace-nowrap text-body-2">{ago(u.last_sign_in_at)}</td>
               </tr>
             ))}
           </Table>

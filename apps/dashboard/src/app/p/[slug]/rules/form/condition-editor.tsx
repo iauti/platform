@@ -1,6 +1,6 @@
 'use client';
 import { useId } from 'react';
-import { input } from '@/components/ui';
+import { fieldClass, hintClass, insetClass, quietAction, textLink } from '@/components/ui';
 import { MultiPicker, type PickerOption } from '@/components/picker';
 import { countryOptions, sourceOptions } from '@/lib/locales';
 import { isObj, KNOWN_PLATFORMS, platformName, RANGE_OP_LABEL, RANGE_OPS, setKey, type Obj } from '@/lib/manifest-form';
@@ -60,21 +60,22 @@ export function ConditionEditor({ value, onChange, platforms, versions = [] }: P
 
   return (
     <div className="space-y-2">
-      {active.length === 0 ? <div className="text-xs text-gray-500">Applies to everyone. Add a condition to narrow it down; all conditions must match.</div> : null}
+      {active.length === 0 ? <div className={hintClass}>Applies to everyone. Add a condition to narrow it down; all conditions must match.</div> : null}
       {active.map((k) => (
-        <div key={k.key} className="relative flex flex-col gap-1.5 rounded-md bg-gray-50 p-2 pr-8 sm:flex-row sm:items-start sm:gap-2">
-          <div className="shrink-0 text-xs font-medium text-gray-600 sm:w-32 sm:pt-2">{k.label}</div>
+        <div key={k.key} className={`${insetClass} relative flex flex-col gap-2 p-3 pr-10 sm:flex-row sm:items-start sm:gap-3`}>
+          <div className="shrink-0 text-label font-semibold text-body-2 sm:w-32 sm:pt-2">{k.label}</div>
           <div className="min-w-0 flex-1">
             <Row kind={k.key} value={when[k.key]} onChange={(v) => set(k.key, v)} platforms={platforms} versions={versions} />
           </div>
-          <button type="button" onClick={() => remove(k.key)} className="absolute top-1.5 right-1.5 rounded px-1.5 py-1 text-xs text-gray-400 hover:bg-gray-200 hover:text-gray-800" aria-label={`Remove ${k.label}`}>✕</button>
+          <button type="button" onClick={() => remove(k.key)} className={`${quietAction} absolute top-2 right-2`} aria-label={`Remove ${k.label}`}>✕</button>
         </div>
       ))}
       {free.length ? (
         <select
           value=""
           onChange={(e) => { if (e.target.value) onChange({ ...when, [e.target.value]: DEFAULTS[e.target.value] }); }}
-          className="cursor-pointer rounded-md border border-dashed border-line bg-white px-2 py-1 text-xs text-gray-600 outline-none hover:border-gray-400"
+          aria-label="Add condition"
+          className="cursor-pointer rounded-full border border-dashed border-accent-line bg-surface px-3.5 py-1.5 text-label font-semibold text-accent-text outline-none hover:bg-accent-wash focus-visible:shadow-focus"
         >
           <option value="">+ Add condition…</option>
           {free.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
@@ -109,8 +110,8 @@ function Row({ kind, value, onChange, platforms, versions }: { kind: string; val
     case 'rollout':
       return (
         <div className="flex items-center gap-2">
-          <div className="w-28"><NumberInput value={typeof value === 'number' ? value : undefined} min={0} max={100} step={0.5} onChange={(v) => onChange(v ?? 0)} /></div>
-          <span className="text-xs text-gray-500">% of installs, picked at random but stable per install</span>
+          <div className="w-28 shrink-0"><NumberInput size="sm" value={typeof value === 'number' ? value : undefined} min={0} max={100} step={0.5} onChange={(v) => onChange(v ?? 0)} /></div>
+          <span className={hintClass}>% of installs, picked at random but stable per install</span>
         </div>
       );
     case 'region':
@@ -127,7 +128,7 @@ function Row({ kind, value, onChange, platforms, versions }: { kind: string; val
     case 'window': {
       const w = isObj(value) ? value : {};
       return (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+        <div className="flex flex-wrap items-center gap-2 text-label text-muted">
           from <DateTime value={w.from} onChange={(v) => onChange(setKey(w, 'from', v))} />
           until <DateTime value={w.until} onChange={(v) => onChange(setKey(w, 'until', v))} />
           <span>(your local time; stored in UTC)</span>
@@ -139,12 +140,12 @@ function Row({ kind, value, onChange, platforms, versions }: { kind: string; val
     case 'installAllowlist':
       return (
         <div>
-          <ListInput value={Array.isArray(value) ? value.map(String) : []} onChange={onChange} placeholder="SHA-256 of install ids" />
-          <div className="mt-1 text-xs text-gray-400">Lowercase hex SHA-256 of the install id (the SDK&apos;s installHash). Use it to test on your own phone.</div>
+          <ListInput size="sm" value={Array.isArray(value) ? value.map(String) : []} onChange={onChange} placeholder="SHA-256 of install ids" />
+          <div className={`${hintClass} mt-1.5`}>Lowercase hex SHA-256 of the install id (the SDK&apos;s installHash). Use it to test on your own phone.</div>
         </div>
       );
     default:
-      return <code className="text-xs">{JSON.stringify(value)}</code>;
+      return <code className="font-mono text-meta">{JSON.stringify(value)}</code>;
   }
 }
 
@@ -164,12 +165,14 @@ function RangeEditor({ value, onChange, numeric, placeholder, suggestions = [] }
           <select
             value={op}
             onChange={(e) => write(entries.map(([k, x], j) => (j === i ? [e.target.value, e.target.value === 'in' ? [] : Array.isArray(x) ? '' : x] : [k, x])))}
-            className={`${input} w-28! shrink-0 cursor-pointer`}
+            aria-label="Comparison"
+            className={fieldClass('sm', 'w-28! shrink-0 cursor-pointer')}
           >
             {[op, ...free].map((o) => <option key={o} value={o}>{RANGE_OP_LABEL[o]}</option>)}
           </select>
           {op === 'in' ? (
             <ListInput
+              size="sm"
               value={Array.isArray(v) ? v.map(String) : []}
               placeholder={`${placeholder}, …`}
               onChange={(list) => write(entries.map(([k, x], j) => (j === i ? [k, numeric ? list.map(Number) : list] : [k, x])))}
@@ -177,6 +180,7 @@ function RangeEditor({ value, onChange, numeric, placeholder, suggestions = [] }
           ) : (
             <TextInput
               mono
+              size="sm"
               list={suggestions.length ? listId : undefined}
               value={v === undefined ? '' : String(v)}
               placeholder={placeholder}
@@ -184,12 +188,12 @@ function RangeEditor({ value, onChange, numeric, placeholder, suggestions = [] }
             />
           )}
           {entries.length > 1 ? (
-            <button type="button" className="text-xs text-gray-400 hover:text-gray-800" onClick={() => write(entries.filter((_, j) => j !== i))}>✕</button>
+            <button type="button" aria-label="Remove" className={quietAction} onClick={() => write(entries.filter((_, j) => j !== i))}>✕</button>
           ) : null}
         </div>
       ))}
       {free.length && entries.length < 2 ? (
-        <button type="button" className="text-xs text-accent" onClick={() => write([...entries, [free[0]!, free[0] === 'in' ? [] : numeric ? undefined : '']])}>+ and</button>
+        <button type="button" className={`${textLink} text-label`} onClick={() => write([...entries, [free[0]!, free[0] === 'in' ? [] : numeric ? undefined : '']])}>+ and</button>
       ) : null}
     </div>
   );
@@ -219,30 +223,31 @@ function FactsEditor({ value, onChange }: { value: unknown; onChange: (v: unknow
         const update = (patch: Obj) => write(list.map((x, j) => (j === i ? patch : x)));
         return (
           <div key={i} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="shrink-0 sm:w-36"><TextInput mono value={String(f.fact ?? '')} placeholder="plan" onChange={(s) => update({ ...f, fact: s })} /></div>
+            <div className="shrink-0 sm:w-36"><TextInput mono size="sm" value={String(f.fact ?? '')} placeholder="plan" onChange={(s) => update({ ...f, fact: s })} /></div>
             <select
               value={op}
               onChange={(e) => update({ fact: f.fact, [e.target.value]: e.target.value === 'exists' ? true : e.target.value === 'in' ? [] : '' })}
-              className={`${input} w-28! shrink-0 cursor-pointer`}
+              aria-label="Comparison"
+              className={fieldClass('sm', 'w-28! shrink-0 cursor-pointer')}
             >
               {FACT_OPS.map((o) => <option key={o} value={o}>{FACT_LABEL[o]}</option>)}
             </select>
             {op === 'exists' ? (
-              <select value={String(v)} onChange={(e) => update({ fact: f.fact, exists: e.target.value === 'true' })} className={`${input} w-28! shrink-0 cursor-pointer`}>
+              <select value={String(v)} onChange={(e) => update({ fact: f.fact, exists: e.target.value === 'true' })} aria-label="Is set" className={fieldClass('sm', 'w-28! shrink-0 cursor-pointer')}>
                 <option value="true">yes</option>
                 <option value="false">no</option>
               </select>
             ) : op === 'in' ? (
-              <ListInput value={Array.isArray(v) ? v.map(String) : []} placeholder="pro, team" onChange={(l) => update({ fact: f.fact, in: l.map(parseValue) })} />
+              <ListInput size="sm" value={Array.isArray(v) ? v.map(String) : []} placeholder="pro, team" onChange={(l) => update({ fact: f.fact, in: l.map(parseValue) })} />
             ) : (
-              <TextInput mono value={v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v)} placeholder="pro" onChange={(s) => update({ fact: f.fact, [op]: ['lt', 'lte', 'gt', 'gte'].includes(op) ? Number(s) : parseValue(s) })} />
+              <TextInput mono size="sm" value={v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v)} placeholder="pro" onChange={(s) => update({ fact: f.fact, [op]: ['lt', 'lte', 'gt', 'gte'].includes(op) ? Number(s) : parseValue(s) })} />
             )}
-            <button type="button" className="text-xs text-gray-400 hover:text-gray-800" onClick={() => write(list.filter((_, j) => j !== i))}>✕</button>
+            <button type="button" aria-label="Remove" className={quietAction} onClick={() => write(list.filter((_, j) => j !== i))}>✕</button>
           </div>
         );
       })}
-      <button type="button" className="text-xs text-accent" onClick={() => write([...list, { fact: '', eq: '' }])}>+ and</button>
-      <div className="text-xs text-gray-400">Facts are values your app passes to the SDK, such as the plan or a feature flag.</div>
+      <button type="button" className={`${textLink} text-label`} onClick={() => write([...list, { fact: '', eq: '' }])}>+ and</button>
+      <div className={hintClass}>Facts are values your app passes to the SDK, such as the plan or a feature flag.</div>
     </div>
   );
 }
@@ -261,7 +266,7 @@ function DateTime({ value, onChange }: { value: unknown; onChange: (v: string | 
       type="datetime-local"
       value={local}
       onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString().replace(/\.\d{3}Z$/, 'Z') : undefined)}
-      className={`${input} w-auto! shrink-0`}
+      className={fieldClass('sm', 'w-auto! shrink-0')}
     />
   );
 }

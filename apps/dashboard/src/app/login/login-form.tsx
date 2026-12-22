@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/browser';
-import { button, ErrorNote, input } from '@/components/ui';
+import { Button, ErrorNote, Field, Input, Notice } from '@/components/ui';
 
 export function LoginForm({ next, error }: { next: string; error: string | null }) {
   const [email, setEmail] = useState('');
@@ -26,18 +26,20 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
 
   if (state === 'sent') {
     return (
-      <div className="rounded-md bg-accent-soft px-3 py-3 text-accent">
+      <Notice tone="accent">
         Check <b>{email}</b> for the sign-in link. Open it in this browser.
-      </div>
+      </Notice>
     );
   }
   return (
-    <form onSubmit={send} className="space-y-3">
+    <form onSubmit={send} className="mt-1 flex flex-col gap-4">
       {problem ? <ErrorNote>{problem}</ErrorNote> : null}
-      <input className={input} type="email" required autoFocus placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <button className={`${button} w-full`} disabled={state === 'sending'}>
-        {state === 'sending' ? 'Sending…' : 'Email me a link'}
-      </button>
+      <Field label="Email">
+        <Input type="email" required autoFocus autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </Field>
+      <Button type="submit" size="lg" className="w-full" disabled={state === 'sending'}>
+        {state === 'sending' ? 'Sending…' : 'Email me a sign-in link'}
+      </Button>
     </form>
   );
 }

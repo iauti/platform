@@ -12,7 +12,7 @@ export default async function ProjectLayout({ children, params }: { children: Re
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar slug={slug} projects={projects.map(({ slug, name }) => ({ slug, name }))} email={user.email ?? ''} newCount={count ?? 0} isAdmin={isAdmin} />
-      <main className="min-w-0 flex-1 px-4 py-6 md:px-8">
+      <main className="min-w-0 flex-1 px-4 py-7 sm:px-6 md:px-10 md:py-9">
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
     </div>

@@ -1,8 +1,7 @@
 import { Markdown } from '@iauti/platform-editor/markdown';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Card, Chip } from '@/components/ui';
+import { BackLink, Card, CardBody, Pill, segmentedGroup, segmentedOption } from '@/components/ui';
 import { dateTime, platformLabel } from '@/lib/format';
 import { projectBySlug } from '@/lib/projects';
 import { attachmentsOf, deviceOf, kindTone, STATUSES, storagePath } from '@/lib/reports';
@@ -41,30 +40,29 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
 
   return (
     <>
-      <div className="mb-4 text-sm">
-        <Link href={`/p/${slug}/feedback?status=${report.status}`} className="text-gray-500 hover:text-gray-800">← Feedback</Link>
-      </div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="mb-1 flex items-center gap-2">
-            <Chip tone={kindTone(report.kind)}>{report.kind}</Chip>
-            <span className="text-gray-500">{dateTime(report.created_at)}</span>
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <BackLink href={`/p/${slug}/feedback?status=${report.status}`}>Feedback</BackLink>
+          <div className="flex items-center gap-2">
+            <Pill tone={kindTone(report.kind)}>{report.kind}</Pill>
+            <span className="text-label text-muted">{dateTime(report.created_at)}</span>
           </div>
-          <h1 className="line-clamp-2 text-lg font-semibold text-gray-900">{report.message}</h1>
-          <p className="mt-1 text-gray-500">{report.email ?? 'No email given'} · report {report.id}</p>
+          <h1 className="line-clamp-2 text-subtitle font-extrabold tracking-title break-words text-ink">{report.message}</h1>
+          <p className="text-control break-all text-muted">{report.email ?? 'No email given'} · report {report.id}</p>
         </div>
-        <form action={setStatus} className="flex items-center gap-2">
+        <form action={setStatus} className="flex flex-wrap items-center gap-2.5">
           <input type="hidden" name="project" value={project.id} />
           <input type="hidden" name="report" value={report.id} />
           <input type="hidden" name="slug" value={slug} />
-          <span className="text-xs text-gray-500">Status</span>
-          <div className="inline-flex rounded-md border border-line bg-white p-0.5">
+          <span className="text-label font-semibold text-muted">Status</span>
+          <div className={segmentedGroup('plain')}>
             {STATUSES.map((s) => (
               <button
                 key={s}
                 name="status"
                 value={s}
-                className={`rounded px-2.5 py-1 text-xs font-medium capitalize ${s === report.status ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+                aria-pressed={s === report.status}
+                className={`${segmentedOption(s === report.status, 'plain')} capitalize`}
               >
                 {s}
               </button>
@@ -76,45 +74,45 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <Card title="Thread">
-            <ol className="divide-y divide-line">
+            <ol className="divide-y divide-divider border-t border-divider">
               {thread.map((m) => (
-                <li key={m.id} className={`px-4 py-3 ${m.author === 'team' ? 'bg-accent-soft/50' : ''}`}>
-                  <div className="mb-1 flex items-center gap-2 text-xs text-gray-500">
-                    <span className={`font-medium ${m.author === 'team' ? 'text-accent' : 'text-gray-700'}`}>{m.author === 'team' ? 'Team' : 'User'}</span>
+                <li key={m.id} className={`px-5 py-4 sm:px-6 ${m.author === 'team' ? 'bg-accent-wash' : ''}`}>
+                  <div className="mb-1.5 flex items-center gap-2 text-label text-muted">
+                    <span className={`font-bold ${m.author === 'team' ? 'text-accent-text' : 'text-ink'}`}>{m.author === 'team' ? 'Team' : 'User'}</span>
                     <span>{dateTime(m.created_at)}</span>
                   </div>
                   {/* Team replies are Markdown; what users write is shown as typed. */}
-                  {m.author === 'team' ? <Markdown source={m.body} className="text-gray-900" /> : <p className="whitespace-pre-wrap text-gray-900">{m.body}</p>}
+                  {m.author === 'team' ? <Markdown source={m.body} className="text-ink" /> : <p className="whitespace-pre-wrap break-words text-ink">{m.body}</p>}
                 </li>
               ))}
             </ol>
-            <div className="border-t border-line p-4">
+            <div className="border-t border-divider px-5 py-5 sm:px-6">
               <ReplyBox project={project.id} report={report.id} slug={slug} />
             </div>
           </Card>
           {attachments.length ? (
             <Card title={`Attachments (${attachments.length})`}>
-              <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3">
+              <CardBody className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {attachments.map((a, i) => {
                   const path = storagePath(a.url);
                   const url = path ? signed.get(path) : a.url && /^https:\/\//.test(a.url) ? a.url : undefined;
                   return (
-                    <figure key={i} className="overflow-hidden rounded-md border border-line">
+                    <figure key={i} className="overflow-hidden rounded-field border border-line">
                       {url && a.contentType.startsWith('image/') ? (
                         <a href={url} target="_blank" rel="noreferrer">
                           {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL */}
-                          <img src={url} alt={a.filename} className="aspect-[3/4] w-full bg-gray-50 object-contain" />
+                          <img src={url} alt={a.filename} className="aspect-[3/4] w-full bg-ground object-contain" />
                         </a>
                       ) : (
-                        <div className="grid aspect-[3/4] place-items-center bg-gray-50 text-xs text-gray-400">{url ? 'file' : 'not available'}</div>
+                        <div className="grid aspect-[3/4] place-items-center bg-ground text-label text-muted">{url ? 'file' : 'not available'}</div>
                       )}
-                      <figcaption className="truncate border-t border-line px-2 py-1 text-xs text-gray-600">
-                        {url ? <a href={url} target="_blank" rel="noreferrer" className="hover:text-accent">{a.filename}</a> : a.filename}
+                      <figcaption className="truncate border-t border-line px-2.5 py-1.5 text-label text-body-2">
+                        {url ? <a href={url} target="_blank" rel="noreferrer" className="hover:text-accent-text">{a.filename}</a> : a.filename}
                       </figcaption>
                     </figure>
                   );
                 })}
-              </div>
+              </CardBody>
             </Card>
           ) : null}
         </div>
@@ -134,16 +132,16 @@ function Facts({ title, facts, empty }: { title: string; facts: Record<string, s
   return (
     <Card title={title}>
       {entries.length ? (
-        <dl className="divide-y divide-line">
+        <dl className="divide-y divide-divider">
           {entries.map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4 px-4 py-2">
-              <dt className="text-gray-500">{k}</dt>
-              <dd className="truncate text-right font-mono text-xs text-gray-900" title={v}>{v}</dd>
+            <div key={k} className="flex justify-between gap-4 px-5 py-2.5 sm:px-6">
+              <dt className="text-label text-muted">{k}</dt>
+              <dd className="truncate text-right font-mono text-label text-ink" title={v}>{v}</dd>
             </div>
           ))}
         </dl>
       ) : (
-        <p className="px-4 py-3 text-gray-500">{empty ?? '–'}</p>
+        <p className="px-5 pb-5 text-control text-muted sm:px-6">{empty ?? '–'}</p>
       )}
     </Card>
   );

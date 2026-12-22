@@ -1,8 +1,7 @@
 'use client';
-import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { CopyButton } from '@/components/copy-button';
-import { button, buttonGhost } from '@/components/ui';
+import { ButtonLink, Code, CodeBlock, labelClass, segmentedGroup, segmentedOption } from '@/components/ui';
 import { setupSnippets, type Snippet } from '@/lib/snippets';
 
 interface Props {
@@ -32,19 +31,19 @@ export function DoneStep({ slug, name, publicKey, apiHost, iosBundleId, initial 
 
   return (
     <div className="space-y-5">
-      <p className="text-gray-600">
-        <b className="text-gray-900">{name}</b> is ready. Add the SDK with this key; the first launch shows up under Versions.
+      <p className="text-body text-body-2">
+        <b className="text-ink">{name}</b> is ready. Add the SDK with this key; the first launch shows up under Versions.
       </p>
       <div>
-        <div className="mb-1 text-xs font-medium text-gray-500">Public key (ships inside the app; it can only read the manifest and send data)</div>
+        <div className={`${labelClass} mb-1.5`}>Public key (ships inside the app; it can only read the manifest and send data)</div>
         <div className="flex flex-wrap items-center gap-2">
-          <code className="rounded bg-gray-50 px-2 py-1 font-mono text-xs break-all">{publicKey}</code>
+          <Code className="break-all">{publicKey}</Code>
           <CopyButton text={publicKey} />
         </div>
       </div>
 
       <div>
-        <div role="tablist" aria-label="SDK" className="inline-flex rounded-md border border-line bg-white p-0.5">
+        <div role="tablist" aria-label="SDK" className={`${segmentedGroup()} max-w-full overflow-x-auto`}>
           {snippets.map((s, i) => (
             <button
               key={s.id}
@@ -57,7 +56,7 @@ export function DoneStep({ slug, name, publicKey, apiHost, iosBundleId, initial 
               tabIndex={s.id === tab ? 0 : -1}
               onClick={() => setTab(s.id)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`rounded px-2.5 py-1 text-xs font-medium ${s.id === tab ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+              className={segmentedOption(s.id === tab)}
             >
               {s.label}
             </button>
@@ -65,25 +64,25 @@ export function DoneStep({ slug, name, publicKey, apiHost, iosBundleId, initial 
         </div>
         <div role="tabpanel" id={`panel-${current.id}`} aria-labelledby={`tab-${current.id}`} className="mt-3 space-y-3">
           <div>
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-gray-500">
+            <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
               <span>Install</span>
               <CopyButton text={current.install} />
             </div>
-            <pre className="overflow-x-auto rounded-md bg-gray-50 p-3 font-mono text-xs leading-5 text-gray-800">{current.install}</pre>
+            <CodeBlock tone="light">{current.install}</CodeBlock>
           </div>
           <div>
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-gray-500">
+            <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
               <span>Set up</span>
               <CopyButton text={current.code} label="Copy snippet" />
             </div>
-            <pre tabIndex={0} className="overflow-x-auto rounded-md bg-gray-900 p-3 font-mono text-xs leading-5 text-gray-100">{current.code}</pre>
+            <CodeBlock tabIndex={0}>{current.code}</CodeBlock>
           </div>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Link href={`/p/${slug}/rules`} className={button}>Open update rules</Link>
-        <Link href={`/p/${slug}`} className={buttonGhost}>Go to {name}</Link>
+        <ButtonLink href={`/p/${slug}/rules`} variant="primary">Open update rules</ButtonLink>
+        <ButtonLink href={`/p/${slug}`}>Go to {name}</ButtonLink>
       </div>
     </div>
   );

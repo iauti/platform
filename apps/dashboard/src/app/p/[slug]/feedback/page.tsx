@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Card, Chip, PageHeader, Table } from '@/components/ui';
+import { Card, PageHeader, Pill, TabLinks, Table, table } from '@/components/ui';
 import { FilterBar } from '@/components/filter-bar';
 import { readFilters } from '@/lib/filters';
 import { ago, platformLabel } from '@/lib/format';
@@ -38,32 +38,22 @@ export default async function Inbox({ params, searchParams }: { params: Promise<
         <FilterBar base={`/p/${slug}/feedback`} filters={filters} showRange={false} />
       </PageHeader>
       <Card>
-        <div className="flex gap-1 border-b border-line px-2">
-          {STATUSES.map((s, i) => (
-            <Link
-              key={s}
-              href={tabHref(s)}
-              className={`-mb-px border-b-2 px-3 py-2.5 capitalize ${s === status ? 'border-accent font-medium text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800'}`}
-            >
-              {s} <span className="ml-1 text-xs text-gray-400 tabular-nums">{counts[i]?.count ?? 0}</span>
-            </Link>
-          ))}
-        </div>
-        <Table head={['Kind', 'Message', 'Version', 'From', 'Received']} empty={`No ${status} reports.`}>
+        <TabLinks label="Status" items={STATUSES.map((s, i) => ({ href: tabHref(s), label: s, count: counts[i]?.count ?? 0, active: s === status }))} />
+        <Table minWidth={680} head={['Kind', 'Message', 'Version', 'From', 'Received']} empty={`No ${status} reports.`}>
           {reports.map((r) => {
             const d = deviceOf(r.device);
             const href = `/p/${slug}/feedback/${encodeURIComponent(r.id)}`;
             return (
-              <tr key={r.id} className="cursor-pointer hover:bg-gray-50">
-                <td className="w-20"><Chip tone={kindTone(r.kind)}>{r.kind}</Chip></td>
+              <tr key={r.id} className={`cursor-pointer ${table.rowHover}`}>
+                <td className="w-20"><Pill tone={kindTone(r.kind)}>{r.kind}</Pill></td>
                 <td className="max-w-0 w-full">
-                  <Link href={href} className="block truncate text-gray-900 hover:text-accent">{r.message}</Link>
+                  <Link href={href} className="block truncate font-medium text-ink hover:text-accent-text">{r.message}</Link>
                 </td>
-                <td className="whitespace-nowrap font-mono text-xs text-gray-600">
+                <td className="whitespace-nowrap font-mono text-label text-body-2">
                   {d.platform ? `${platformLabel(d.platform)} ` : ''}{d.version ?? '–'}
                 </td>
-                <td className="max-w-48 truncate text-gray-500">{r.email ?? 'anonymous'}</td>
-                <td className="whitespace-nowrap text-gray-500">{ago(r.created_at)}</td>
+                <td className="max-w-48 truncate text-muted">{r.email ?? 'anonymous'}</td>
+                <td className="whitespace-nowrap text-muted">{ago(r.created_at)}</td>
               </tr>
             );
           })}

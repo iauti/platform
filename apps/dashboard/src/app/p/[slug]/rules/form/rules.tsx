@@ -1,11 +1,11 @@
 'use client';
 import { useState } from 'react';
-import { buttonGhost, Chip } from '@/components/ui';
+import { Button, Pill, eyebrow, panelClass } from '@/components/ui';
 import { describeWhen, isObj, OUTCOME_HELP, setKey, VERSION_RE, type Obj } from '@/lib/manifest-form';
 import { ConditionEditor } from './condition-editor';
 import { Field, ItemActions, LocalizedFields, move, Select, TextInput, Toggle } from './fields';
 
-const OUTCOME_TONE = { none: 'grey', notice: 'blue', recommended: 'amber', required: 'red', block: 'red' } as const;
+const OUTCOME_TONE = { none: 'neutral', notice: 'info', recommended: 'warn', required: 'danger', block: 'danger' } as const;
 
 const nextId = (list: Obj[], prefix: string) => {
   let n = list.length + 1;
@@ -16,15 +16,15 @@ const nextId = (list: Obj[], prefix: string) => {
 /** Collapsed: one line a person can read. Open: the full editor. */
 function Item({ summary, open, onToggle, actions, children }: { summary: React.ReactNode; open: boolean; onToggle: () => void; actions: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-line bg-white">
-      <div className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center">
-        <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left sm:flex-nowrap">
-          <span className="text-gray-400">{open ? '▾' : '▸'}</span>
+    <div className={`${panelClass} ${open ? 'shadow-thumb' : ''}`}>
+      <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
+        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 rounded-control text-left outline-none focus-visible:shadow-focus sm:flex-nowrap">
+          <span aria-hidden className="text-muted">{open ? '▾' : '▸'}</span>
           {summary}
         </button>
         {actions}
       </div>
-      {open ? <div className="space-y-4 border-t border-line p-4">{children}</div> : null}
+      {open ? <div className="space-y-5 border-t border-divider p-4 sm:p-5">{children}</div> : null}
     </div>
   );
 }
@@ -34,7 +34,7 @@ export function RulesSection({ rules, onChange, locale, platforms, versions = []
   const set = (i: number, r: Obj) => onChange(rules.map((x, j) => (j === i ? r : x)));
   return (
     <div className="space-y-3">
-      <p className="text-gray-500">
+      <p className="text-control text-muted">
         Exceptions to the platform versions, checked top to bottom: the <b>first rule that matches</b> a user decides. Use them to kill a broken build,
         roll an update prompt out to a share of users, or target a country or plan. Users below a platform&apos;s minimum still must update.
       </p>
@@ -48,11 +48,11 @@ export function RulesSection({ rules, onChange, locale, platforms, versions = []
             onToggle={() => setOpen(open === i ? null : i)}
             summary={
               <>
-                <span className="w-5 shrink-0 text-xs text-gray-400 tabular-nums">{i + 1}.</span>
-                <Chip tone={OUTCOME_TONE[outcome as keyof typeof OUTCOME_TONE] ?? 'grey'}>{outcome}</Chip>
-                <span className="font-mono text-xs text-gray-500">{String(r.id ?? '')}</span>
-                <span className="min-w-0 basis-full truncate text-gray-700 sm:basis-auto">{who ? `when ${who}` : <span className="text-amber-700">everyone</span>}</span>
-                {r.target ? <span className="shrink-0 text-xs text-gray-500">→ {String(r.target)}</span> : null}
+                <span className="w-5 shrink-0 text-label text-muted tabular-nums">{i + 1}.</span>
+                <Pill dot tone={OUTCOME_TONE[outcome as keyof typeof OUTCOME_TONE] ?? 'neutral'}>{outcome}</Pill>
+                <span className="font-mono text-label text-muted">{String(r.id ?? '')}</span>
+                <span className="min-w-0 basis-full truncate text-control font-medium text-ink sm:basis-auto">{who ? `when ${who}` : <span className="text-warn-fg">everyone</span>}</span>
+                {r.target ? <span className="shrink-0 font-mono text-label text-muted">→ {String(r.target)}</span> : null}
               </>
             }
             actions={<ItemActions index={i} count={rules.length} onMove={(to) => { onChange(move(rules, i, to)); setOpen(to); }} onRemove={() => { onChange(rules.filter((_, j) => j !== i)); setOpen(null); }} />}
@@ -69,23 +69,23 @@ export function RulesSection({ rules, onChange, locale, platforms, versions = []
               </Field>
             </div>
             <div>
-              <div className="mb-2 text-xs font-semibold tracking-wide text-gray-400 uppercase">Applies when</div>
+              <div className={`${eyebrow} mb-2`}>Applies when</div>
               <ConditionEditor value={r.when} platforms={platforms} versions={versions} onChange={(w) => set(i, setKey(r, 'when', w))} />
             </div>
             <Field label="Link (optional)" hint="Opens instead of the store link, e.g. release notes or a TestFlight invite.">
               <TextInput mono value={r.url as string} placeholder="https://…" onChange={(v) => set(i, setKey(r, 'url', v))} />
             </Field>
             <div>
-              <div className="mb-2 text-xs font-semibold tracking-wide text-gray-400 uppercase">Message (optional; otherwise the platform&apos;s)</div>
+              <div className={`${eyebrow} mb-2`}>Message (optional; otherwise the platform&apos;s)</div>
               <LocalizedFields value={r.message} locale={locale} onChange={(t) => set(i, setKey(r, 'message', t))} format={r.format} onFormat={(f) => set(i, setKey(r, 'format', f === 'plain' ? undefined : f))} />
             </div>
           </Item>
         );
       })}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={buttonGhost} onClick={() => { onChange([...rules, { id: nextId(rules, 'rule'), outcome: 'recommended', when: { version: { lt: '' } } }]); setOpen(rules.length); }}>+ Rule</button>
-        <button type="button" className={buttonGhost} onClick={() => { onChange([...rules, { id: nextId(rules, 'kill'), outcome: 'block', when: { version: { eq: '' } } }]); setOpen(rules.length); }}>+ Kill a broken version</button>
-        <button type="button" className={buttonGhost} onClick={() => { onChange([...rules, { id: nextId(rules, 'rollout'), outcome: 'recommended', when: { version: { lt: '' }, rollout: 10 } }]); setOpen(rules.length); }}>+ Staged update prompt</button>
+        <Button variant="secondary" size="sm" onClick={() => { onChange([...rules, { id: nextId(rules, 'rule'), outcome: 'recommended', when: { version: { lt: '' } } }]); setOpen(rules.length); }}>+ Rule</Button>
+        <Button variant="secondary" size="sm" onClick={() => { onChange([...rules, { id: nextId(rules, 'kill'), outcome: 'block', when: { version: { eq: '' } } }]); setOpen(rules.length); }}>+ Kill a broken version</Button>
+        <Button variant="secondary" size="sm" onClick={() => { onChange([...rules, { id: nextId(rules, 'rollout'), outcome: 'recommended', when: { version: { lt: '' }, rollout: 10 } }]); setOpen(rules.length); }}>+ Staged update prompt</Button>
       </div>
     </div>
   );
@@ -96,7 +96,7 @@ export function NoticesSection({ notices, onChange, locale, platforms }: { notic
   const set = (i: number, n: Obj) => onChange(notices.map((x, j) => (j === i ? n : x)));
   return (
     <div className="space-y-3">
-      <p className="text-gray-500">Messages shown inside the app without asking to update: maintenance, an outage, a new feature. Every matching notice shows; users can dismiss them unless you say otherwise.</p>
+      <p className="text-control text-muted">Messages shown inside the app without asking to update: maintenance, an outage, a new feature. Every matching notice shows; users can dismiss them unless you say otherwise.</p>
       {notices.map((n, i) => {
         const t = isObj(n.text) ? (n.text as Record<string, { title?: string }>) : {};
         const title = t[locale]?.title ?? t.en?.title ?? Object.values(t)[0]?.title ?? '';
@@ -108,9 +108,9 @@ export function NoticesSection({ notices, onChange, locale, platforms }: { notic
             onToggle={() => setOpen(open === i ? null : i)}
             summary={
               <>
-                <Chip tone="blue">{String(n.style ?? 'banner')}</Chip>
-                <span className="truncate font-medium text-gray-800">{title || <span className="text-gray-400">No title</span>}</span>
-                <span className="truncate text-xs text-gray-500">{who ? `when ${who}` : 'everyone'}</span>
+                <Pill tone="info">{String(n.style ?? 'banner')}</Pill>
+                <span className="truncate text-control font-semibold text-ink">{title || <span className="font-normal text-muted">No title</span>}</span>
+                <span className="truncate text-label text-muted">{who ? `when ${who}` : 'everyone'}</span>
               </>
             }
             actions={<ItemActions index={i} count={notices.length} onMove={(to) => { onChange(move(notices, i, to)); setOpen(to); }} onRemove={() => { onChange(notices.filter((_, j) => j !== i)); setOpen(null); }} />}
@@ -131,13 +131,13 @@ export function NoticesSection({ notices, onChange, locale, platforms }: { notic
               <TextInput mono value={n.url as string} placeholder="https://status.example.com" onChange={(v) => set(i, setKey(n, 'url', v))} />
             </Field>
             <div>
-              <div className="mb-2 text-xs font-semibold tracking-wide text-gray-400 uppercase">Shows when</div>
+              <div className={`${eyebrow} mb-2`}>Shows when</div>
               <ConditionEditor value={n.when} platforms={platforms} onChange={(w) => set(i, setKey(n, 'when', w))} />
             </div>
           </Item>
         );
       })}
-      <button type="button" className={buttonGhost} onClick={() => { onChange([...notices, { id: nextId(notices, 'notice'), style: 'banner', text: {} }]); setOpen(notices.length); }}>+ Notice</button>
+      <Button variant="secondary" size="sm" onClick={() => { onChange([...notices, { id: nextId(notices, 'notice'), style: 'banner', text: {} }]); setOpen(notices.length); }}>+ Notice</Button>
     </div>
   );
 }

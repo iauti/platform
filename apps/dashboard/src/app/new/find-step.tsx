@@ -1,6 +1,6 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { button, buttonGhost, ErrorNote, input } from '@/components/ui';
+import { ErrorNote, Pill, cardClass, fieldClass, hintClass, table, textLink } from '@/components/ui';
 import type { FindResult, StoreApp } from '@/lib/stores';
 import { findApps } from './actions';
 
@@ -13,9 +13,9 @@ export const COUNTRIES = [
 export function StoreIcon({ app, size = 40 }: { app: Pick<StoreApp, 'icon' | 'name'>; size?: number }) {
   return app.icon ? (
     // Loaded straight from Apple's / Google's CDN; no referrer so they do not learn the dashboard URL.
-    <img src={app.icon} alt="" width={size} height={size} referrerPolicy="no-referrer" loading="lazy" className="shrink-0 rounded-[22%] border border-line bg-gray-50" />
+    <img src={app.icon} alt="" width={size} height={size} referrerPolicy="no-referrer" loading="lazy" className="shrink-0 rounded-[22%] border border-line bg-ground" />
   ) : (
-    <span aria-hidden style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center rounded-[22%] border border-line bg-gray-50 text-sm font-semibold text-gray-400">
+    <span aria-hidden style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center rounded-[22%] bg-accent-soft text-heading font-extrabold text-accent-text">
       {app.name.slice(0, 1).toUpperCase()}
     </span>
   );
@@ -49,19 +49,20 @@ export function FindStep({ query, country, result, onQuery, onCountry, onResult,
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <form
         role="search"
-        className="space-y-3"
+        className="flex flex-wrap gap-2.5"
         onSubmit={(e) => {
           e.preventDefault();
           if (query.trim()) search();
         }}
       >
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-gray-600">App name, store link or bundle id</span>
+        <label className="flex min-w-0 flex-[1_1_360px] items-center gap-2.5 rounded-full border border-line-strong bg-surface py-1.5 pr-1.5 pl-5 focus-within:border-accent focus-within:shadow-focus">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="shrink-0 text-muted"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <span className="sr-only">App name, store link or bundle id</span>
           <input
-            className={input}
+            className="min-w-0 flex-1 bg-transparent py-2 text-body font-medium text-ink outline-none placeholder:font-normal placeholder:text-faint"
             name="q"
             value={query}
             onChange={(e) => onQuery(e.target.value)}
@@ -70,59 +71,59 @@ export function FindStep({ query, country, result, onQuery, onCountry, onResult,
             autoFocus
             maxLength={300}
           />
+          <button className="shrink-0 rounded-full bg-accent px-5 py-2.5 text-control font-semibold text-on-accent hover:bg-accent-hover outline-none focus-visible:shadow-focus disabled:opacity-50" disabled={pending || !query.trim()}>{pending ? 'Searching…' : 'Search stores'}</button>
         </label>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-gray-600">App Store country</span>
-            <select className={`${input} w-auto!`} value={country} onChange={(e) => onCountry(e.target.value)} name="country">
-              {COUNTRIES.map(([c, label]) => <option key={c} value={c}>{label}</option>)}
-            </select>
-          </label>
-          <button className={button} disabled={pending || !query.trim()}>{pending ? 'Searching…' : 'Search stores'}</button>
-          <button type="button" className={buttonGhost} onClick={onSkip}>Skip, enter by hand</button>
-        </div>
+        <label className="flex items-center">
+          <span className="sr-only">App Store country</span>
+          <select className={fieldClass('md', 'w-auto! cursor-pointer rounded-full! py-3.5 text-control font-semibold')} value={country} onChange={(e) => onCountry(e.target.value)} name="country">
+            {COUNTRIES.map(([c, label]) => <option key={c} value={c}>{label}</option>)}
+          </select>
+        </label>
       </form>
 
       <div aria-live="polite" className="space-y-3">
-        {pending ? <p className="text-sm text-gray-500">Asking the App Store{/\./.test(query) ? ' and Google Play' : ''}…</p> : null}
+        {pending ? <p className="text-center text-control text-muted">Asking the App Store{/\./.test(query) ? ' and Google Play' : ''}…</p> : null}
         {!pending && result && !result.ok ? <ErrorNote>{result.error}</ErrorNote> : null}
         {!pending && result?.ok ? (
           <>
             {result.apps.length ? (
-              <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line" aria-label="Matches">
+              <ul className={`${cardClass} divide-y divide-divider overflow-hidden`} aria-label="Matches">
                 {result.apps.map((app) => (
                   <li key={`${app.platform}:${app.storeId ?? app.bundleId}`}>
                     <button
                       type="button"
                       onClick={() => onPick(app, result.apps)}
-                      className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-gray-50 focus-visible:bg-accent-soft focus-visible:outline-none"
+                      className={`flex w-full items-center gap-4 px-5 py-4 text-left ${table.rowHover} outline-none focus-visible:bg-accent-wash focus-visible:shadow-selected-row`}
                     >
-                      <StoreIcon app={app} />
+                      <StoreIcon app={app} size={52} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium text-gray-900">{app.name}</span>
-                        <span className="block truncate text-xs text-gray-500">
+                        <span className="block truncate text-body font-bold text-ink">{app.name}</span>
+                        <span className="block truncate text-label text-muted">
                           {app.developer ? `${app.developer} · ` : ''}<span className="font-mono">{app.bundleId}</span>
                         </span>
                       </span>
-                      <span className="shrink-0 text-right text-xs text-gray-500">
-                        <span className={`inline-flex items-center rounded px-1.5 py-0.5 font-medium ${app.platform === 'ios' ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                      <span className="flex shrink-0 flex-col items-end gap-1 text-right text-meta text-muted">
+                        <Pill tone={app.platform === 'ios' ? 'info' : 'success'}>
                           {platformLabel(app.platform)}
-                        </span>
-                        {app.version ? <span className="mt-0.5 block font-mono">{app.version}</span> : null}
+                        </Pill>
+                        {app.version ? <span className="font-mono">{app.version}</span> : null}
                       </span>
                     </button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="rounded-md border border-dashed border-line bg-white px-3 py-4 text-center text-sm text-gray-500">
+              <p className="rounded-card border border-dashed border-line-strong bg-surface px-5 py-6 text-center text-control text-muted">
                 Nothing found for “{searched}”. New apps that are not live yet are not in the stores: enter it by hand.
               </p>
             )}
-            {result.notes.map((n) => <p key={n} className="text-xs text-gray-500">{n}</p>)}
+            {result.notes.map((n) => <p key={n} className={`${hintClass} text-center`}>{n}</p>)}
           </>
         ) : null}
       </div>
+      <p className="text-center text-label text-muted">
+        New, or not in the stores yet? <button type="button" className={textLink} onClick={onSkip}>Skip, enter by hand</button>
+      </p>
     </div>
   );
 }

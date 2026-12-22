@@ -1,13 +1,13 @@
 'use client';
 import { useActionState } from 'react';
 import { RichTextEditor } from '@iauti/platform-editor';
-import { button, ErrorNote } from '@/components/ui';
+import { Button, ErrorNote } from '@/components/ui';
 import { sendReply, type ReplyState } from '../actions';
 
 export function ReplyBox({ project, report, slug }: { project: string; report: string; slug: string }) {
   const [state, action, pending] = useActionState<ReplyState, FormData>(sendReply, { error: null, sent: 0 });
   return (
-    <form action={action} className="space-y-2">
+    <form action={action} className="space-y-3">
       <input type="hidden" name="project" value={project} />
       <input type="hidden" name="report" value={report} />
       <input type="hidden" name="slug" value={slug} />
@@ -21,9 +21,9 @@ export function ReplyBox({ project, report, slug }: { project: string; report: s
         ariaLabel="Reply"
         placeholder="Reply to the user. They see it in the app's feedback thread."
       />
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-gray-400">Sending marks the report as replied. ⌘↵ sends.</span>
-        <button className={button} disabled={pending}>{pending ? 'Sending…' : 'Send reply'}</button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-label text-muted">Sending marks the report as replied. ⌘↵ sends.</span>
+        <Button type="submit" disabled={pending}>{pending ? 'Sending…' : 'Send reply'}</Button>
       </div>
     </form>
   );

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Card, PageHeader } from '@/components/ui';
+import { Card, CardBody, Code, CodeBlock, PageHeader, labelClass } from '@/components/ui';
 import { CopyButton } from '@/components/copy-button';
 import { projectBySlug } from '@/lib/projects';
 import { compareVersions } from '@/lib/versions';
@@ -40,22 +40,22 @@ export default async function Rules({ params }: { params: Promise<{ slug: string
       <ManifestEditor project={project.id} slug={slug} live={live} history={historyRes.data ?? []} userId={user.id} members={members} versions={versions} />
 
       <Card className="mt-6" title="Connect your app">
-        <div className="space-y-4 p-4">
+        <CardBody className="space-y-5">
           <div>
-            <div className="mb-1 text-xs font-medium text-gray-500">Public key (ships inside the app; it can only read the manifest and send data)</div>
+            <div className={`${labelClass} mb-1.5`}>Public key (ships inside the app; it can only read the manifest and send data)</div>
             <div className="flex flex-wrap items-center gap-2">
-              <code className="rounded bg-gray-50 px-2 py-1 font-mono text-xs break-all">{project.public_key}</code>
+              <Code className="break-all">{project.public_key}</Code>
               <CopyButton text={project.public_key} />
             </div>
           </div>
           <div>
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-gray-500">
+            <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
               <span>React Native, with <code className="font-mono">@iauti/platform-cloud</code></span>
               <CopyButton text={snippet} label="Copy snippet" />
             </div>
-            <pre className="overflow-x-auto rounded-md bg-gray-900 p-3 font-mono text-xs leading-5 text-gray-100">{snippet}</pre>
+            <CodeBlock>{snippet}</CodeBlock>
           </div>
-        </div>
+        </CardBody>
       </Card>
     </>
   );

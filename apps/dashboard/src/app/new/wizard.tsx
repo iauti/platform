@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { button, buttonGhost, ErrorNote } from '@/components/ui';
+import { Button, Card, CardBody, ErrorNote } from '@/components/ui';
 import { emptyInput, normalize, validate, type Errors, type NewAppInput } from '@/lib/new-app';
 import { slugify, type FindResult, type StoreApp } from '@/lib/stores';
 import { createApp, findApps, findOnPlay, type CreateResult, type SlugCheck } from './actions';
@@ -155,20 +155,25 @@ export function AddAppWizard({ apiHost, first, initialStep = 'find', initialValu
 
   return (
     <div>
-      <ol className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label="Steps">
+      <ol className="mb-9 flex flex-wrap justify-center gap-2.5" aria-label="Steps">
         {STEPS.map((s, i) => (
-          <li key={s.id} className="flex items-center gap-2" aria-current={s.id === step ? 'step' : undefined}>
-            <span className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold ${i < index ? 'bg-accent-soft text-accent' : i === index ? 'bg-accent text-white' : 'bg-gray-100 text-gray-500'}`}>
+          <li
+            key={s.id}
+            aria-current={s.id === step ? 'step' : undefined}
+            className={`flex items-center gap-2 rounded-full border py-2 pr-4 pl-2 text-control ${i === index ? 'border-accent bg-accent font-bold text-on-accent' : i < index ? 'border-line bg-surface font-semibold text-accent-text' : 'border-line bg-surface font-semibold text-muted'}`}
+          >
+            <span className={`flex size-[22px] items-center justify-center rounded-full text-meta font-bold ${i === index ? 'bg-on-accent/20' : i < index ? 'bg-accent-soft' : 'bg-track'}`}>
               {i < index ? '✓' : i + 1}
             </span>
-            <span className={i === index ? 'font-medium text-gray-900' : 'text-gray-500'}>{s.label}</span>
-            {i < STEPS.length - 1 ? <span aria-hidden className="text-gray-300">—</span> : null}
+            {s.label}
           </li>
         ))}
       </ol>
 
-      <h1 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">{titles[step]}</h1>
-      <p className="mt-1 mb-5 text-gray-500">{descriptions[step]}</p>
+      <div className="mb-6 flex flex-col gap-2 text-center">
+        <h1 ref={heading} tabIndex={-1} className="text-[34px] leading-tight font-extrabold tracking-title text-ink outline-none">{titles[step]}</h1>
+        <p className="text-body text-muted">{descriptions[step]}</p>
+      </div>
 
       {error ? <div className="mb-4"><ErrorNote>{error}</ErrorNote></div> : null}
 
@@ -178,6 +183,7 @@ export function AddAppWizard({ apiHost, first, initialStep = 'find', initialValu
 
       {step === 'confirm' ? (
         <form onSubmit={(e) => { e.preventDefault(); toDefaults(); }} noValidate>
+          <Card><CardBody>
           <ConfirmStep
             value={value}
             onChange={setValue}
@@ -189,32 +195,33 @@ export function AddAppWizard({ apiHost, first, initialStep = 'find', initialValu
             slugState={slugState}
             onSlugState={setSlugState}
           />
+          </CardBody></Card>
           <div className="mt-6 flex flex-wrap justify-between gap-2">
-            <button type="button" className={buttonGhost} onClick={() => go('find')}>Back</button>
-            <button type="submit" className={button}>Continue</button>
+            <Button variant="secondary" onClick={() => go('find')}>Back</Button>
+            <Button type="submit" size="lg">Continue</Button>
           </div>
         </form>
       ) : null}
 
       {step === 'defaults' ? (
         <form onSubmit={(e) => { e.preventDefault(); create(); }}>
-          <DefaultsStep value={value} onChange={setValue} />
+          <Card><CardBody><DefaultsStep value={value} onChange={setValue} /></CardBody></Card>
           <div className="mt-6 flex flex-wrap justify-between gap-2">
-            <button type="button" className={buttonGhost} onClick={() => go('confirm')} disabled={creating}>Back</button>
-            <button type="submit" className={button} disabled={creating}>{creating ? 'Creating…' : `Create ${value.name.trim() || 'project'}`}</button>
+            <Button variant="secondary" onClick={() => go('confirm')} disabled={creating}>Back</Button>
+            <Button type="submit" size="lg" disabled={creating}>{creating ? 'Creating…' : `Create ${value.name.trim() || 'project'}`}</Button>
           </div>
         </form>
       ) : null}
 
       {step === 'done' && created ? (
-        <DoneStep
+        <Card><CardBody><DoneStep
           slug={created.slug}
           name={created.name}
           publicKey={created.publicKey}
           apiHost={apiHost}
           {...(value.ios.enabled && value.ios.bundleId.trim() ? { iosBundleId: value.ios.bundleId.trim() } : {})}
           initial={value.ios.enabled && !value.android.enabled ? 'swift' : !value.ios.enabled && value.android.enabled ? 'kotlin' : 'react-native'}
-        />
+        /></CardBody></Card>
       ) : null}
     </div>
   );
