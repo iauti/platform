@@ -1,0 +1,18 @@
+{
+  "name": "appops-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r --filter './sdks/*' --filter './plugins/*' build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "check": "pnpm typecheck && pnpm test",
+    "test:apple": "swift test",
+    "test:android": "cd sdks/android && ./gradlew test"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "packageManager": "pnpm@11.0.9"
+}

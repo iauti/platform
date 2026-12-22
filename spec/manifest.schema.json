@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://appops.dev/schema/manifest-v1.json",
+  "title": "AppOps manifest v1",
+  "type": "object",
+  "required": ["schemaVersion"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "app": { "type": "string" },
+    "manifestVersion": { "type": "integer", "minimum": 0 },
+    "publishedAt": { "type": "string", "format": "date-time" },
+    "platforms": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/platform" }
+    },
+    "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" } },
+    "notices": { "type": "array", "items": { "$ref": "#/$defs/notice" } },
+    "feedback": { "$ref": "#/$defs/feedback" },
+    "review": { "$ref": "#/$defs/review" }
+  },
+  "$defs": {
+    "version": { "type": "string", "pattern": "^v?[0-9]+(\\.[0-9A-Za-z]+)*(-.+)?$" },
+    "versionRange": {
+      "type": "object",
+      "properties": {
+        "eq": { "$ref": "#/$defs/version" },
+        "ne": { "$ref": "#/$defs/version" },
+        "lt": { "$ref": "#/$defs/version" },
+        "lte": { "$ref": "#/$defs/version" },
+        "gt": { "$ref": "#/$defs/version" },
+        "gte": { "$ref": "#/$defs/version" },
+        "in": { "type": "array", "items": { "$ref": "#/$defs/version" } }
+      },
+      "additionalProperties": false
+    },
+    "numberRange": {
+      "type": "object",
+      "properties": {
+        "eq": { "type": "number" },
+        "ne": { "type": "number" },
+        "lt": { "type": "number" },
+        "lte": { "type": "number" },
+        "gt": { "type": "number" },
+        "gte": { "type": "number" },
+        "in": { "type": "array", "items": { "type": "number" } }
+      },
+      "additionalProperties": false
+    },
+    "factValue": { "type": ["string", "number", "boolean", "null"] },
+    "factCondition": {
+      "type": "object",
+      "required": ["fact"],
+      "properties": {
+        "fact": { "type": "string" },
+        "eq": { "$ref": "#/$defs/factValue" },
+        "ne": { "$ref": "#/$defs/factValue" },
+        "in": { "type": "array", "items": { "$ref": "#/$defs/factValue" } },
+        "lt": { "type": "number" },
+        "lte": { "type": "number" },
+        "gt": { "type": "number" },
+        "gte": { "type": "number" },
+        "exists": { "type": "boolean" }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+        },
+        "version": { "$ref": "#/$defs/versionRange" },
+        "os": { "$ref": "#/$defs/versionRange" },
+        "build": { "$ref": "#/$defs/numberRange" },
+        "installSource": { "type": "array", "items": { "type": "string" } },
+        "region": { "type": "array", "items": { "type": "string" } },
+        "rollout": { "type": "number", "minimum": 0, "maximum": 100 },
+        "installAllowlist": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "from": { "type": "string", "format": "date-time" },
+            "until": { "type": "string", "format": "date-time" }
+          }
+        },
+        "facts": { "type": "array", "items": { "$ref": "#/$defs/factCondition" } }
+      }
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "body": { "type": "string" },
+          "action": { "type": "string" }
+        }
+      }
+    },
+    "outcome": { "enum": ["none", "notice", "recommended", "required", "block"] },
+    "platform": {
+      "type": "object",
+      "properties": {
+        "minimum": { "$ref": "#/$defs/version" },
+        "latest": { "$ref": "#/$defs/version" },
+        "minOs": { "$ref": "#/$defs/version" },
+        "storeUrl": { "type": "string" },
+        "skip": { "type": "array", "items": { "$ref": "#/$defs/version" } },
+        "exempt": { "type": "array", "items": { "$ref": "#/$defs/version" } },
+        "message": { "$ref": "#/$defs/text" }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "required": ["id", "outcome"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "when": { "$ref": "#/$defs/condition" },
+        "outcome": { "$ref": "#/$defs/outcome" },
+        "target": { "$ref": "#/$defs/version" },
+        "message": { "$ref": "#/$defs/text" },
+        "url": { "type": "string" }
+      }
+    },
+    "notice": {
+      "type": "object",
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "when": { "$ref": "#/$defs/condition" },
+        "style": { "enum": ["banner", "sheet"] },
+        "dismissible": { "type": "boolean" },
+        "url": { "type": "string" },
+        "text": { "$ref": "#/$defs/text" }
+      }
+    },
+    "feedback": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "when": { "$ref": "#/$defs/condition" },
+        "shake": { "type": "boolean" },
+        "screenshot": { "type": "boolean" },
+        "email": { "enum": ["optional", "required", "hidden"] },
+        "kinds": {
+          "type": "array",
+          "items": { "enum": ["bug", "idea", "question", "praise"] }
+        },
+        "maxLength": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "cooldownDays": { "type": "number", "minimum": 0 },
+        "maxPerYear": { "type": "integer", "minimum": 0 },
+        "moments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+              "id": { "type": "string" },
+              "when": { "$ref": "#/$defs/condition" },
+              "minSessions": { "type": "integer", "minimum": 0 },
+              "minDaysSinceInstall": { "type": "number", "minimum": 0 },
+              "oncePerVersion": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

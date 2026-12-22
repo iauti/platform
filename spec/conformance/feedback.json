@@ -1,0 +1,139 @@
+{
+  "cases": [
+    {
+      "name": "defaults",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "enabled": true,
+        "shake": false,
+        "screenshot": true,
+        "email": "optional",
+        "kinds": [
+          "bug",
+          "idea",
+          "question",
+          "praise"
+        ],
+        "maxLength": 4000
+      }
+    },
+    {
+      "name": "no manifest",
+      "manifest": null,
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "enabled": true,
+        "shake": false,
+        "screenshot": true,
+        "email": "optional",
+        "kinds": [
+          "bug",
+          "idea",
+          "question",
+          "praise"
+        ],
+        "maxLength": 4000
+      }
+    },
+    {
+      "name": "configured",
+      "manifest": {
+        "schemaVersion": 1,
+        "feedback": {
+          "shake": true,
+          "email": "hidden",
+          "kinds": [
+            "bug"
+          ],
+          "maxLength": 500
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "enabled": true,
+        "shake": true,
+        "screenshot": true,
+        "email": "hidden",
+        "kinds": [
+          "bug"
+        ],
+        "maxLength": 500
+      }
+    },
+    {
+      "name": "off by condition",
+      "manifest": {
+        "schemaVersion": 1,
+        "feedback": {
+          "when": {
+            "platform": "android"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "enabled": false
+      }
+    },
+    {
+      "name": "off",
+      "manifest": {
+        "schemaVersion": 1,
+        "feedback": {
+          "enabled": false
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "enabled": false
+      }
+    }
+  ]
+}

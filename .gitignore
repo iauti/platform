@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.build/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+sdks/android/**/build/
+sdks/android/.gradle/
+sdks/android/local.properties
+.DS_Store

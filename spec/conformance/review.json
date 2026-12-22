@@ -1,0 +1,532 @@
+{
+  "cases": [
+    {
+      "name": "ok",
+      "manifest": {
+        "schemaVersion": 1,
+        "review": {
+          "cooldownDays": 30,
+          "maxPerYear": 2,
+          "moments": [
+            {
+              "id": "export_done",
+              "minSessions": 3,
+              "minDaysSinceInstall": 2
+            },
+            {
+              "id": "pro_only",
+              "when": {
+                "facts": [
+                  {
+                    "fact": "plan",
+                    "eq": "pro"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "every_version_off",
+              "oncePerVersion": false
+            }
+          ]
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "export_done",
+      "history": {
+        "sessions": 5,
+        "firstSeenAt": "2026-12-01T00:00:00Z",
+        "prompts": []
+      },
+      "expect": {
+        "show": true,
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "no review block",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "export_done",
+      "history": {
+        "sessions": 5,
+        "firstSeenAt": "2026-12-01T00:00:00Z",
+        "prompts": []
+      },
+      "expect": {
+        "show": false,
+        "reason": "disabled"
+      }
+    },
+    {
+      "name": "disabled",
+      "manifest": {
+        "schemaVersion": 1,
+        "review": {
+          "enabled": false,
+          "moments": [
+            {
+              "id": "export_done"
+            }
+          ]
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "export_done",
+      "history": {
+        "sessions": 5,
+        "firstSeenAt": "2026-12-01T00:00:00Z",
+        "prompts": []
+      },
+      "expect": {
+        "show": false,
+        "reason": "disabled"
+      }
+    },
+    {
+      "name": "unknown moment",
+      "manifest": {
+        "schemaVersion": 1,
+        "review": {
+          "cooldownDays": 30,
+          "maxPerYear": 2,
+          "moments": [
+            {
+              "id": "export_done",
+              "minSessions": 3,
+              "minDaysSinceInstall": 2
+            },
+            {
+              "id": "pro_only",
+              "when": {
+                "facts": [
+                  {
+                    "fact": "plan",
+                    "eq": "pro"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "every_version_off",
+              "oncePerVersion": false
+            }
+          ]
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "nope",
+      "history": {
+        "sessions": 5,
+        "firstSeenAt": "2026-12-01T00:00:00Z",
+        "prompts": []
+      },
+      "expect": {
+        "show": false,
+        "reason": "unknown_moment"
+      }
+    },
+    {
+      "name": "condition",
+      "manifest": {
+        "schemaVersion": 1,
+        "review": {
+          "cooldownDays": 30,
+          "maxPerYear": 2,
+          "moments": [
+            {
+              "id": "export_done",
+              "minSessions": 3,
+              "minDaysSinceInstall": 2
+            },
+            {
+              "id": "pro_only",
+              "when": {
+                "facts": [
+                  {
+                    "fact": "plan",
+                    "eq": "pro"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "every_version_off",
+              "oncePerVersion": false
+            }
+          ]
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "pro_only",
+      "history": {
+        "sessions": 5,
+        "firstSeenAt": "2026-12-01T00:00:00Z",
+        "prompts": []
+      },
+      "facts": {
+        "plan": "free"
+      },
+      "expect": {
+        "show": false,
+        "reason": "condition"
+      }
+    },
+    {
+      "name": "too few sessions",
+      "manifest": {
+        "schemaVersion": 1,
+        "review": {
+          "cooldownDays": 30,
+          "maxPerYear": 2,
+          "moments": [
+            {
+              "id": "export_done",
+              "minSessions": 3,
+              "minDaysSinceInstall": 2
+            },
+            {
+              "id": "pro_only",
+              "when": {
+                "facts": [
+                  {
+                    "fact": "plan",
+                    "eq": "pro"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "every_version_off",
+              "oncePerVersion": false
+            }
+          ]
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "export_done",
+      "history": {
+        "sessions": 2,
+        "firstSeenAt": "2026-12-01T00:00:00Z",
+        "prompts": []
+      },
+      "expect": {
+        "show": false,
+        "reason": "min_sessions"
+      }
+    },
+    {
+      "name": "installed yesterday",
+      "manifest": {
+        "schemaVersion": 1,
+        "review": {
+          "cooldownDays": 30,
+          "maxPerYear": 2,
+          "moments": [
+            {
+              "id": "export_done",
+              "minSessions": 3,
+              "minDaysSinceInstall": 2
+            },
+            {
+              "id": "pro_only",
+              "when": {
+                "facts": [
+                  {
+                    "fact": "plan",
+                    "eq": "pro"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "every_version_off",
+              "oncePerVersion": false
+            }
+          ]
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "export_done",
+      "history": {
+        "sessions": 5,
+        "firstSeenAt": "2026-12-21T12:00:00Z",
+        "prompts": []
+      },
+      "expect": {
+        "show": false,
+        "reason": "min_days"
+      }
+    },
+    {
+      "name": "already asked on this version",
+      "manifest": {
+        "schemaVersion": 1,
+        "review": {
+          "cooldownDays": 30,
+          "maxPerYear": 2,
+          "moments": [
+            {
+              "id": "export_done",
+              "minSessions": 3,
+              "minDaysSinceInstall": 2
+            },
+            {
+              "id": "pro_only",
+              "when": {
+                "facts": [
+                  {
+                    "fact": "plan",
+                    "eq": "pro"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "every_version_off",
+              "oncePerVersion": false
+            }
+          ]
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "export_done",
+      "history": {
+        "sessions": 5,
+        "firstSeenAt": "2026-12-01T00:00:00Z",
+        "prompts": [
+          {
+            "at": "2026-06-01T00:00:00Z",
+            "version": "1.0"
+          }
+        ]
+      },
+      "expect": {
+        "show": false,
+        "reason": "once_per_version"
+      }
+    },
+    {
+      "name": "cooldown",
+      "manifest": {
+        "schemaVersion": 1,
+        "review": {
+          "cooldownDays": 30,
+          "maxPerYear": 2,
+          "moments": [
+            {
+              "id": "export_done",
+              "minSessions": 3,
+              "minDaysSinceInstall": 2
+            },
+            {
+              "id": "pro_only",
+              "when": {
+                "facts": [
+                  {
+                    "fact": "plan",
+                    "eq": "pro"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "every_version_off",
+              "oncePerVersion": false
+            }
+          ]
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "every_version_off",
+      "history": {
+        "sessions": 5,
+        "firstSeenAt": "2026-12-01T00:00:00Z",
+        "prompts": [
+          {
+            "at": "2026-12-10T00:00:00Z",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "expect": {
+        "show": false,
+        "reason": "cooldown"
+      }
+    },
+    {
+      "name": "yearly cap",
+      "manifest": {
+        "schemaVersion": 1,
+        "review": {
+          "cooldownDays": 30,
+          "maxPerYear": 2,
+          "moments": [
+            {
+              "id": "export_done",
+              "minSessions": 3,
+              "minDaysSinceInstall": 2
+            },
+            {
+              "id": "pro_only",
+              "when": {
+                "facts": [
+                  {
+                    "fact": "plan",
+                    "eq": "pro"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "every_version_off",
+              "oncePerVersion": false
+            }
+          ]
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.2.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "export_done",
+      "history": {
+        "sessions": 5,
+        "firstSeenAt": "2026-12-01T00:00:00Z",
+        "prompts": [
+          {
+            "at": "2026-03-01T00:00:00Z",
+            "version": "1.0.0"
+          },
+          {
+            "at": "2026-07-01T00:00:00Z",
+            "version": "1.1.0"
+          }
+        ]
+      },
+      "expect": {
+        "show": false,
+        "reason": "yearly_cap"
+      }
+    },
+    {
+      "name": "old prompts fall out of the year",
+      "manifest": {
+        "schemaVersion": 1,
+        "review": {
+          "cooldownDays": 30,
+          "maxPerYear": 2,
+          "moments": [
+            {
+              "id": "export_done",
+              "minSessions": 3,
+              "minDaysSinceInstall": 2
+            },
+            {
+              "id": "pro_only",
+              "when": {
+                "facts": [
+                  {
+                    "fact": "plan",
+                    "eq": "pro"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "every_version_off",
+              "oncePerVersion": false
+            }
+          ]
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.2.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "moment": "export_done",
+      "history": {
+        "sessions": 5,
+        "firstSeenAt": "2026-12-01T00:00:00Z",
+        "prompts": [
+          {
+            "at": "2025-03-01T00:00:00Z",
+            "version": "1.0.0"
+          },
+          {
+            "at": "2026-07-01T00:00:00Z",
+            "version": "1.1.0"
+          }
+        ]
+      },
+      "expect": {
+        "show": true,
+        "reason": "ok"
+      }
+    }
+  ]
+}

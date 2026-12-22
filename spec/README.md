@@ -1,0 +1,213 @@
+# AppOps spec
+
+The contract every AppOps SDK implements: the manifest format, the rule semantics, the hashing used
+for rollouts, and the shapes plugins exchange. **The SDKs are implementations of this document.**
+When an SDK and this document disagree, the SDK is wrong.
+
+- [`manifest.schema.json`](manifest.schema.json) — JSON Schema (draft 2020-12) of manifest v1.
+- [`conformance/`](conformance) — input → expected output cases. Every SDK runs all of them in CI.
+
+## 1. Manifest
+
+One JSON document per app, read on every launch from wherever the app's `ConfigSource` plugin
+points: the AppOps CDN, a static URL, Firebase Remote Config, a Supabase bucket, a file in the
+bundle. Reading it sends nothing about the user.
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "app": "suitcase",
+  "manifestVersion": 7,                       // increases on every publish
+  "publishedAt": "2026-12-22T10:00:00Z",
+  "platforms": {
+    "ios": {
+      "minimum": "0.1.0",                     // below → required
+      "latest": "0.2.0",                      // below → recommended
+      "minOs": "16.0",                        // the OS `latest` needs
+      "storeUrl": "https://apps.apple.com/app/id6836793095",
+      "skip": ["0.1.9"],                      // never recommend an update to users on these
+      "exempt": ["0.0.1"],                    // never any outcome on these (internal builds)
+      "message": { "en": { "title": "Update available", "body": "…" } }
+    },
+    "android": { "minimum": "0.3.0", "latest": "0.3.0" }
+  },
+  "rules": [                                  // ordered, first match wins
+    {
+      "id": "kill-0.1.4",
+      "when": { "platform": "ios", "version": { "eq": "0.1.4" } },
+      "outcome": "block",
+      "message": { "en": { "title": "This version is broken", "body": "Please update." } }
+    },
+    {
+      "id": "nudge-half",
+      "when": { "version": { "lt": "0.2.0" }, "rollout": 50 },
+      "outcome": "recommended",
+      "target": "0.2.0"
+    }
+  ],
+  "notices": [
+    { "id": "maintenance-dec", "when": { "window": { "until": "2026-12-24T00:00:00Z" } },
+      "style": "banner", "dismissible": true,
+      "text": { "en": { "title": "Sync is paused tonight", "body": "Back by 8:00." } } }
+  ],
+  "feedback": { "enabled": true, "shake": true, "screenshot": true, "email": "optional" },
+  "review": {
+    "cooldownDays": 120, "maxPerYear": 3,
+    "moments": [{ "id": "export_done", "minSessions": 3, "minDaysSinceInstall": 2 }]
+  }
+}
+```
+
+Readers are **lenient**: an unknown key is ignored, a malformed rule or notice is dropped and the
+rest kept, and a manifest whose `schemaVersion` is not `1` is treated as absent (fail open).
+
+## 2. Context and facts
+
+The SDK builds the **context** from the device:
+
+| Field | Type | Notes |
+|---|---|---|
+| `platform` | string | `ios`, `android`, `macos`, `web`, … |
+| `version` | string | marketing version, `1.4.2` |
+| `build` | integer? | build number |
+| `osVersion` | string? | `17.4`, `14` |
+| `region` | string? | ISO 3166-1 alpha-2, upper case |
+| `locale` | string? | BCP 47, `de-AT` |
+| `installSource` | string? | `appstore`, `testflight`, `play`, `sideload`, `dev`, `unknown` |
+| `installId` | string? | random per install, never leaves the device in plain form |
+| `installHash` | string? | lowercase hex SHA-256 of `installId` |
+| `now` | ISO 8601 | |
+
+**Facts** are extra values plugins or the app supply (`plan: "pro"`, `trial: true`). They are
+collected *before* evaluation so evaluation stays a pure function.
+
+## 3. Conditions (`when`)
+
+Every key present must match (AND). A condition on a context value the device does not have
+**does not match** (a `region` rule never matches a device with no region).
+
+| Key | Matches when |
+|---|---|
+| `platform` | string or list contains `context.platform` |
+| `version`, `os` | version range (below) holds for `context.version` / `context.osVersion` |
+| `build` | numeric range holds for `context.build` |
+| `installSource`, `region` | list contains the context value (region compared upper case) |
+| `rollout` | `bucket(key, installId) < round(rollout × 100)`; see §5. No `installId` → matches only if `rollout ≥ 100` |
+| `installAllowlist` | list (lowercase hex SHA-256) contains `context.installHash` |
+| `window` | `from ≤ now < until` (either side optional) |
+| `facts` | every fact condition holds |
+
+Version range: `{ "eq", "ne", "lt", "lte", "gt", "gte", "in": [] }`, all present keys must hold.
+Numeric range: the same keys with numbers. Fact condition:
+`{ "fact": "plan", "eq" | "ne" | "in" | "lt" | "lte" | "gt" | "gte" | "exists" }`; a missing fact
+matches only `exists: false` and `ne`.
+
+## 4. Versions
+
+Split on the first `-` into core and pre-release. Core is dot-separated integers; missing parts
+are `0` (`1.2` = `1.2.0`); a non-numeric part counts as `0`. Compare core part by part. If cores
+are equal, a version **with** a pre-release is lower than one without; two pre-releases compare as
+plain strings. Leading `v` is ignored.
+
+## 5. Rollout bucket
+
+```
+key    = rule.id (or notice.id, moment.id)
+hash   = FNV-1a 32-bit over the UTF-8 bytes of  key + ":" + installId
+bucket = hash mod 10000                         // 0 … 9999
+in     = bucket < round(rollout × 100)          // rollout 12.5 → 1250
+```
+
+FNV-1a 32: offset basis `0x811C9DC5`, prime `0x01000193`, `hash = (hash XOR byte) × prime mod 2³²`.
+Keying by rule id means one install is in the first 10 % of one rollout and not necessarily of
+another.
+
+## 6. Update outcome
+
+Outcomes by severity: `none` (0) < `notice` (1) < `recommended` (2) < `required` (3) < `block` (4).
+
+```
+p = platforms[context.platform]                         (may be absent)
+1. version ∈ p.exempt                                   → none   "exempt"
+2. first rule whose `when` matches                      → its outcome, reason "rule", ruleId,
+                                                          target = rule.target ?? p.latest
+3. else, no rule matched:
+     p.minimum and version < p.minimum                  → required    "below_minimum"
+     p.latest  and version < p.latest
+               and version ∉ p.skip                     → recommended "below_latest"
+     otherwise                                          → none        "up_to_date"
+     target = p.latest ?? p.minimum
+4. floor: a rule outcome weaker than required while
+   version < p.minimum                                  → required "below_minimum" (ruleId dropped)
+5. for required / recommended only:
+     target and version ≥ target                        → none "up_to_date"
+     p.minOs and osVersion < p.minOs                    → none "os_unsupported"
+     storeVersion known and storeVersion < target       → none "store_not_ready"
+6. result = { outcome, reason, ruleId?, target?, storeUrl: p.storeUrl, message }
+   message = rule.message ?? p.message (for rule outcomes); p.message for baseline outcomes
+```
+
+`block` is never softened by steps 4–5: a killed build stays killed even when the store or the OS
+cannot offer the fix. `storeVersion` is optional input (the `StoreVersionSource` port); when the
+lookup fails it is unknown and step 5's store check is skipped.
+
+`no_platform` is returned (`none`) when there is neither a platform entry nor a matching rule.
+
+## 7. Notices
+
+`notices` in manifest order whose `when` matches and whose id is not in the dismissed set; rollout
+bucket keyed by notice id. Fields: `id`, `when?`, `style` (`banner` | `sheet`, default `banner`),
+`dismissible` (default `true`), `url?`, `text` (localized).
+
+## 8. Review moments
+
+`review.moment(id)` shows the store's review prompt only when all hold, in this order (the first
+failing check is the reason):
+
+| Reason | Check |
+|---|---|
+| `disabled` | `review` absent or `review.enabled === false` |
+| `unknown_moment` | no moment with that id |
+| `condition` | the moment's `when` does not match |
+| `min_sessions` | `sessions < minSessions` (default 0) |
+| `min_days` | days since first seen `< minDaysSinceInstall` (default 0) |
+| `once_per_version` | already prompted on this version (`oncePerVersion` default `true`) |
+| `cooldown` | last prompt less than `cooldownDays` ago (default 120) |
+| `yearly_cap` | `maxPerYear` (default 3) prompts in the last 365 days |
+| `ok` | show it |
+
+Never ask the user a question before the prompt (Google Play policy) — moments are chosen by what
+the user **did**, never by what they said they feel.
+
+## 9. Feedback config
+
+`feedback.enabled` (default `true`) and `feedback.when` (optional condition) decide whether the
+feedback entry points show. `shake` (default `false`), `screenshot` (default `true`),
+`email` (`optional` | `required` | `hidden`, default `optional`), `kinds` (default
+`["bug","idea","question","praise"]`), `maxLength` (default 4000).
+
+## 10. Localized text
+
+`{ "<locale>": { "title"?, "body"?, "action"? } }`. Pick: exact locale (`de-AT`), then its language
+(`de`), then `en`, then the first entry.
+
+## 11. Report (what a feedback sink receives)
+
+```jsonc
+{
+  "id": "6f1c…",                  // random, also the idempotency key
+  "kind": "bug",
+  "message": "The export button does nothing",
+  "email": null,
+  "context": { "screen": "export", "sentry.event": "a1b2…" },   // shown to the user first
+  "attachments": [{ "filename": "screen.jpg", "contentType": "image/jpeg",
+                    "data": "<base64>" | null, "url": "https://…" | null, "bytes": 182344 }],
+  "app": { "id": "suitcase", "platform": "ios", "version": "0.2.0", "build": 41,
+           "osVersion": "26.1", "locale": "de-AT" },
+  "update": { "ruleId": "nudge-half", "outcome": "recommended", "manifestVersion": 7 },
+  "createdAt": "2026-12-22T10:00:00Z"
+}
+```
+
+Everything in a report is shown to the user before sending. Sinks must treat `id` as an
+idempotency key: the offline queue may deliver the same report twice.

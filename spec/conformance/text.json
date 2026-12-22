@@ -1,0 +1,73 @@
+{
+  "cases": [
+    {
+      "text": {
+        "en": {
+          "title": "Update"
+        },
+        "de": {
+          "title": "Aktualisieren"
+        },
+        "pt-BR": {
+          "title": "Atualizar"
+        }
+      },
+      "locale": "de-AT",
+      "expect": "Aktualisieren"
+    },
+    {
+      "text": {
+        "en": {
+          "title": "Update"
+        },
+        "de": {
+          "title": "Aktualisieren"
+        },
+        "pt-BR": {
+          "title": "Atualizar"
+        }
+      },
+      "locale": "pt-br",
+      "expect": "Atualizar"
+    },
+    {
+      "text": {
+        "en": {
+          "title": "Update"
+        },
+        "de": {
+          "title": "Aktualisieren"
+        },
+        "pt-BR": {
+          "title": "Atualizar"
+        }
+      },
+      "locale": "fr-FR",
+      "expect": "Update"
+    },
+    {
+      "text": {
+        "en": {
+          "title": "Update"
+        },
+        "de": {
+          "title": "Aktualisieren"
+        },
+        "pt-BR": {
+          "title": "Atualizar"
+        }
+      },
+      "locale": null,
+      "expect": "Update"
+    },
+    {
+      "text": {
+        "ru": {
+          "title": "Обновить"
+        }
+      },
+      "locale": "fr",
+      "expect": "Обновить"
+    }
+  ]
+}

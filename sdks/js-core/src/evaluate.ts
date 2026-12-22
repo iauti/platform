@@ -1,0 +1,308 @@
+/** The pure evaluators of spec §3, §6–§10. No IO, no clock: everything comes in as arguments. */
+import { inRollout } from './hash';
+import {
+  severity,
+  type Condition,
+  type FactCondition,
+  type FeedbackKind,
+  type Facts,
+  type LocalizedText,
+  type Manifest,
+  type Notice,
+  type NumberRange,
+  type Outcome,
+  type VersionRange,
+} from './manifest';
+import { compareVersions } from './version';
+
+export interface EvalContext {
+  platform: string;
+  version: string;
+  build?: number;
+  osVersion?: string;
+  region?: string;
+  locale?: string;
+  installSource?: string;
+  installId?: string;
+  installHash?: string;
+  /** ISO 8601 or epoch milliseconds. */
+  now: string | number;
+}
+
+const time = (value: string | number) => (typeof value === 'number' ? value : Date.parse(value));
+
+function versionRange(value: string | undefined, range: VersionRange): boolean {
+  if (value === undefined) return false;
+  const cmp = (other: string) => compareVersions(value, other);
+  if (range.eq !== undefined && cmp(range.eq) !== 0) return false;
+  if (range.ne !== undefined && cmp(range.ne) === 0) return false;
+  if (range.lt !== undefined && !(cmp(range.lt) < 0)) return false;
+  if (range.lte !== undefined && !(cmp(range.lte) <= 0)) return false;
+  if (range.gt !== undefined && !(cmp(range.gt) > 0)) return false;
+  if (range.gte !== undefined && !(cmp(range.gte) >= 0)) return false;
+  if (range.in !== undefined && !range.in.some((v) => cmp(v) === 0)) return false;
+  return true;
+}
+
+function numberRange(value: number | undefined, range: NumberRange): boolean {
+  if (value === undefined) return false;
+  if (range.eq !== undefined && value !== range.eq) return false;
+  if (range.ne !== undefined && value === range.ne) return false;
+  if (range.lt !== undefined && !(value < range.lt)) return false;
+  if (range.lte !== undefined && !(value <= range.lte)) return false;
+  if (range.gt !== undefined && !(value > range.gt)) return false;
+  if (range.gte !== undefined && !(value >= range.gte)) return false;
+  if (range.in !== undefined && !range.in.includes(value)) return false;
+  return true;
+}
+
+function factHolds(facts: Facts, c: FactCondition): boolean {
+  const present = Object.prototype.hasOwnProperty.call(facts, c.fact) && facts[c.fact] !== undefined;
+  const value = present ? facts[c.fact] : undefined;
+  if (c.exists !== undefined && c.exists !== present) return false;
+  if (!present) {
+    // A missing fact matches only `exists: false` and `ne`.
+    const keys = Object.keys(c).filter((k) => k !== 'fact');
+    return keys.length > 0 && keys.every((k) => k === 'ne' || (k === 'exists' && c.exists === false));
+  }
+  if (c.eq !== undefined && value !== c.eq) return false;
+  if (c.ne !== undefined && value === c.ne) return false;
+  if (c.in !== undefined && !c.in.includes(value as never)) return false;
+  const numeric = (op: 'lt' | 'lte' | 'gt' | 'gte', test: (a: number, b: number) => boolean) =>
+    c[op] === undefined || (typeof value === 'number' && test(value, c[op] as number));
+  return (
+    numeric('lt', (a, b) => a < b) &&
+    numeric('lte', (a, b) => a <= b) &&
+    numeric('gt', (a, b) => a > b) &&
+    numeric('gte', (a, b) => a >= b)
+  );
+}
+
+/** Spec §3. `key` is the id the rollout bucket is keyed by. */
+export function matches(
+  when: Condition | undefined,
+  ctx: EvalContext,
+  facts: Facts,
+  key: string,
+): boolean {
+  if (!when) return true;
+  if (when.platform !== undefined) {
+    const list = Array.isArray(when.platform) ? when.platform : [when.platform];
+    if (!list.includes(ctx.platform)) return false;
+  }
+  if (when.version && !versionRange(ctx.version, when.version)) return false;
+  if (when.os && !versionRange(ctx.osVersion, when.os)) return false;
+  if (when.build && !numberRange(ctx.build, when.build)) return false;
+  if (when.installSource && !(ctx.installSource && when.installSource.includes(ctx.installSource)))
+    return false;
+  if (when.region) {
+    const region = ctx.region?.toUpperCase();
+    if (!region || !when.region.some((r) => r.toUpperCase() === region)) return false;
+  }
+  if (when.rollout !== undefined && !inRollout(key, ctx.installId, when.rollout)) return false;
+  if (when.installAllowlist) {
+    const hash = ctx.installHash?.toLowerCase();
+    if (!hash || !when.installAllowlist.some((h) => h.toLowerCase() === hash)) return false;
+  }
+  if (when.window) {
+    const now = time(ctx.now);
+    if (when.window.from !== undefined && now < time(when.window.from)) return false;
+    if (when.window.until !== undefined && !(now < time(when.window.until))) return false;
+  }
+  if (when.facts && !when.facts.every((c) => factHolds(facts, c))) return false;
+  return true;
+}
+
+export type UpdateReason =
+  | 'exempt'
+  | 'rule'
+  | 'below_minimum'
+  | 'below_latest'
+  | 'up_to_date'
+  | 'os_unsupported'
+  | 'store_not_ready'
+  | 'no_platform'
+  | 'no_manifest';
+
+export interface UpdateResult {
+  outcome: Outcome;
+  reason: UpdateReason;
+  ruleId?: string;
+  target?: string;
+  storeUrl?: string;
+  url?: string;
+  message?: LocalizedText;
+}
+
+export interface UpdateInput {
+  /** The version the store serves now, when a StoreVersionSource looked it up. */
+  storeVersion?: string | null;
+}
+
+/** Spec §6. */
+export function evaluateUpdate(
+  manifest: Manifest | null,
+  ctx: EvalContext,
+  facts: Facts = {},
+  input: UpdateInput = {},
+): UpdateResult {
+  if (!manifest) return { outcome: 'none', reason: 'no_manifest' };
+  const p = manifest.platforms?.[ctx.platform];
+  const cmp = (other: string) => compareVersions(ctx.version, other);
+  const base = (): Pick<UpdateResult, 'storeUrl'> => (p?.storeUrl ? { storeUrl: p.storeUrl } : {});
+
+  if (p?.exempt?.some((v) => cmp(v) === 0)) return { outcome: 'none', reason: 'exempt', ...base() };
+
+  let result: UpdateResult;
+  const rule = (manifest.rules ?? []).find((r) => matches(r.when, ctx, facts, r.id));
+  if (rule) {
+    result = { outcome: rule.outcome, reason: 'rule', ruleId: rule.id, ...base() };
+    const target = rule.target ?? p?.latest;
+    if (target) result.target = target;
+    const message = rule.message ?? p?.message;
+    if (message) result.message = message;
+    if (rule.url) result.url = rule.url;
+  } else {
+    if (!p) return { outcome: 'none', reason: 'no_platform' };
+    if (p.minimum && cmp(p.minimum) < 0) result = { outcome: 'required', reason: 'below_minimum' };
+    else if (p.latest && cmp(p.latest) < 0 && !p.skip?.some((v) => cmp(v) === 0))
+      result = { outcome: 'recommended', reason: 'below_latest' };
+    else result = { outcome: 'none', reason: 'up_to_date' };
+    Object.assign(result, base());
+    const target = p.latest ?? p.minimum;
+    if (target) result.target = target;
+    if (p.message && result.outcome !== 'none') result.message = p.message;
+  }
+
+  // Floor: the minimum version is a hard line no rule can soften.
+  if (
+    result.reason === 'rule' &&
+    p?.minimum &&
+    cmp(p.minimum) < 0 &&
+    severity(result.outcome) < severity('required')
+  ) {
+    result = { ...result, outcome: 'required', reason: 'below_minimum' };
+    delete result.ruleId;
+    if (!result.target) result.target = p.latest ?? p.minimum;
+  }
+
+  if (result.outcome === 'required' || result.outcome === 'recommended') {
+    const none = (reason: UpdateReason): UpdateResult => ({ outcome: 'none', reason, ...base() });
+    if (result.target && cmp(result.target) >= 0) return none('up_to_date');
+    if (p?.minOs && ctx.osVersion && compareVersions(ctx.osVersion, p.minOs) < 0)
+      return none('os_unsupported');
+    if (
+      result.target &&
+      typeof input.storeVersion === 'string' &&
+      compareVersions(input.storeVersion, result.target) < 0
+    )
+      return none('store_not_ready');
+  }
+  return result;
+}
+
+/** Spec §7. */
+export function evaluateNotices(
+  manifest: Manifest | null,
+  ctx: EvalContext,
+  facts: Facts = {},
+  dismissed: readonly string[] = [],
+): Notice[] {
+  return (manifest?.notices ?? []).filter(
+    (n) => !dismissed.includes(n.id) && matches(n.when, ctx, facts, n.id),
+  );
+}
+
+export interface ReviewHistory {
+  sessions: number;
+  /** ISO 8601 or epoch ms of the first launch the SDK saw. */
+  firstSeenAt: string | number;
+  prompts: { at: string | number; version: string }[];
+}
+export type ReviewReason =
+  | 'disabled'
+  | 'unknown_moment'
+  | 'condition'
+  | 'min_sessions'
+  | 'min_days'
+  | 'once_per_version'
+  | 'cooldown'
+  | 'yearly_cap'
+  | 'ok';
+
+const DAY = 86_400_000;
+
+/** Spec §8. */
+export function evaluateReview(
+  manifest: Manifest | null,
+  ctx: EvalContext,
+  facts: Facts,
+  momentId: string,
+  history: ReviewHistory,
+): { show: boolean; reason: ReviewReason } {
+  const no = (reason: ReviewReason) => ({ show: false, reason });
+  const review = manifest?.review;
+  if (!review || review.enabled === false) return no('disabled');
+  const moment = review.moments?.find((m) => m.id === momentId);
+  if (!moment) return no('unknown_moment');
+  if (!matches(moment.when, ctx, facts, moment.id)) return no('condition');
+  if (history.sessions < (moment.minSessions ?? 0)) return no('min_sessions');
+  const now = time(ctx.now);
+  if ((now - time(history.firstSeenAt)) / DAY < (moment.minDaysSinceInstall ?? 0))
+    return no('min_days');
+  if (
+    (moment.oncePerVersion ?? true) &&
+    history.prompts.some((p) => compareVersions(p.version, ctx.version) === 0)
+  )
+    return no('once_per_version');
+  const times = history.prompts.map((p) => time(p.at));
+  const last = times.length ? Math.max(...times) : null;
+  if (last !== null && (now - last) / DAY < (review.cooldownDays ?? 120)) return no('cooldown');
+  if (times.filter((t) => now - t < 365 * DAY).length >= (review.maxPerYear ?? 3))
+    return no('yearly_cap');
+  return { show: true, reason: 'ok' };
+}
+
+export interface FeedbackConfig {
+  enabled: boolean;
+  shake: boolean;
+  screenshot: boolean;
+  email: 'optional' | 'required' | 'hidden';
+  kinds: FeedbackKind[];
+  maxLength: number;
+}
+
+/** Spec §9. */
+export function resolveFeedbackConfig(
+  manifest: Manifest | null,
+  ctx: EvalContext,
+  facts: Facts = {},
+): FeedbackConfig {
+  const f = manifest?.feedback ?? {};
+  return {
+    enabled: (f.enabled ?? true) && matches(f.when, ctx, facts, 'feedback'),
+    shake: f.shake ?? false,
+    screenshot: f.screenshot ?? true,
+    email: f.email ?? 'optional',
+    kinds: f.kinds?.length ? f.kinds : ['bug', 'idea', 'question', 'praise'],
+    maxLength: f.maxLength ?? 4000,
+  };
+}
+
+/** Spec §10. */
+export function pickText(
+  text: LocalizedText | undefined,
+  locale: string | undefined,
+): { title?: string; body?: string; action?: string } | undefined {
+  if (!text) return undefined;
+  const keys = Object.keys(text);
+  if (!keys.length) return undefined;
+  const find = (wanted: string) => keys.find((k) => k.toLowerCase() === wanted.toLowerCase());
+  const language = locale?.split(/[-_]/)[0];
+  const key =
+    (locale ? find(locale) : undefined) ??
+    (language ? find(language) : undefined) ??
+    find('en') ??
+    keys[0];
+  return key === undefined ? undefined : text[key];
+}

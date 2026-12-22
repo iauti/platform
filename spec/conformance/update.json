@@ -1,0 +1,2964 @@
+{
+  "note": "Keys in `expect` must equal the result; a null value means the key is absent.",
+  "cases": [
+    {
+      "name": "up to date",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.5.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "up_to_date"
+      }
+    },
+    {
+      "name": "newer than latest",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.6.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "up_to_date"
+      }
+    },
+    {
+      "name": "below latest",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "below_latest",
+        "target": "1.5.0",
+        "storeUrl": "https://apps.apple.com/app/id1"
+      }
+    },
+    {
+      "name": "skipped version gets no nudge",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.1",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "up_to_date"
+      }
+    },
+    {
+      "name": "below minimum",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.1.9",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "required",
+        "reason": "below_minimum",
+        "target": "1.5.0"
+      }
+    },
+    {
+      "name": "exempt",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "0.0.1",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "exempt"
+      }
+    },
+    {
+      "name": "no platform entry",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "web",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "no_platform"
+      }
+    },
+    {
+      "name": "no manifest",
+      "manifest": null,
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "no_manifest"
+      }
+    },
+    {
+      "name": "os too old for the update",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z",
+        "osVersion": "15.7"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "os_unsupported"
+      }
+    },
+    {
+      "name": "os exactly the minimum",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z",
+        "osVersion": "16"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "below_latest"
+      }
+    },
+    {
+      "name": "store still serves the old version",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "store_not_ready"
+      },
+      "storeVersion": "1.4.5"
+    },
+    {
+      "name": "store serves the target",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "below_latest"
+      },
+      "storeVersion": "1.5.0"
+    },
+    {
+      "name": "store lookup failed",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "below_latest"
+      },
+      "storeVersion": null
+    },
+    {
+      "name": "1.2 equals 1.2.0",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.2",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "below_latest"
+      }
+    },
+    {
+      "name": "pre-release below its release",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.5.0-beta.1",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "below_latest"
+      }
+    },
+    {
+      "name": "android baseline",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 3,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        }
+      },
+      "context": {
+        "platform": "android",
+        "version": "2.0.5",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "below_latest",
+        "target": "2.1"
+      }
+    },
+    {
+      "name": "kill switch",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.3.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "block",
+        "reason": "rule",
+        "ruleId": "kill-1.3.0",
+        "target": "1.5.0"
+      }
+    },
+    {
+      "name": "block is never softened by the OS check",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.3.0",
+        "now": "2026-12-22T10:00:00Z",
+        "osVersion": "15.0"
+      },
+      "expect": {
+        "outcome": "block",
+        "reason": "rule",
+        "ruleId": "kill-1.3.0"
+      }
+    },
+    {
+      "name": "block is never softened by the store check",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.3.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "block",
+        "reason": "rule"
+      },
+      "storeVersion": "1.0.0"
+    },
+    {
+      "name": "fact targets pro users",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "required",
+        "reason": "rule",
+        "ruleId": "pro-required",
+        "target": "1.5.0"
+      },
+      "facts": {
+        "plan": "pro"
+      }
+    },
+    {
+      "name": "allowlisted install",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-1",
+        "installHash": "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+      },
+      "expect": {
+        "outcome": "notice",
+        "reason": "rule",
+        "ruleId": "allow"
+      }
+    },
+    {
+      "name": "region compared case-insensitively",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z",
+        "region": "DE"
+      },
+      "expect": {
+        "outcome": "notice",
+        "reason": "rule",
+        "ruleId": "de-notice"
+      }
+    },
+    {
+      "name": "floor: below minimum beats a weaker rule",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.1.0",
+        "now": "2026-12-22T10:00:00Z",
+        "region": "DE"
+      },
+      "expect": {
+        "outcome": "required",
+        "reason": "below_minimum",
+        "ruleId": null,
+        "target": "1.5.0"
+      }
+    },
+    {
+      "name": "testflight inside the window",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installSource": "testflight"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "rule",
+        "ruleId": "window",
+        "target": "1.5.0"
+      }
+    },
+    {
+      "name": "window end is exclusive",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2027-01-01T00:00:00Z",
+        "installSource": "testflight"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "rule",
+        "ruleId": "quiet-1.4"
+      }
+    },
+    {
+      "name": "rule target already reached",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.5.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installSource": "testflight"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "up_to_date"
+      }
+    },
+    {
+      "name": "in the 50% rollout (bucket 371)",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-3"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "rule",
+        "ruleId": "nudge-half"
+      }
+    },
+    {
+      "name": "outside the 50% rollout (bucket 8466)",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-4",
+        "installHash": "23a47f251ea71e38dee654779ea870c4b5cbc335bde310a19a2ac68e4797957e"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "rule",
+        "ruleId": "quiet-1.4"
+      }
+    },
+    {
+      "name": "no install id is outside a partial rollout",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.4.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "rule",
+        "ruleId": "quiet-1.4"
+      }
+    },
+    {
+      "name": "platform condition as a list",
+      "manifest": {
+        "schemaVersion": 1,
+        "manifestVersion": 9,
+        "platforms": {
+          "ios": {
+            "minimum": "1.2.0",
+            "latest": "1.5.0",
+            "minOs": "16.0",
+            "storeUrl": "https://apps.apple.com/app/id1",
+            "skip": [
+              "1.4.1"
+            ],
+            "exempt": [
+              "0.0.1"
+            ],
+            "message": {
+              "en": {
+                "title": "Update available"
+              }
+            }
+          },
+          "android": {
+            "minimum": "2.0",
+            "latest": "2.1"
+          }
+        },
+        "rules": [
+          {
+            "id": "kill-1.3.0",
+            "when": {
+              "platform": "ios",
+              "version": {
+                "eq": "1.3.0"
+              }
+            },
+            "outcome": "block",
+            "message": {
+              "en": {
+                "title": "This version is broken"
+              }
+            }
+          },
+          {
+            "id": "pro-required",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ],
+              "version": {
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "required"
+          },
+          {
+            "id": "allow",
+            "when": {
+              "installAllowlist": [
+                "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+              ]
+            },
+            "outcome": "notice"
+          },
+          {
+            "id": "de-notice",
+            "when": {
+              "region": [
+                "de"
+              ]
+            },
+            "outcome": "notice",
+            "message": {
+              "en": {
+                "title": "Hallo"
+              }
+            }
+          },
+          {
+            "id": "window",
+            "when": {
+              "installSource": [
+                "testflight"
+              ],
+              "window": {
+                "from": "2026-12-01T00:00:00Z",
+                "until": "2027-01-01T00:00:00Z"
+              }
+            },
+            "outcome": "recommended"
+          },
+          {
+            "id": "nudge-half",
+            "when": {
+              "version": {
+                "lt": "1.5.0"
+              },
+              "rollout": 50
+            },
+            "outcome": "recommended",
+            "target": "1.5.0"
+          },
+          {
+            "id": "quiet-1.4",
+            "when": {
+              "platform": [
+                "ios"
+              ],
+              "version": {
+                "gte": "1.4.0",
+                "lt": "1.5.0"
+              }
+            },
+            "outcome": "none"
+          }
+        ]
+      },
+      "context": {
+        "platform": "android",
+        "version": "2.0.5",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "below_latest",
+        "target": "2.1"
+      }
+    },
+    {
+      "name": "rollout 100 matches without an install id",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "all",
+            "when": {
+              "rollout": 100
+            },
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "notice",
+        "reason": "rule",
+        "ruleId": "all"
+      }
+    },
+    {
+      "name": "rollout 0 never matches",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "nobody",
+            "when": {
+              "rollout": 0
+            },
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "installId": "install-3"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "up_to_date"
+      }
+    },
+    {
+      "name": "missing fact matches ne",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "not-pro",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "ne": "pro"
+                }
+              ]
+            },
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "notice",
+        "reason": "rule",
+        "ruleId": "not-pro"
+      }
+    },
+    {
+      "name": "missing fact fails eq",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "pro",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "eq": "pro"
+                }
+              ]
+            },
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "up_to_date"
+      }
+    },
+    {
+      "name": "missing fact fails exists",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "has-plan",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "exists": true
+                }
+              ]
+            },
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "up_to_date"
+      }
+    },
+    {
+      "name": "missing fact matches exists false",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "no-plan",
+            "when": {
+              "facts": [
+                {
+                  "fact": "plan",
+                  "exists": false
+                }
+              ]
+            },
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "notice",
+        "reason": "rule",
+        "ruleId": "no-plan"
+      }
+    },
+    {
+      "name": "numeric fact range",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "heavy",
+            "when": {
+              "facts": [
+                {
+                  "fact": "documents",
+                  "gte": 100
+                }
+              ]
+            },
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "notice",
+        "reason": "rule"
+      },
+      "facts": {
+        "documents": 120
+      }
+    },
+    {
+      "name": "fact in list",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "tier",
+            "when": {
+              "facts": [
+                {
+                  "fact": "tier",
+                  "in": [
+                    "gold",
+                    "silver"
+                  ]
+                }
+              ]
+            },
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "notice",
+        "reason": "rule"
+      },
+      "facts": {
+        "tier": "silver"
+      }
+    },
+    {
+      "name": "build range",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "old-builds",
+            "when": {
+              "build": {
+                "lt": 40
+              }
+            },
+            "outcome": "required",
+            "target": "1.0.0"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "0.9.0",
+        "now": "2026-12-22T10:00:00Z",
+        "build": 39
+      },
+      "expect": {
+        "outcome": "required",
+        "reason": "rule",
+        "ruleId": "old-builds"
+      }
+    },
+    {
+      "name": "build range without a build",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "old-builds",
+            "when": {
+              "build": {
+                "lt": 40
+              }
+            },
+            "outcome": "required"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "up_to_date"
+      }
+    },
+    {
+      "name": "os range",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "ios15",
+            "when": {
+              "os": {
+                "lt": "16"
+              }
+            },
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z",
+        "osVersion": "15.8"
+      },
+      "expect": {
+        "outcome": "notice",
+        "reason": "rule",
+        "ruleId": "ios15"
+      }
+    },
+    {
+      "name": "os range without an os version",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "ios15",
+            "when": {
+              "os": {
+                "lt": "16"
+              }
+            },
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "none",
+        "reason": "up_to_date"
+      }
+    },
+    {
+      "name": "version in list",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "bad",
+            "when": {
+              "version": {
+                "in": [
+                  "0.9.1",
+                  "0.9.3"
+                ]
+              }
+            },
+            "outcome": "block"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "0.9.3",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "block",
+        "reason": "rule",
+        "ruleId": "bad"
+      }
+    },
+    {
+      "name": "rule without when matches everyone",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "1.0.0"
+          }
+        },
+        "rules": [
+          {
+            "id": "everyone",
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "notice",
+        "reason": "rule"
+      }
+    },
+    {
+      "name": "rule with no platform entry",
+      "manifest": {
+        "schemaVersion": 1,
+        "rules": [
+          {
+            "id": "x",
+            "outcome": "notice"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "notice",
+        "reason": "rule",
+        "ruleId": "x"
+      }
+    }
+  ]
+}

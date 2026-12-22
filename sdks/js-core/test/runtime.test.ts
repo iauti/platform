@@ -1,0 +1,298 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  AppOpsSetupError,
+  bundledConfig,
+  createAppOps,
+  definePlugin,
+  feedback,
+  memoryPlatform,
+  memorySink,
+  memoryStorage,
+  notices,
+  retryable,
+  review,
+  updates,
+  type FeedbackReport,
+  type Manifest,
+} from '../src';
+
+const INFO = { platform: 'ios', version: '1.4.0', build: 40, osVersion: '17.0', locale: 'de-AT', region: 'AT' };
+const MANIFEST: Manifest = {
+  schemaVersion: 1,
+  manifestVersion: 5,
+  platforms: { ios: { minimum: '1.0.0', latest: '1.5.0', storeUrl: 'https://apps.apple.com/app/id1' } },
+  notices: [{ id: 'hello', text: { en: { title: 'Hi' }, de: { title: 'Hallo' } } }],
+  review: { moments: [{ id: 'export_done', minSessions: 2 }] },
+};
+
+const base = (opts: { storage?: ReturnType<typeof memoryStorage>; now?: () => number } = {}) =>
+  createAppOps({ app: 'test', onError: () => {}, ...(opts.now ? { now: opts.now } : {}) }).use(
+    memoryPlatform(INFO, { storage: opts.storage ?? memoryStorage() }),
+  );
+
+describe('start', () => {
+  it('needs a platform plugin', async () => {
+    await expect(createAppOps({ app: 'x' }).start()).rejects.toBeInstanceOf(AppOpsSetupError);
+  });
+
+  it('needs the ports a module requires', async () => {
+    await expect(base().with(feedback()).start()).rejects.toThrow(/feedbackSinks/);
+  });
+
+  it('evaluates the remote manifest', async () => {
+    const ops = base().use(bundledConfig(MANIFEST)).with(updates()).with(notices());
+    const result = await ops.start();
+    expect(result.source).toBe('remote');
+    expect(ops.updates.get()).toMatchObject({ outcome: 'recommended', target: '1.5.0', visible: true });
+    expect(ops.notices.get().map((n) => n.id)).toEqual(['hello']);
+    expect(ops.notices.text(ops.notices.get()[0] as never)?.title).toBe('Hallo');
+  });
+
+  it('fails open on a throwing config source and keeps the cached manifest', async () => {
+    const storage = memoryStorage();
+    await base({ storage }).use(bundledConfig(MANIFEST)).with(updates()).start();
+    const broken = definePlugin({
+      name: 'broken',
+      provides: { configSource: { name: 'broken', load: async () => Promise.reject(new Error('offline')) } },
+    });
+    const ops = base({ storage }).use(broken).with(updates());
+    expect((await ops.start()).source).toBe('cache');
+    expect(ops.updates.get().outcome).toBe('recommended');
+  });
+
+  it('does not wait longer than the config budget', async () => {
+    const slow = definePlugin({
+      name: 'slow',
+      provides: { configSource: { name: 'slow', load: () => new Promise((r) => setTimeout(() => r(MANIFEST), 5000)) } },
+    });
+    const ops = createAppOps({ app: 't', timeouts: { config: 30 }, onError: () => {} })
+      .use(memoryPlatform(INFO))
+      .use(slow)
+      .with(updates());
+    const started = Date.now();
+    expect((await ops.start()).source).toBe('none');
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(ops.updates.get().outcome).toBe('none');
+  });
+
+  it('the last plugin providing a port wins', async () => {
+    const ops = base()
+      .use(bundledConfig({ schemaVersion: 1, platforms: { ios: { latest: '9.0.0' } } }))
+      .use(bundledConfig(MANIFEST))
+      .with(updates());
+    await ops.start();
+    expect(ops.updates.get().target).toBe('1.5.0');
+  });
+
+  it('refuses plugins built for a newer API', async () => {
+    const onError = vi.fn();
+    const ops = createAppOps({ app: 't', onError })
+      .use(memoryPlatform(INFO))
+      .use({ name: 'future', apiVersion: 99, provides: { configSource: { name: 'f', load: async () => MANIFEST } } })
+      .with(updates());
+    expect((await ops.start()).source).toBe('none');
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ plugin: 'future' }));
+  });
+
+  it('plugin facts and app facts reach the rules', async () => {
+    const manifest: Manifest = {
+      schemaVersion: 1,
+      rules: [{ id: 'pro', when: { facts: [{ fact: 'plan', eq: 'pro' }, { fact: 'docs', gte: 10 }] }, outcome: 'notice' }],
+    };
+    const ops = base()
+      .use(definePlugin({ name: 'plan', facts: () => ({ plan: 'pro' }) }))
+      .use(bundledConfig(manifest))
+      .with(updates());
+    await ops.start();
+    expect(ops.updates.get().outcome).toBe('none');
+    ops.setFacts({ docs: 12 });
+    expect(ops.updates.get()).toMatchObject({ outcome: 'notice', ruleId: 'pro' });
+  });
+
+  it('a throwing hook does not break anything', async () => {
+    const ops = base()
+      .use(definePlugin({ name: 'bad-hook', hooks: { onUpdateOutcome: () => { throw new Error('boom'); } } }))
+      .use(bundledConfig(MANIFEST))
+      .with(updates());
+    await ops.start();
+    expect(ops.updates.get().outcome).toBe('recommended');
+  });
+
+  it('dismiss hides a recommended update until the target changes', async () => {
+    const storage = memoryStorage();
+    const ops = base({ storage }).use(bundledConfig(MANIFEST)).with(updates());
+    await ops.start();
+    await ops.updates.dismiss();
+    expect(ops.updates.get()).toMatchObject({ dismissed: true, visible: false });
+    const again = base({ storage }).use(bundledConfig(MANIFEST)).with(updates());
+    await again.start();
+    expect(again.updates.get().visible).toBe(false);
+  });
+
+  it('store version lookups soften an update that is not live', async () => {
+    const store = definePlugin({
+      name: 'store',
+      provides: { storeVersion: { name: 'store', latestVersion: async () => '1.4.5' } },
+    });
+    const ops = base().use(bundledConfig(MANIFEST)).use(store).with(updates());
+    await ops.start();
+    expect((await ops.updates.check()).reason).toBe('store_not_ready');
+  });
+});
+
+describe('feedback', () => {
+  const draft = { message: '  Export does nothing  ', kind: 'bug' as const, email: 'a@b.co' };
+
+  it('preview shows everything a sink receives, plugin context included', async () => {
+    const sink = memorySink();
+    const ops = base()
+      .use(bundledConfig(MANIFEST))
+      .use(sink)
+      .use(definePlugin({ name: 'sentry-ish', context: () => ({ 'sentry.event': 'abc' }) }))
+      .with(updates())
+      .with(feedback());
+    await ops.start();
+    ops.feedback.setContext({ screen: 'export' });
+    const preview = await ops.feedback.preview(draft);
+    expect(preview).toMatchObject({
+      message: 'Export does nothing',
+      context: { 'sentry.event': 'abc', screen: 'export' },
+      app: { id: 'test', version: '1.4.0', platform: 'ios' },
+      update: { outcome: 'recommended', manifestVersion: 5 },
+    });
+    const result = await ops.feedback.submit(draft);
+    expect(result.status).toBe('sent');
+    expect(sink.reports[0]).toMatchObject({ message: 'Export does nothing', context: preview.context });
+  });
+
+  it('validates', async () => {
+    const ops = base().use(memorySink()).with(feedback());
+    await ops.start();
+    expect(await ops.feedback.submit({ message: '   ' })).toEqual({ status: 'invalid', error: 'empty' });
+    expect(await ops.feedback.submit({ message: 'x'.repeat(4001) })).toEqual({ status: 'invalid', error: 'too_long' });
+    expect(await ops.feedback.submit({ message: 'hi', email: 'nope' })).toEqual({ status: 'invalid', error: 'invalid_email' });
+  });
+
+  it('queues on retryable errors, keeps the same id, and sends on flush', async () => {
+    let now = 1_000_000;
+    const received: FeedbackReport[] = [];
+    let online = false;
+    const flaky = definePlugin({
+      name: 'flaky',
+      provides: {
+        feedbackSink: {
+          name: 'flaky',
+          submit: async (r) => {
+            if (!online) throw retryable(new Error('offline'));
+            received.push(r);
+          },
+        },
+      },
+    });
+    const storage = memoryStorage();
+    const ops = base({ storage, now: () => now }).use(flaky).with(feedback());
+    await ops.start();
+    const result = await ops.feedback.submit({ message: 'hello' });
+    expect(result.status).toBe('queued');
+    expect(ops.feedback.pending$.get()).toBe(1);
+
+    // A new launch reads the queue from storage.
+    online = true;
+    now += 120_000;
+    const relaunched = base({ storage, now: () => now }).use(flaky).with(feedback());
+    await relaunched.start();
+    await relaunched.feedback.flush();
+    expect(received).toHaveLength(1);
+    expect(received[0]?.id).toBe((result as { id: string }).id);
+    expect(relaunched.feedback.pending$.get()).toBe(0);
+  });
+
+  it('a final error on the primary sink reports failed; mirrors are best effort', async () => {
+    const mirror = memorySink('mirror');
+    const bad = definePlugin({
+      name: 'bad',
+      provides: { feedbackSink: { name: 'bad', submit: async () => Promise.reject(new Error('400')) } },
+    });
+    const ops = base().use(bad).use(mirror).with(feedback());
+    await ops.start();
+    expect((await ops.feedback.submit({ message: 'x' })).status).toBe('failed');
+    expect(mirror.reports).toHaveLength(1);
+  });
+
+  it('strips attachments for sinks that do not take them', async () => {
+    const reports: FeedbackReport[] = [];
+    const textOnly = definePlugin({
+      name: 'mail',
+      provides: { feedbackSink: { name: 'mail', acceptsAttachments: false, submit: async (r) => void reports.push(r) } },
+    });
+    const ops = base().use(textOnly).with(feedback());
+    await ops.start();
+    await ops.feedback.submit({ message: 'x', attachments: [{ filename: 's.jpg', contentType: 'image/jpeg', data: 'AAAA' }] });
+    expect(reports[0]?.attachments).toEqual([]);
+  });
+
+  it('uploads attachments through the attachment store first', async () => {
+    const sink = memorySink();
+    const store = definePlugin({
+      name: 'bucket',
+      provides: { attachmentStore: { name: 'bucket', upload: async (a, r) => ({ url: `https://b/${r.id}/${a.filename}` }) } },
+    });
+    const ops = base().use(sink).use(store).with(feedback());
+    await ops.start();
+    await ops.feedback.submit({ message: 'x', attachments: [{ filename: 's.jpg', contentType: 'image/jpeg', data: 'AAAA' }] });
+    expect(sink.reports[0]?.attachments[0]).toMatchObject({ data: null, url: expect.stringMatching(/^https:\/\/b\//) });
+  });
+
+  it('threads: token stored, unread counted from team messages', async () => {
+    const thread = definePlugin({
+      name: 'threads',
+      provides: {
+        feedbackSink: { name: 'threads', submit: async () => ({ threadToken: 'tok' }) },
+        threadSource: {
+          name: 'threads',
+          messages: async () => [
+            { id: '1', from: 'user', body: 'hi', at: '2026-01-01T00:00:00Z' },
+            { id: '2', from: 'team', body: 'fixed in 1.5', at: '2026-01-02T00:00:00Z' },
+          ],
+          reply: async () => {},
+        },
+      },
+    });
+    const ops = base({ now: () => Date.parse('2026-01-01T12:00:00Z') }).use(thread).with(feedback());
+    await ops.start();
+    expect(await ops.feedback.submit({ message: 'x' })).toMatchObject({ status: 'sent', threadToken: 'tok' });
+    await ops.feedback.refreshThreads();
+    expect(ops.feedback.threads$.get()[0]?.unread).toBe(1);
+  });
+});
+
+describe('review', () => {
+  const presenter = (calls: string[]) =>
+    definePlugin({
+      name: 'store-review',
+      provides: { reviewPresenter: { name: 'store-review', isAvailable: async () => true, request: async () => void calls.push('asked') } },
+    });
+
+  it('follows the moment rules and records the prompt', async () => {
+    const calls: string[] = [];
+    const storage = memoryStorage();
+    const first = base({ storage }).use(bundledConfig(MANIFEST)).use(presenter(calls)).with(review());
+    await first.start();
+    expect(await first.review.moment('export_done')).toEqual({ shown: false, reason: 'min_sessions' });
+    const second = base({ storage }).use(bundledConfig(MANIFEST)).use(presenter(calls)).with(review());
+    await second.start();
+    expect(await second.review.moment('export_done')).toEqual({ shown: true, reason: 'ok' });
+    expect(await second.review.moment('export_done')).toEqual({ shown: false, reason: 'once_per_version' });
+    expect(calls).toEqual(['asked']);
+  });
+
+  it('never prompts while an update is required', async () => {
+    const ops = base()
+      .use(bundledConfig({ ...MANIFEST, platforms: { ios: { minimum: '2.0.0' } } }))
+      .use(presenter([]))
+      .with(updates())
+      .with(review());
+    await ops.start();
+    expect(await ops.review.moment('export_done')).toEqual({ shown: false, reason: 'update_pending' });
+  });
+});

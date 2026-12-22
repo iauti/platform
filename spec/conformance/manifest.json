@@ -1,0 +1,77 @@
+{
+  "note": "parseManifest: null means 'treated as absent'; otherwise the counts after dropping malformed entries.",
+  "cases": [
+    {
+      "name": "not json",
+      "input": "{oops",
+      "expect": null
+    },
+    {
+      "name": "wrong schema version",
+      "input": {
+        "schemaVersion": 2
+      },
+      "expect": null
+    },
+    {
+      "name": "not an object",
+      "input": [
+        1,
+        2
+      ],
+      "expect": null
+    },
+    {
+      "name": "empty v1",
+      "input": {
+        "schemaVersion": 1
+      },
+      "expect": {
+        "rules": 0,
+        "notices": 0
+      }
+    },
+    {
+      "name": "drops malformed rules and notices",
+      "input": {
+        "schemaVersion": 1,
+        "rules": [
+          {
+            "id": "ok",
+            "outcome": "block"
+          },
+          {
+            "id": "",
+            "outcome": "block"
+          },
+          {
+            "id": "bad-outcome",
+            "outcome": "explode"
+          },
+          {
+            "outcome": "none"
+          },
+          "junk"
+        ],
+        "notices": [
+          {
+            "id": "ok",
+            "text": {
+              "en": {
+                "title": "x"
+              }
+            }
+          },
+          {
+            "id": "no-text"
+          }
+        ],
+        "unknownKey": true
+      },
+      "expect": {
+        "rules": 1,
+        "notices": 1
+      }
+    }
+  ]
+}

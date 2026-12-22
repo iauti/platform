@@ -1,0 +1,186 @@
+/** The plugin API: ports a plugin can fill, facts it can add, hooks it can listen on. */
+import type { UpdateResult, ReviewReason } from './evaluate';
+import type { FeedbackKind, Facts, Manifest, Notice } from './manifest';
+
+/** Bumped only on a breaking change to anything in this file. */
+export const PLUGIN_API_VERSION = 1;
+
+export interface AppInfo {
+  /** Your app id in AppOps (the manifest's `app`). */
+  app: string;
+  platform: string;
+  version: string;
+  build?: number;
+  osVersion?: string;
+  locale?: string;
+  region?: string;
+  installSource?: string;
+  /** iOS bundle id / Android package name, for store lookups. */
+  bundleId?: string;
+}
+
+export interface KeyValueStorage {
+  get(key: string): Promise<string | null> | string | null;
+  set(key: string, value: string): Promise<void> | void;
+  remove(key: string): Promise<void> | void;
+}
+
+export interface Attachment {
+  filename: string;
+  contentType: string;
+  /** Base64. Dropped for sinks that do not accept attachments, or replaced by `url` after upload. */
+  data?: string | null;
+  url?: string | null;
+  bytes?: number;
+}
+
+/** What the device can do. React Native, Swift and Kotlin each ship one. */
+export interface PlatformPort {
+  info(): Promise<Omit<AppInfo, 'app'>> | Omit<AppInfo, 'app'>;
+  storage: KeyValueStorage;
+  randomId?(): string;
+  openUrl?(url: string): Promise<void>;
+  captureScreen?(): Promise<Attachment | null>;
+  onShake?(listener: () => void): () => void;
+}
+
+/** Where the manifest comes from: a URL, Firebase Remote Config, a Supabase bucket… */
+export interface ConfigSource {
+  name: string;
+  /** The manifest as JSON text or a parsed object; `null` when there is none. Throw on errors. */
+  load(info: AppInfo): Promise<unknown>;
+}
+
+/** Which version the store serves now, so nobody is sent to an update that is not live yet. */
+export interface StoreVersionSource {
+  name: string;
+  latestVersion(info: AppInfo): Promise<string | null>;
+}
+
+export interface ReportApp {
+  id: string;
+  platform: string;
+  version: string;
+  build?: number;
+  osVersion?: string;
+  locale?: string;
+}
+
+/** Spec §11. Everything here was shown to the user before sending. */
+export interface FeedbackReport {
+  id: string;
+  kind: FeedbackKind;
+  message: string;
+  email: string | null;
+  context: Record<string, string>;
+  attachments: Attachment[];
+  app: ReportApp;
+  update?: { ruleId?: string; outcome: string; manifestVersion?: number };
+  createdAt: string;
+}
+
+export interface SinkResult {
+  /** Lets the app show replies later (ThreadSource). */
+  threadToken?: string;
+}
+
+export interface FeedbackSink {
+  name: string;
+  /** Default true. When false, attachments are removed before `submit`. */
+  acceptsAttachments?: boolean;
+  /** Throw `retryable(error)` to have the offline queue try again; any other error is final. */
+  submit(report: FeedbackReport): Promise<SinkResult | void>;
+}
+
+/** Uploads attachments once, before the sinks see the report; sinks then get `url`s. */
+export interface AttachmentStore {
+  name: string;
+  upload(attachment: Attachment, report: { id: string; app: ReportApp }): Promise<{ url: string }>;
+}
+
+export interface ThreadMessage {
+  id: string;
+  from: 'user' | 'team';
+  body: string;
+  at: string;
+}
+export interface ThreadSource {
+  name: string;
+  messages(threadToken: string): Promise<ThreadMessage[]>;
+  reply(threadToken: string, body: string): Promise<void>;
+}
+
+export interface Idea {
+  id: string;
+  title: string;
+  body?: string;
+  status: 'open' | 'planned' | 'in_progress' | 'shipped' | 'closed';
+  votes: number;
+  voted: boolean;
+  shippedIn?: string;
+}
+export interface BoardSource {
+  name: string;
+  list(voterId: string): Promise<Idea[]>;
+  vote(ideaId: string, voterId: string): Promise<void>;
+  unvote(ideaId: string, voterId: string): Promise<void>;
+  propose?(idea: { title: string; body?: string }, voterId: string): Promise<Idea>;
+}
+
+export interface ReviewPresenter {
+  name: string;
+  isAvailable(): Promise<boolean>;
+  request(): Promise<void>;
+}
+
+/** Ports with one provider each: the last plugin that provides one wins. */
+export interface SinglePorts {
+  platform: PlatformPort;
+  configSource: ConfigSource;
+  storeVersion: StoreVersionSource;
+  attachmentStore: AttachmentStore;
+  threadSource: ThreadSource;
+  boardSource: BoardSource;
+  reviewPresenter: ReviewPresenter;
+}
+export type PortName = keyof SinglePorts | 'feedbackSinks';
+
+export interface Hooks {
+  onStart(e: { info: AppInfo }): void;
+  onConfig(e: { manifest: Manifest | null; source: 'remote' | 'cache' | 'none' }): void;
+  onUpdateOutcome(result: UpdateResult): void;
+  onNotice(notice: Pick<Notice, 'id' | 'style'>): void;
+  onReportQueued(e: { id: string; kind: FeedbackKind }): void;
+  onReportSent(e: { id: string; sink: string; primary: boolean }): void;
+  onReportFailed(e: { id: string; sink: string; willRetry: boolean; error: unknown }): void;
+  onReviewMoment(e: { moment: string; shown: boolean; reason: ReviewReason | 'update_pending' | 'unavailable' }): void;
+  onError(e: { plugin?: string; where: string; error: unknown }): void;
+}
+
+export interface Plugin {
+  name: string;
+  /** The plugin API this plugin was written against. */
+  apiVersion: number;
+  provides?: Partial<SinglePorts> & { feedbackSink?: FeedbackSink | FeedbackSink[] };
+  /** Values rules can target (`when.facts`). Collected before evaluation, 300 ms budget. */
+  facts?: () => Facts | Promise<Facts>;
+  /** Extra report context. Shown to the user in the preview, so keep it short and readable. */
+  context?: () => Record<string, string> | Promise<Record<string, string>>;
+  hooks?: Partial<Hooks>;
+}
+
+/** Identity helper with types, and a default apiVersion. */
+export function definePlugin(plugin: Omit<Plugin, 'apiVersion'> & { apiVersion?: number }): Plugin {
+  return { apiVersion: PLUGIN_API_VERSION, ...plugin };
+}
+
+const RETRYABLE = Symbol.for('appops.retryable');
+/** Mark an error as temporary: the report stays in the queue and is sent again later. */
+export function retryable(error: unknown): Error {
+  const e = error instanceof Error ? error : new Error(String(error));
+  (e as Error & { [RETRYABLE]?: true })[RETRYABLE] = true;
+  return e;
+}
+export function isRetryable(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && RETRYABLE in error;
+}

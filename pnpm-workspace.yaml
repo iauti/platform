@@ -1,0 +1,12 @@
+packages:
+  - sdks/js-core
+  - sdks/react-native
+  - plugins/*
+
+catalog:
+  typescript: 7.0.2
+  vitest: 4.1.12
+  '@types/node': 22.19.1
+  tsdown: 0.23.7
+  '@types/react': 19.3.0
+  react: 19.3.0

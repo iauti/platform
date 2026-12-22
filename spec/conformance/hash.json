@@ -1,0 +1,61 @@
+{
+  "fnv1a32": [
+    {
+      "input": "",
+      "fnv1a32": 2166136261,
+      "bucket": 6261
+    },
+    {
+      "input": "a",
+      "fnv1a32": 3826002220,
+      "bucket": 2220
+    },
+    {
+      "input": "foobar",
+      "fnv1a32": 3214735720,
+      "bucket": 5720
+    },
+    {
+      "input": "nudge-half:install-1",
+      "fnv1a32": 2762515609,
+      "bucket": 5609
+    },
+    {
+      "input": "nudge-half:install-2",
+      "fnv1a32": 2712182752,
+      "bucket": 2752
+    },
+    {
+      "input": "kill:ä-ü-€-𝄞",
+      "fnv1a32": 803410887,
+      "bucket": 887
+    },
+    {
+      "input": "rollout-10:3f2a9c1e-0000-4000-8000-000000000001",
+      "fnv1a32": 900610707,
+      "bucket": 707
+    }
+  ],
+  "sha256": [
+    {
+      "input": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "input": "abc",
+      "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    },
+    {
+      "input": "install-1",
+      "sha256": "dbdacfba94e13158e2a06038e42c25809d989956e96a08bc836e0d164b420eae"
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sha256": "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"
+    },
+    {
+      "input": "ä€𝄞",
+      "sha256": "8119dd09487f1de241b90065fcb5b9f07e04d877b9593da1a9eff9688d9093aa"
+    }
+  ]
+}
