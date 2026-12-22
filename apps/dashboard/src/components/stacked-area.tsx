@@ -40,9 +40,12 @@ export function StackedArea({ data }: { data: StackedSeries }) {
   return (
     <div>
       <div className="relative pl-10">
-        {ticks.map((t) => (
-          <div key={t} className="absolute left-0 w-8 -translate-y-1/2 text-right text-meta text-muted tabular-nums" style={{ top: `${(1 - t / niceMax) * 100}%` }}>{t}</div>
-        ))}
+        {/* Same height as the plot, so a tick's % is of the plot and not of the date row below it. */}
+        <div className="pointer-events-none absolute top-0 left-0 h-56 w-8">
+          {ticks.map((t) => (
+            <div key={t} className="absolute right-0 -translate-y-1/2 text-right text-meta text-muted tabular-nums" style={{ top: `${(1 - t / niceMax) * 100}%` }}>{t}</div>
+          ))}
+        </div>
         <div
           className="relative h-56"
           onMouseLeave={() => setHover(null)}
@@ -89,7 +92,8 @@ export function StackedArea({ data }: { data: StackedSeries }) {
         </div>
         <div className="relative mt-1.5 h-4 text-meta text-muted">
           {days.map((d, i) => (i % labelEvery === 0 || i === days.length - 1) && !(i !== days.length - 1 && days.length - 1 - i < labelEvery / 2) ? (
-            <span key={d} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${(x(i) / W) * 100}%` }}>{d.slice(5)}</span>
+            // The first date starts at the axis and the last ends at the edge, so neither runs into the y labels or out of the card.
+            <span key={d} className={`absolute whitespace-nowrap ${days.length > 1 && i === 0 ? '' : days.length > 1 && i === days.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`} style={{ left: `${(x(i) / W) * 100}%` }}>{d.slice(5)}</span>
           ) : null)}
         </div>
       </div>
