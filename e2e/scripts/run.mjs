@@ -7,6 +7,8 @@
 //
 // Defaults: headless, `--reporter list,junit,markdown`. Pass any other `e2e run` flags after it.
 import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +37,39 @@ for (const [name, service] of Object.entries(KEYS)) {
   }
   found.push(`${name}=${env[name] ? 'set' : 'missing'}`);
 }
+// Agent steps: the Codex CLI login on this machine (ChatGPT subscription), else AI Gateway.
+// E2E_AGENT=codex|gateway|none forces one. The Codex tokens are handed over read-only through
+// E2E_OAUTH_CREDENTIALS, so e2e never refreshes (and so never rotates) the Codex CLI's login.
+function codexCredentials() {
+  const file = join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'auth.json');
+  if (!existsSync(file)) return { reason: 'no ~/.codex/auth.json (run `codex login`)' };
+  try {
+    const t = JSON.parse(readFileSync(file, 'utf8')).tokens ?? {};
+    const claims = JSON.parse(Buffer.from(String(t.access_token).split('.')[1], 'base64url').toString());
+    const expires = claims.exp * 1000;
+    if (expires - Date.now() < 10 * 60_000) return { reason: 'the Codex login has expired: run `codex` once to refresh it' };
+    return { json: JSON.stringify({ openai: { access: t.access_token, refresh: t.refresh_token, expires, accountId: t.account_id } }) };
+  } catch {
+    return { reason: '~/.codex/auth.json is not a ChatGPT login' };
+  }
+}
+const wanted = env.E2E_AGENT ?? 'auto';
+let agent = 'none';
+let agentNote = '';
+if (wanted === 'codex' || wanted === 'auto') {
+  const codex = codexCredentials();
+  if (codex.json) {
+    env.E2E_OAUTH_CREDENTIALS = codex.json;
+    agent = 'codex';
+  } else agentNote = codex.reason;
+}
+if (agent === 'none' && (wanted === 'gateway' || wanted === 'auto') && env.AI_GATEWAY_API_KEY) agent = 'gateway';
+if (wanted === 'codex' && agent !== 'codex') {
+  console.error(`[e2e] E2E_AGENT=codex but ${agentNote}.`);
+  process.exit(2);
+}
+env.E2E_AGENT_SOURCE = agent;
+found.push(`agent=${agent}${agent === 'none' && agentNote ? ` (${agentNote})` : ''}`);
 console.log(`[e2e] ${found.join(' · ')}`);
 if (!env.SUPABASE_SERVICE_ROLE_KEY) {
   console.error('[e2e] SUPABASE_SERVICE_ROLE_KEY is required (keychain service iauti-platform-service-role).');

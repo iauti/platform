@@ -24,8 +24,15 @@ the e2e process only. It prints set/missing, never the values:
 
 All three are registered as e2e `secrets`, so reports and traces redact them. The service key and the
 Stripe key stay in the runner's `platform` service; tests get only its functions. Without the Stripe
-or gateway key those tests are skipped. `E2E_MODEL` overrides the agent model (default
-`anthropic/claude-haiku-5-5` via the Vercel AI Gateway, ≤ 15 calls per test).
+or a model those tests are skipped.
+
+**Agent model.** On your own Mac the agent steps use your **Codex CLI login** (ChatGPT
+subscription, `~/.codex/auth.json`), model `gpt-6-luna`: no API key and no gateway spend. The tokens
+go to e2e read-only through `E2E_OAUTH_CREDENTIALS`, so e2e never refreshes and rotates the Codex
+login; if it has expired, run `codex` once. Without a Codex login (CI) they use the Vercel AI
+Gateway key, model `anthropic/claude-haiku-5-5`. `E2E_AGENT=codex|gateway|none` forces one,
+`E2E_MODEL` overrides the model; ≤ 15 model calls per test. A Claude Code login cannot drive the
+agent: the Claude Code AI SDK provider ignores the tools e2e hands the model.
 
 Local dashboard: run `next dev` against the production Supabase project (anon key) and set
 `E2E_DASHBOARD_URL=http://localhost:4410`. `E2E_SUPABASE_URL` points the API checks elsewhere.
