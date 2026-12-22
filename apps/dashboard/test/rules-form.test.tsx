@@ -47,6 +47,15 @@ describe('rules form renders', () => {
     expect(html).toContain('Not translated');
     expect(html).toContain('+ macOS');
   });
+  it('a plain message edits as plain text, a formatted one with the rich editor', () => {
+    const plain = renderToString(<PlatformsSection platforms={{ ios: manifest.platforms.ios }} locale="en" seen={{}} versions={{}} onChange={noop} />);
+    expect(plain).toContain('<textarea');
+    expect(plain).toMatch(/aria-checked="true"[^>]*>Plain</);
+    const rich = renderToString(<PlatformsSection platforms={{ ios: { ...manifest.platforms.ios, format: 'markdown' } }} locale="en" seen={{}} versions={{}} onChange={noop} />);
+    expect(rich).not.toContain('<textarea');
+    expect(rich).toMatch(/aria-checked="true"[^>]*>Formatted</);
+    expect(rich).toContain('its own dialog');
+  });
   it('rules, notices, feedback, review and every condition kind', () => {
     expect(renderToString(<RulesSection rules={manifest.rules} locale="en" platforms={['ios']} onChange={noop} />)).toContain('when iOS · version = 0.1.4');
     expect(renderToString(<NoticesSection notices={manifest.notices} locale="en" platforms={['ios']} onChange={noop} />)).toContain('Maintenance');

@@ -83,13 +83,48 @@ export function Select<T extends string>({ value, onChange, options }: { value: 
  * as rich text (spec §10). for the language picked in the switcher. Empty fields show the English
  * text as a placeholder, so a translator sees what they are translating.
  */
-export function LocalizedFields({ value, locale, onChange, fields = ['title', 'body', 'action'], labels }: {
+export type TextFormat = 'plain' | 'markdown';
+
+/**
+ * Plain text shows in a native alert; formatted text needs the app's own dialog (spec §10).
+ * The format belongs to the item, so it applies to every language.
+ */
+export function FormatSwitch({ value, onChange }: { value: unknown; onChange: (v: TextFormat) => void }) {
+  const current: TextFormat = value === 'markdown' ? 'markdown' : 'plain';
+  const options: { value: TextFormat; label: string; hint: string }[] = [
+    { value: 'plain', label: 'Plain', hint: 'Native alert, text as typed' },
+    { value: 'markdown', label: 'Formatted', hint: "Bold, links, lists; the app's own dialog" },
+  ];
+  return (
+    <div role="radiogroup" aria-label="Text style" className="inline-flex rounded-md border border-line p-0.5 text-xs">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={current === o.value}
+          title={o.hint}
+          onClick={() => onChange(o.value)}
+          className={`rounded px-2 py-0.5 ${current === o.value ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function LocalizedFields({ value, locale, onChange, fields = ['title', 'body', 'action'], labels, format, onFormat }: {
   value: unknown;
   locale: string;
   onChange: (v: Text | undefined) => void;
   fields?: ('title' | 'body' | 'action')[];
   labels?: Partial<Record<'title' | 'body' | 'action', string>>;
+  /** With `onFormat`, a Plain / Formatted switch decides how the body is edited. Without it, the body is always rich text. */
+  format?: unknown;
+  onFormat?: (v: TextFormat) => void;
 }) {
+  const rich = onFormat ? format === 'markdown' : true;
   const t = (value ?? {}) as Text;
   const own = t[locale] ?? {};
   const fallback = locale === 'en' ? undefined : t.en;
@@ -98,10 +133,23 @@ export function LocalizedFields({ value, locale, onChange, fields = ['title', 'b
     <div className="space-y-2 rounded-md border border-dashed border-line p-3">
       <div className="flex items-center justify-between text-xs text-gray-500">
         <span>Message in <span className="font-mono font-medium text-gray-800">{locale}</span></span>
-        {locale !== 'en' && !Object.keys(own).length && fallback ? <span className="text-amber-600">Not translated: apps show the English text</span> : null}
+        <span className="flex flex-wrap items-center gap-2">
+          {locale !== 'en' && !Object.keys(own).length && fallback ? <span className="text-amber-600">Not translated: apps show the English text</span> : null}
+          {onFormat ? <FormatSwitch value={format} onChange={onFormat} /> : null}
+        </span>
       </div>
       {fields.map((f) =>
-        f === 'body' ? (
+        f === 'body' && !rich ? (
+          <Field key={f} label={name[f]} hint="Shown exactly as typed, line breaks included. Works in every app, including native alerts.">
+            <textarea
+              rows={3}
+              value={own[f] ?? ''}
+              placeholder={fallback?.[f] ?? ''}
+              onChange={(e) => onChange(setText(t, locale, f, e.target.value))}
+              className={`${input} resize-y`}
+            />
+          </Field>
+        ) : f === 'body' ? (
           // Not a <label>: clicks in the toolbar must not jump focus around.
           <div key={f}>
             <span className="mb-1 block text-xs font-medium text-gray-600">{name[f]}</span>
@@ -112,7 +160,9 @@ export function LocalizedFields({ value, locale, onChange, fields = ['title', 'b
               placeholder={fallback?.[f] ?? ''}
               onChange={(md) => onChange(setText(t, locale, f, md))}
             />
-            <span className="mt-1 block text-xs text-gray-400">Bold, italic, links and lists; apps that show plain text read it as typed.</span>
+            <span className="mt-1 block text-xs text-gray-400">
+              {onFormat ? "Bold, italic, links and lists. The app shows it in its own dialog; an app that can't render it shows the text as typed." : 'Bold, italic, links and lists; apps that show plain text read it as typed.'}
+            </span>
           </div>
         ) : (
           <Field key={f} label={name[f]}>

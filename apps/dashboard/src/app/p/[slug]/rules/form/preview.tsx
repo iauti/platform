@@ -52,7 +52,7 @@ export function Preview({ draft, platforms, locales, versions = {} }: { draft: O
     }
     const update = evaluateUpdate(manifest, ctx, f);
     const notices = evaluateNotices(manifest, ctx, f);
-    return { update, text: pickText(update.message, locale), notices: notices.map((n) => ({ id: n.id, style: n.style ?? 'banner', text: pickText(n.text, locale) })) };
+    return { update, text: pickText(update.message, locale), notices: notices.map((n) => ({ id: n.id, style: n.style ?? 'banner', format: n.format, text: pickText(n.text, locale) })) };
   }, [draft, platform, version, os, locale, region, source, facts, installId]);
 
   const options = [...new Set([...platforms, 'ios', 'android'])];
@@ -91,7 +91,7 @@ export function Preview({ draft, platforms, locales, versions = {} }: { draft: O
             {result.update.outcome !== 'none' ? (
               <div className="rounded-md bg-gray-50 p-3">
                 <div className="font-medium">{result.text?.title ?? <span className="text-gray-400">App&apos;s default title</span>}</div>
-                <div className="mt-0.5 text-sm text-gray-600">{result.text?.body ? <Markdown source={result.text.body} /> : <span className="text-gray-400">App&apos;s default text</span>}</div>
+                <div className="mt-0.5 text-sm text-gray-600">{result.text?.body ? <Body source={result.text.body} format={result.update.format} /> : <span className="text-gray-400">App&apos;s default text</span>}</div>
                 <div className="mt-2 inline-block rounded bg-accent px-2 py-1 text-xs font-medium text-white">{result.text?.action ?? 'Update'}</div>
                 <div className="mt-1 truncate text-xs text-gray-400">{result.update.url ?? result.update.storeUrl ?? <span className="text-red-600">No store link for {platformName(platform)}: the button has nowhere to go</span>}</div>
               </div>
@@ -100,7 +100,7 @@ export function Preview({ draft, platforms, locales, versions = {} }: { draft: O
               <div className="space-y-1 border-t border-line pt-2">
                 <div className="text-xs text-gray-500">Notices</div>
                 {result.notices.map((n) => (
-                  <div key={n.id} className="rounded bg-sky-50 px-2 py-1 text-sm text-sky-900"><b>{n.text?.title ?? n.id}</b>{n.text?.body ? <Markdown source={n.text.body} className="mt-0.5" /> : null}</div>
+                  <div key={n.id} className="rounded bg-sky-50 px-2 py-1 text-sm text-sky-900"><b>{n.text?.title ?? n.id}</b>{n.text?.body ? <Body source={n.text.body} format={n.format} className="mt-0.5" /> : null}</div>
                 ))}
               </div>
             ) : null}
@@ -109,4 +109,10 @@ export function Preview({ draft, platforms, locales, versions = {} }: { draft: O
       </div>
     </Card>
   );
+}
+
+/** Formatted text renders as Markdown; plain text shows as typed, the way a native alert would. */
+function Body({ source, format, className = '' }: { source: string; format?: string; className?: string }) {
+  if (format === 'markdown') return <Markdown source={source} className={className} />;
+  return <div className={`whitespace-pre-line ${className}`}>{source}</div>;
 }

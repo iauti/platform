@@ -77,7 +77,7 @@ export function RulesSection({ rules, onChange, locale, platforms, versions = []
             </Field>
             <div>
               <div className="mb-2 text-xs font-semibold tracking-wide text-gray-400 uppercase">Message (optional; otherwise the platform&apos;s)</div>
-              <LocalizedFields value={r.message} locale={locale} onChange={(t) => set(i, setKey(r, 'message', t))} />
+              <LocalizedFields value={r.message} locale={locale} onChange={(t) => set(i, setKey(r, 'message', t))} format={r.format} onFormat={(f) => set(i, setKey(r, 'format', f === 'plain' ? undefined : f))} />
             </div>
           </Item>
         );
@@ -126,7 +126,7 @@ export function NoticesSection({ notices, onChange, locale, platforms }: { notic
                 <Toggle checked={n.dismissible !== false} onChange={(v) => set(i, v ? setKey(n, 'dismissible', undefined) : { ...n, dismissible: false })} label="Users can dismiss it" />
               </div>
             </div>
-            <LocalizedFields value={n.text} locale={locale} onChange={(t) => set(i, { ...n, text: t ?? {} })} labels={{ action: 'Button (with a link)' }} />
+            <LocalizedFields value={n.text} locale={locale} onChange={(t) => set(i, { ...n, text: t ?? {} })} labels={{ action: 'Button (with a link)' }} format={n.format} onFormat={(f) => set(i, setKey(n, 'format', f === 'plain' ? undefined : f))} />
             <Field label="Link (optional)">
               <TextInput mono value={n.url as string} placeholder="https://status.example.com" onChange={(v) => set(i, setKey(n, 'url', v))} />
             </Field>
