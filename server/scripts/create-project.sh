@@ -28,15 +28,15 @@ q() { printf "%s" "$1" | sed "s/'/''/g"; }
 
 SQL="
 with p as (
-  insert into appops.projects (slug, name) values ('$(q "$SLUG")', '$(q "$NAME")')
+  insert into ops.projects (slug, name) values ('$(q "$SLUG")', '$(q "$NAME")')
   on conflict (slug) do update set name = excluded.name
   returning id, public_key
 ), m as (
-  insert into appops.manifests (project_id, manifest)
+  insert into ops.manifests (project_id, manifest)
   select id, jsonb_build_object('schemaVersion', 1, 'app', '$(q "$SLUG")', 'manifestVersion', 1, 'platforms', '{}'::jsonb) from p
   on conflict (project_id) do nothing
 ), o as (
-  insert into appops.members (project_id, user_id, role)
+  insert into ops.members (project_id, user_id, role)
   select p.id, u.id, 'owner' from p join auth.users u on lower(u.email) = lower('$(q "$OWNER")')
   on conflict do nothing
   returning user_id

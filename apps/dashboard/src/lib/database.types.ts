@@ -12,7 +12,7 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.2"
   }
-  appops: {
+  ops: {
     Tables: {
       installs: {
         Row: {
@@ -532,7 +532,7 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  appops: {
+  ops: {
     Enums: {},
   },
 } as const

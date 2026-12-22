@@ -6,7 +6,7 @@
 //   GET  /v1/threads/:token        messages of one report thread
 //   POST /v1/threads/:token        { body } → 204
 //
-// All data goes through the appops_api SQL functions with the service role. The schema is
+// All data goes through the ops_api SQL functions with the service role. The schema is
 // exposed to PostgREST, but only service_role may execute its functions.
 // Never logs report text, traits or tokens.
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
@@ -14,10 +14,10 @@ import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
 });
-const api = supabase.schema('appops_api');
+const api = supabase.schema('ops_api');
 const storage = supabase.storage.from('appops-attachments');
 
-/** Call an appops_api function; Postgres errors become HTTP errors. */
+/** Call an ops_api function; Postgres errors become HTTP errors. */
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await api.rpc(fn, args);
   if (error) fromDb(error);
@@ -58,7 +58,7 @@ async function readJson(req: Request): Promise<Record<string, unknown>> {
   }
 }
 
-/** Map Postgres errors raised by appops_api to HTTP. */
+/** Map Postgres errors raised by ops_api to HTTP. */
 function fromDb(err: unknown): never {
   const code = (err as { code?: string }).code;
   if (code === '28000') throw new HttpError(401, 'unknown key');

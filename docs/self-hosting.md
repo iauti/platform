@@ -6,7 +6,7 @@ machines with [self-hosted Supabase](https://supabase.com/docs/guides/self-hosti
 
 ```
 server/
-  supabase/migrations/        schemas `appops` (data, dashboard functions) and `appops_api` (app API)
+  supabase/migrations/        schemas `ops` (data, dashboard functions) and `ops_api` (app API)
   supabase/functions/appops-api/   the HTTP API apps talk to
   supabase/config.toml        exposed schemas, verify_jwt = false for appops-api
   scripts/bootstrap.sh        install into a project (re-runnable)
@@ -19,10 +19,10 @@ apps/dashboard/               the web dashboard (Next.js), points at the same pr
 Everything lives outside `public`, so AppOps can share a Supabase project with your app without
 touching its tables:
 
-- **`appops`**: projects, members, manifests (+ history), installs, reports, messages. RLS on
-  every table; team members (Supabase Auth users listed in `appops.members`) read their own
+- **`ops`**: projects, members, manifests (+ history), installs, reports, messages. RLS on
+  every table; team members (Supabase Auth users listed in `ops.members`) read their own
   projects. `anon` has no access to the schema at all.
-- **`appops_api`**: the functions the edge function calls (`manifest`, `check_in`,
+- **`ops_api`**: the functions the edge function calls (`manifest`, `check_in`,
   `submit_report`, `thread`, `thread_reply`). Executable by `service_role` only.
 - Storage bucket **`appops-attachments`** (private): screenshots under `<project id>/<report id>/`.
 
@@ -37,11 +37,15 @@ server/scripts/create-project.sh --slug my-app --name "My App" --project-ref <re
 ```
 
 `bootstrap.sh` pushes the migrations, deploys `appops-api` without JWT verification (apps send
-the project key instead) and runs `supabase config push`, which exposes the `appops` and
-`appops_api` schemas.
+the project key instead) and runs `supabase config push`, which exposes the `ops` and
+`ops_api` schemas.
+
+> Installed before the schemas were renamed (`appops`, `appops_api`)? `supabase db push` applies
+> the rename migration; then expose `ops, ops_api` instead (`supabase config push`, or
+> `PGRST_DB_SCHEMAS` when self-hosted) and redeploy `appops-api` right away, in that order.
 
 > `config push` sends **all** of `server/supabase/config.toml`, auth settings included. In a
-> project you already use for something else, add `appops, appops_api` to *Settings → API →
+> project you already use for something else, add `ops, ops_api` to *Settings → API →
 > Exposed schemas* by hand instead, and skip that step.
 
 ## Self-hosted Supabase (Docker)
@@ -72,9 +76,9 @@ Migrations only add; they never drop your data.
 
 An admin counts as a member of every project and sees **All projects** (`/admin`): active installs,
 installs told to update, reachable installs, feedback and rules per project, plus every dashboard user.
-Admins are listed by email in `appops.admins` and apply once that email is confirmed (signing in by
+Admins are listed by email in `ops.admins` and apply once that email is confirmed (signing in by
 magic link confirms it). Add one with the SQL editor or `psql`:
 
 ```sql
-insert into appops.admins (email) values ('you@example.com');
+insert into ops.admins (email) values ('you@example.com');
 ```

@@ -6,7 +6,7 @@
 #       --functions-url <https://your-supabase/functions/v1>
 #
 # What it does, in order (re-running is safe):
-#   1. applies server/supabase/migrations (schemas `appops` and `appops_api`, the attachments bucket)
+#   1. applies server/supabase/migrations (schemas `ops` and `ops_api`, the attachments bucket)
 #   2. deploys the `appops-api` edge function without JWT checks (apps send x-appops-key instead)
 #   3. exposes the two schemas to the REST API (hosted: `supabase config push`; self-hosted: prints
 #      the PGRST_DB_SCHEMAS line to put in your docker .env)
@@ -33,7 +33,7 @@ if [[ -n "$REF" ]]; then
   supabase db push --yes
   echo "→ deploying appops-api"
   supabase functions deploy appops-api --use-api --no-verify-jwt
-  echo "→ exposing schemas appops, appops_api"
+  echo "→ exposing schemas ops, ops_api"
   supabase config push --yes >/dev/null
   API="https://$REF.supabase.co/functions/v1/appops-api"
 elif [[ -n "$DB_URL" ]]; then
@@ -42,7 +42,7 @@ elif [[ -n "$DB_URL" ]]; then
   cat <<MSG
 
 Self-hosted Supabase needs two manual steps:
-  1. In your docker/.env:   PGRST_DB_SCHEMAS=public,storage,graphql_public,appops,appops_api
+  1. In your docker/.env:   PGRST_DB_SCHEMAS=public,storage,graphql_public,ops,ops_api
      then: docker compose up -d rest
   2. Copy server/supabase/functions/appops-api into volumes/functions/ and set in .env:
      FUNCTIONS_VERIFY_JWT=false   (or keep it true and put appops-api behind your gateway without JWT)

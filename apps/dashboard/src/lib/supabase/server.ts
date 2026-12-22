@@ -8,8 +8,8 @@ import { supabaseEnv } from './env';
 export async function supabaseServer() {
   const store = await cookies();
   const { url, key } = supabaseEnv();
-  return createServerClient<Database, 'appops'>(url, key, {
-    db: { schema: 'appops' },
+  return createServerClient<Database, 'ops'>(url, key, {
+    db: { schema: 'ops' },
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list) => {

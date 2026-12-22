@@ -1,6 +1,6 @@
 # AppOps server
 
-Supabase migrations (`appops`, `appops_api` schemas), the `appops-api` edge function and the
+Supabase migrations (`ops`, `ops_api` schemas), the `appops-api` edge function and the
 bootstrap scripts. Hosted AppOps Cloud runs exactly this.
 
 - Install into a project: `scripts/bootstrap.sh --project-ref <ref>` (or `--db-url` for self-hosted)

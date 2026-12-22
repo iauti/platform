@@ -35,7 +35,7 @@ TypeScript 7, which has no JS API for Next to drive. Run `typecheck` in CI.
 Regenerate the database types after a migration:
 
 ```sh
-supabase gen types typescript --project-id vrikczqbetcgztgczzlt --schema appops > src/lib/database.types.ts
+supabase gen types typescript --project-id vrikczqbetcgztgczzlt --schema ops > src/lib/database.types.ts
 ```
 
 ## Pages
