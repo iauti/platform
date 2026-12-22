@@ -1,0 +1,40 @@
+# End-to-end suite against the live dashboard and app API (e2e/README.md). Manual only: it writes
+# to production as the e2e user and runs a Stripe test-mode checkout.
+name: E2E
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: Only these tags (comma-separated, e.g. public,api); empty runs everything
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @iauti/platform-e2e exec e2e-web install chromium --with-deps
+      - run: pnpm --filter @iauti/platform-e2e test:e2e ${TAGS:+--tag "$TAGS"}
+        env:
+          TAGS: ${{ inputs.tags }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: e2e-report
+          path: e2e/.e2e/
+          if-no-files-found: ignore
