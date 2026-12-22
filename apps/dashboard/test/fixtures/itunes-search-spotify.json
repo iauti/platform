@@ -1,0 +1,39 @@
+{
+  "resultCount": 2,
+  "results": [
+    {
+      "wrapperType": "software",
+      "kind": "software",
+      "trackId": 324684580,
+      "trackName": "Spotify: Music and Podcasts",
+      "bundleId": "com.spotify.client",
+      "sellerName": "Spotify",
+      "artistName": "Spotify",
+      "version": "9.2.10",
+      "minimumOsVersion": "16.1",
+      "trackViewUrl": "https://apps.apple.com/us/app/spotify-music-and-podcasts/id324684580?uo=4",
+      "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b6/7e/e9/b67ee97c-2d08-5e8d-b010-730e05436421/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/60x60bb.jpg",
+      "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b6/7e/e9/b67ee97c-2d08-5e8d-b010-730e05436421/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.jpg",
+      "artworkUrl512": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b6/7e/e9/b67ee97c-2d08-5e8d-b010-730e05436421/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/512x512bb.jpg",
+      "currentVersionReleaseDate": "2026-12-17T07:12:30Z",
+      "primaryGenreName": "Music"
+    },
+    {
+      "wrapperType": "software",
+      "kind": "software",
+      "trackId": 544007664,
+      "trackName": "YouTube",
+      "bundleId": "com.google.ios.youtube",
+      "sellerName": "Google LLC",
+      "artistName": "Google",
+      "version": "21.51.1",
+      "minimumOsVersion": "17.0",
+      "trackViewUrl": "https://apps.apple.com/us/app/youtube/id544007664?uo=4",
+      "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cf/ba/d3/cfbad38b-4063-8c53-7905-955799cb51fa/logo_youtube_2024_q4_color-0-0-1x_U007emarketing-0-0-0-7-0-0-0-85-220.png/60x60bb.jpg",
+      "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cf/ba/d3/cfbad38b-4063-8c53-7905-955799cb51fa/logo_youtube_2024_q4_color-0-0-1x_U007emarketing-0-0-0-7-0-0-0-85-220.png/100x100bb.jpg",
+      "artworkUrl512": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cf/ba/d3/cfbad38b-4063-8c53-7905-955799cb51fa/logo_youtube_2024_q4_color-0-0-1x_U007emarketing-0-0-0-7-0-0-0-85-220.png/512x512bb.jpg",
+      "currentVersionReleaseDate": "2026-12-21T16:14:01Z",
+      "primaryGenreName": "Photo & Video"
+    }
+  ]
+}
