@@ -1,24 +1,45 @@
 {
   "name": "@iauti/platform-sentry",
-  "version": "0.1.0",
+  "version": "0.0.0",
+  "description": "Sentry for the IAUTI Platform SDK: tag events with the rule and manifest a device saw, link feedback reports to crashes, mirror feedback to Sentry. Bring your own Sentry SDK.",
+  "keywords": [
+    "iauti",
+    "iauti-platform",
+    "iauti-platform-plugin",
+    "sentry",
+    "crash-reporting",
+    "feedback"
+  ],
   "license": "MIT",
+  "author": "Ilia Gutu",
+  "homepage": "https://github.com/iauti/platform/tree/main/plugins/sentry#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iauti/platform.git",
+    "directory": "plugins/sentry"
+  },
+  "bugs": {
+    "url": "https://github.com/iauti/platform/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "files": [
     "dist",
     "src",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
-  "types": "./dist/index.d.mts",
+  "types": "./dist/index.d.cts",
   "react-native": "./src/index.ts",
   "exports": {
     ".": {
       "source": "./src/index.ts",
       "react-native": "./src/index.ts",
       "import": {
-        "types": "./dist/index.d.mts",
+        "types": "./dist/index.d.cts",
         "default": "./dist/index.mjs"
       },
       "require": {
@@ -29,6 +50,7 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "scripts": {
@@ -37,7 +59,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "peerDependencies": {
-    "@iauti/platform": "^0.1.0"
+    "@iauti/platform": "workspace:^"
   },
   "devDependencies": {
     "@iauti/platform": "workspace:*",
@@ -45,14 +67,5 @@
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  },
-  "homepage": "https://github.com/iauti/platform#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/iauti/platform.git",
-    "directory": "plugins/sentry"
-  },
-  "bugs": {
-    "url": "https://github.com/iauti/platform/issues"
   }
 }

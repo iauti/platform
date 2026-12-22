@@ -1,25 +1,48 @@
 {
   "name": "@iauti/platform",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "IAUTI Platform core: update rules, notices, feedback, review moments and the plugin API. Pure TypeScript, no dependencies.",
+  "keywords": [
+    "iauti",
+    "iauti-platform",
+    "update-rules",
+    "kill-switch",
+    "force-update",
+    "in-app-notices",
+    "feedback",
+    "app-review",
+    "remote-config"
+  ],
   "license": "MIT",
+  "author": "Ilia Gutu",
+  "homepage": "https://github.com/iauti/platform/tree/main/sdks/js-core#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iauti/platform.git",
+    "directory": "sdks/js-core"
+  },
+  "bugs": {
+    "url": "https://github.com/iauti/platform/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "files": [
     "dist",
     "src",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
-  "types": "./dist/index.d.mts",
+  "types": "./dist/index.d.cts",
   "react-native": "./src/index.ts",
   "exports": {
     ".": {
       "source": "./src/index.ts",
       "react-native": "./src/index.ts",
       "import": {
-        "types": "./dist/index.d.mts",
+        "types": "./dist/index.d.cts",
         "default": "./dist/index.mjs"
       },
       "require": {
@@ -30,6 +53,7 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "scripts": {
@@ -42,14 +66,5 @@
     "typescript": "catalog:",
     "vitest": "catalog:",
     "@types/node": "catalog:"
-  },
-  "homepage": "https://github.com/iauti/platform#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/iauti/platform.git",
-    "directory": "sdks/js-core"
-  },
-  "bugs": {
-    "url": "https://github.com/iauti/platform/issues"
   }
 }

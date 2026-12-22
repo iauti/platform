@@ -1,25 +1,46 @@
 {
   "name": "@iauti/platform-supabase",
-  "version": "0.1.0",
+  "version": "0.0.0",
+  "description": "Supabase for the IAUTI Platform SDK: manifest, feedback reports, reply threads, ideas board and screenshots in your own Supabase project (SQL included).",
+  "keywords": [
+    "iauti",
+    "iauti-platform",
+    "iauti-platform-plugin",
+    "supabase",
+    "feedback",
+    "remote-config"
+  ],
   "license": "MIT",
+  "author": "Ilia Gutu",
+  "homepage": "https://github.com/iauti/platform/tree/main/plugins/supabase#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iauti/platform.git",
+    "directory": "plugins/supabase"
+  },
+  "bugs": {
+    "url": "https://github.com/iauti/platform/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "files": [
     "dist",
     "src",
+    "supabase",
     "README.md",
-    "supabase"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
-  "types": "./dist/index.d.mts",
+  "types": "./dist/index.d.cts",
   "react-native": "./src/index.ts",
   "exports": {
     ".": {
       "source": "./src/index.ts",
       "react-native": "./src/index.ts",
       "import": {
-        "types": "./dist/index.d.mts",
+        "types": "./dist/index.d.cts",
         "default": "./dist/index.mjs"
       },
       "require": {
@@ -30,6 +51,7 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "scripts": {
@@ -38,7 +60,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "peerDependencies": {
-    "@iauti/platform": "^0.1.0"
+    "@iauti/platform": "workspace:^"
   },
   "devDependencies": {
     "@iauti/platform": "workspace:*",
@@ -46,14 +68,5 @@
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  },
-  "homepage": "https://github.com/iauti/platform#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/iauti/platform.git",
-    "directory": "plugins/supabase"
-  },
-  "bugs": {
-    "url": "https://github.com/iauti/platform/issues"
   }
 }
