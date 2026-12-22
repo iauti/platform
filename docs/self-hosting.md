@@ -1,14 +1,14 @@
-# Self-hosting the AppOps server
+# Self-hosting the IAUTI Platform server
 
 The server is plain Supabase: SQL migrations, one edge function, one storage bucket. The hosted
-AppOps Cloud runs exactly this; you can run it in any Supabase project, hosted or on your own
+IAUTI Platform Cloud runs exactly this; you can run it in any Supabase project, hosted or on your own
 machines with [self-hosted Supabase](https://supabase.com/docs/guides/self-hosting/docker).
 
 ```
 server/
   supabase/migrations/        schemas `ops` (data, dashboard functions) and `ops_api` (app API)
-  supabase/functions/appops-api/   the HTTP API apps talk to
-  supabase/config.toml        exposed schemas, verify_jwt = false for appops-api
+  supabase/functions/platform-api/   the HTTP API apps talk to
+  supabase/config.toml        exposed schemas, verify_jwt = false for platform-api
   scripts/bootstrap.sh        install into a project (re-runnable)
   scripts/create-project.sh   add an app, print its public key
 apps/dashboard/               the web dashboard (Next.js), points at the same project
@@ -16,7 +16,7 @@ apps/dashboard/               the web dashboard (Next.js), points at the same pr
 
 ## Schemas
 
-Everything lives outside `public`, so AppOps can share a Supabase project with your app without
+Everything lives outside `public`, so IAUTI Platform can share a Supabase project with your app without
 touching its tables:
 
 - **`ops`**: projects, members, manifests (+ history), installs, reports, messages. RLS on
@@ -25,6 +25,7 @@ touching its tables:
 - **`ops_api`**: the functions the edge function calls (`manifest`, `check_in`,
   `submit_report`, `thread`, `thread_reply`). Executable by `service_role` only.
 - Storage bucket **`appops-attachments`** (private): screenshots under `<project id>/<report id>/`.
+  The name predates the rename to IAUTI Platform; buckets cannot be renamed, so it stays.
 
 ## Hosted Supabase project
 
@@ -33,16 +34,16 @@ Needs the [Supabase CLI](https://supabase.com/docs/guides/cli), logged in (`supa
 ```bash
 server/scripts/bootstrap.sh --project-ref <ref>
 server/scripts/create-project.sh --slug my-app --name "My App" --project-ref <ref>
-# → prints aop_… : use it in appOpsCloud({ key, host: 'https://<ref>.supabase.co/functions/v1/appops-api' })
+# → prints ipk_… : use it in platformCloud({ key, host: 'https://<ref>.supabase.co/functions/v1/platform-api' })
 ```
 
-`bootstrap.sh` pushes the migrations, deploys `appops-api` without JWT verification (apps send
+`bootstrap.sh` pushes the migrations, deploys `platform-api` without JWT verification (apps send
 the project key instead) and runs `supabase config push`, which exposes the `ops` and
 `ops_api` schemas.
 
 > Installed before the schemas were renamed (`appops`, `appops_api`)? `supabase db push` applies
 > the rename migration; then expose `ops, ops_api` instead (`supabase config push`, or
-> `PGRST_DB_SCHEMAS` when self-hosted) and redeploy `appops-api` right away, in that order.
+> `PGRST_DB_SCHEMAS` when self-hosted) and redeploy `platform-api` right away, in that order.
 
 > `config push` sends **all** of `server/supabase/config.toml`, auth settings included. In a
 > project you already use for something else, add `ops, ops_api` to *Settings → API →
@@ -56,7 +57,7 @@ server/scripts/bootstrap.sh --db-url postgresql://postgres:<password>@<host>:543
 ```
 
 then the two manual steps it prints: add the schemas to `PGRST_DB_SCHEMAS`, copy the function
-into `volumes/functions/appops-api` and let it run without JWT verification. Create projects
+into `volumes/functions/platform-api` and let it run without JWT verification. Create projects
 with `create-project.sh --db-url …`.
 
 ## The dashboard
@@ -82,3 +83,14 @@ magic link confirms it). Add one with the SQL editor or `psql`:
 ```sql
 insert into ops.admins (email) values ('you@example.com');
 ```
+
+## Names from before the rename to IAUTI Platform
+
+The product was called AppOps. Installs from then keep working:
+
+- The `appops-api` function runs the same code as `platform-api`; `bootstrap.sh` only deploys
+  `platform-api`, so deploy the old name yourself (`supabase functions deploy appops-api
+  --use-api --no-verify-jwt`) while apps built against it are in use.
+- The API reads `x-platform-key` and still accepts `x-appops-key`.
+- New project keys start with `ipk_`; keys made earlier start with `aop_` and stay valid.
+- The `appops-attachments` bucket keeps its name (see above).

@@ -8,10 +8,10 @@ Validate it against [`spec/manifest.schema.json`](../spec/manifest.schema.json) 
 | Your website (Vercel, Netlify, Astro `public/`) | `staticConfig({ url })` | Deploying the site publishes the manifest. Set a short cache (`max-age=300`). |
 | GitHub | `staticConfig({ url: 'https://raw.githubusercontent.com/…/suitcase.json' })` | Git history = publish history and rollback. raw.githubusercontent caches ~5 min. |
 | S3 / R2 / GCS | `staticConfig({ url })` | Set `Cache-Control`. |
-| Supabase | `supabase(client)` | Row in `appops.manifests`; edit in the Table editor. |
-| Firebase | `firebaseRemoteConfig(remoteConfig())` | One string parameter `appops_manifest` holding the JSON. |
+| Supabase | `supabase(client)` | Row in `platform.manifests`; edit in the Table editor. |
+| Firebase | `firebaseRemoteConfig(remoteConfig())` | One string parameter `platform_manifest` holding the JSON. |
 | Inside the app | `bundledConfig(json)` | Offline default; add a remote source after it to override. |
-| AppOps cloud | (coming) | Dashboard with a rule editor, simulator, publish and rollback. |
+| IAUTI Platform cloud | (coming) | Dashboard with a rule editor, simulator, publish and rollback. |
 
 ## Rollout and rollback
 

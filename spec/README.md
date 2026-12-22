@@ -1,6 +1,6 @@
-# AppOps spec
+# IAUTI Platform spec
 
-The contract every AppOps SDK implements: the manifest format, the rule semantics, the hashing used
+The contract every IAUTI Platform SDK implements: the manifest format, the rule semantics, the hashing used
 for rollouts, and the shapes plugins exchange. **The SDKs are implementations of this document.**
 When an SDK and this document disagree, the SDK is wrong.
 
@@ -10,7 +10,7 @@ When an SDK and this document disagree, the SDK is wrong.
 ## 1. Manifest
 
 One JSON document per app, read on every launch from wherever the app's `ConfigSource` plugin
-points: the AppOps CDN, a static URL, Firebase Remote Config, a Supabase bucket, a file in the
+points: the IAUTI Platform CDN, a static URL, Firebase Remote Config, a Supabase bucket, a file in the
 bundle. Reading it sends nothing about the user.
 
 ```jsonc
@@ -230,7 +230,7 @@ Every SDK reads formatted text with the same small rules, checked by
 - **Everything else** (headings, code, HTML, images) stays as text.
 
 The result is a list of paragraphs, bullet lists and numbered lists whose text runs are plain,
-bold, italic or links. SDKs that ship UI (`AppOpsUI` on Apple platforms, `appops-ui` on Android)
+bold, italic or links. SDKs that ship UI (`IautiPlatformUI` on Apple platforms, `com.iautilabs.platform:ui` on Android)
 render it with native text views.
 
 ## 11. Report (what a feedback sink receives)

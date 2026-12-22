@@ -1,6 +1,6 @@
-# AppOps for iOS, macOS and tvOS
+# IAUTI Platform for iOS, macOS and tvOS
 
-The Swift SDK reads your AppOps manifest, decides what the app should do (ask for an update,
+The Swift SDK reads your IAUTI Platform manifest, decides what the app should do (ask for an update,
 show a notice, offer feedback, ask for a review) and leaves the UI to you. It has no third-party
 dependencies. It runs on iOS 15, macOS 12 and tvOS 15 or later, with Swift 6.
 
@@ -23,43 +23,43 @@ Or in `Package.swift`:
 .package(url: "https://github.com/gugell/app-ops", from: "0.1.0"),
 // …
 .target(name: "MyApp", dependencies: [
-  .product(name: "AppOps", package: "appops"),
-  .product(name: "AppOpsReview", package: "appops"),  // StoreKit review prompt
-  .product(name: "AppOpsSentry", package: "appops"),  // optional Sentry glue
-  .product(name: "AppOpsUI", package: "appops"),      // optional ready-made SwiftUI prompts
+  .product(name: "IautiPlatform", package: "app-ops"),
+  .product(name: "IautiPlatformReview", package: "app-ops"),  // StoreKit review prompt
+  .product(name: "IautiPlatformSentry", package: "app-ops"),  // optional Sentry glue
+  .product(name: "IautiPlatformUI", package: "app-ops"),      // optional ready-made SwiftUI prompts
 ]),
 ```
 
 ### CocoaPods
 
-CocoaPods trunk is read-only, so AppOps is not published there. Install from git:
+CocoaPods trunk is read-only, so IAUTI Platform is not published there. Install from git:
 
 ```ruby
-pod 'AppOps', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
-pod 'AppOps/Review', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
-pod 'AppOps/Sentry', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
-pod 'AppOps/UI', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
+pod 'IautiPlatform', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
+pod 'IautiPlatform/Review', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
+pod 'IautiPlatform/Sentry', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
+pod 'IautiPlatform/UI', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
 ```
 
-With CocoaPods every subspec lands in one `AppOps` module, so `import AppOps` is enough.
-With SPM, also `import AppOpsReview`, `import AppOpsSentry` and `import AppOpsUI`.
+With CocoaPods every subspec lands in one `IautiPlatform` module, so `import IautiPlatform` is enough.
+With SPM, also `import IautiPlatformReview`, `import IautiPlatformSentry` and `import IautiPlatformUI`.
 
-## Ready-made UI (AppOpsUI)
+## Ready-made UI (IautiPlatformUI)
 
 Optional. Skip it if you draw your own prompts: `ops.updates` and `ops.notices` give you
 everything, including `format` (spec §10) and `parseText` for formatted bodies.
 
 ```swift
-import AppOpsUI
+import IautiPlatformUI
 
 ContentView()
-  .appOpsUpdatePrompt(ops, strings: myStrings)  // UpdatePromptStrings: your translations
-  .appOpsNotices(ops)
+  .platformUpdatePrompt(ops, strings: myStrings)  // UpdatePromptStrings: your translations
+  .platformNotices(ops)
 ```
 
 - Plain text that can be dismissed uses the system alert.
 - Formatted text (`format: "markdown"`) uses a sheet with native rendering: bold, italic, links and
-  lists through `AttributedString`, no third-party code. `AppOpsText(body, format:)` is the same
+  lists through `AttributedString`, no third-party code. `PlatformText(body, format:)` is the same
   view for your own screens.
 - `required` and `block` cover the screen and cannot be dismissed. Notices that are not dismissible
   show as sheets that cannot be swiped away.
@@ -67,13 +67,13 @@ ContentView()
 ## Quick start (SwiftUI)
 
 ```swift
-import AppOps
-import AppOpsReview
+import IautiPlatform
+import IautiPlatformReview
 import SwiftUI
 
 @main
 struct SuitcaseApp: App {
-  @StateObject private var ops = AppOps(app: "suitcase")
+  @StateObject private var ops = IautiPlatform(app: "suitcase")
     .use(StaticConfig(url: URL(string: "https://cdn.example.com/suitcase.json")!))
     .use(ITunesLookup())
     .use(WebhookSink(url: URL(string: "https://example.com/feedback")!))
@@ -89,7 +89,7 @@ struct SuitcaseApp: App {
 }
 
 struct RootView: View {
-  @EnvironmentObject var ops: AppOps
+  @EnvironmentObject var ops: IautiPlatform
   @Environment(\.openURL) private var openURL
 
   var body: some View {
@@ -138,14 +138,14 @@ parallel), and, only when an update is due and a store source is installed, 1.5 
 store lookup. If the network fails, the cached manifest is used. With no manifest at all,
 nothing is shown (`reason: .noManifest`).
 
-`AppOps` is a `@MainActor` class. `ops.state` is readable synchronously. Observe it with
+`IautiPlatform` is a `@MainActor` class. `ops.state` is readable synchronously. Observe it with
 `ObservableObject` (SwiftUI), `ops.states()` (an `AsyncStream`) or `ops.onChange { … }`.
 
 ### Feedback form
 
 ```swift
 struct FeedbackForm: View {
-  @EnvironmentObject var ops: AppOps
+  @EnvironmentObject var ops: IautiPlatform
   @State private var message = ""
   @State private var email = ""
   @State private var preview: FeedbackReport?
@@ -221,10 +221,10 @@ ops.use(Plugin(name: "plan", facts: [{ ["plan": await Store.currentPlan()] }])) 
 | `BundledConfig(data:)`, `BundledConfig(resource:bundle:)` | config | A manifest inside the app. For offline apps, previews and tests. |
 | `WebhookSink(url:headers:name:acceptsAttachments:session:)` | feedback sink | POSTs each report as spec §11 JSON with `Idempotency-Key: <report id>`. 2xx is success (a `{"threadToken": "…"}` body is read). 408, 429 and 5xx are retried; other statuses give up. |
 | `ITunesLookup(bundleId:country:session:)` | store version | Reads `https://itunes.apple.com/lookup?bundleId=…`, so the SDK never asks for an update the store does not serve yet. Sends only the bundle id and country. |
-| `StoreKitReview()` (AppOpsReview) | review presenter | `AppStore.requestReview(in:)` on iOS 16+ / macOS 13+, `SKStoreReviewController` before that, nothing on tvOS. |
+| `StoreKitReview()` (IautiPlatformReview) | review presenter | `AppStore.requestReview(in:)` on iOS 16+ / macOS 13+, `SKStoreReviewController` before that, nothing on tvOS. |
 | `UserDefaultsStorage(suiteName:)` | storage | The default. Pass an app group suite to share state with extensions. |
 | `MemoryStorage()` | storage | In memory only. For tests and previews. |
-| `SentryPlugin(…)` (AppOpsSentry) | hooks, context, sink | See below. |
+| `SentryPlugin(…)` (IautiPlatformSentry) | hooks, context, sink | See below. |
 
 Rules for combining plugins:
 
@@ -238,8 +238,8 @@ Rules for combining plugins:
 ### Offline queue
 
 Reports wait on the device until their sinks accept them. A retryable failure
-(`AppOpsError.retryable`, a `URLError`, a timeout) waits 30 s, then 1, 2, 4 … minutes, up to 6 h,
-and gives up after 8 attempts for the primary. `AppOpsError.permanent` gives up at once.
+(`PlatformError.retryable`, a `URLError`, a timeout) waits 30 s, then 1, 2, 4 … minutes, up to 6 h,
+and gives up after 8 attempts for the primary. `PlatformError.permanent` gives up at once.
 The same report id goes with every attempt, so sinks must ignore repeats. Keep attachments small
 (a JPEG screenshot): the queue lives in the storage plugin, which is `UserDefaults` by default.
 
@@ -250,10 +250,10 @@ A plugin is a `Plugin` value, or any type with `asPlugin()`. Fill only the ports
 ### A config source
 
 ```swift
-import AppOps
+import IautiPlatform
 
 /// Reads the manifest from Firebase Remote Config, Supabase storage, anything async.
-struct RemoteConfigSource: ConfigSource, AppOpsPlugin {
+struct RemoteConfigSource: ConfigSource, PlatformPlugin {
   let fetch: @Sendable () async throws -> String?
 
   func load(info: AppInfo) async throws -> Data? {
@@ -268,9 +268,9 @@ struct RemoteConfigSource: ConfigSource, AppOpsPlugin {
 ### A feedback sink
 
 ```swift
-import AppOps
+import IautiPlatform
 
-struct LinearSink: FeedbackSink, AppOpsPlugin {
+struct LinearSink: FeedbackSink, PlatformPlugin {
   let name = "linear"
   let acceptsAttachments = false  // the SDK strips attachments for this sink
   let token: String
@@ -284,8 +284,8 @@ struct LinearSink: FeedbackSink, AppOpsPlugin {
     let (_, response) = try await URLSession.shared.data(for: request)
     switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
     case 200..<300: return SinkResult(threadToken: nil)
-    case 429, 500...: throw AppOpsError.retryable("busy")
-    default: throw AppOpsError.permanent("rejected")
+    case 429, 500...: throw PlatformError.retryable("busy")
+    default: throw PlatformError.permanent("rejected")
     }
   }
 
@@ -301,7 +301,7 @@ Hooks get ids and outcomes, never report text:
 ops.use(Plugin(name: "analytics", hooks: Hooks(
   onUpdateOutcome: { result in Analytics.track("update_outcome", ["outcome": result.outcome.rawValue]) },
   onReportSent: { event in Analytics.track("feedback_sent", ["sink": event.sink ?? ""]) },
-  onError: { event in Log.warning("appops \(event.stage): \(event.message)") }
+  onError: { event in Log.warning("platform \(event.stage): \(event.message)") }
 )))
 ```
 
@@ -310,11 +310,11 @@ Available: `onConfig`, `onUpdateOutcome`, `onReportQueued`, `onReportSent`, `onR
 
 ## Sentry
 
-`AppOpsSentry` does not depend on sentry-cocoa, so SPM never makes you resolve it. You pass three
+`IautiPlatformSentry` does not depend on sentry-cocoa, so SPM never makes you resolve it. You pass three
 closures that call your Sentry SDK:
 
 ```swift
-import AppOpsSentry
+import IautiPlatformSentry
 import Sentry
 
 ops.use(SentryPlugin(
@@ -324,7 +324,7 @@ ops.use(SentryPlugin(
 ))
 ```
 
-It tags every Sentry event with `appops.rule`, `appops.outcome` and `appops.manifest`, adds
+It tags every Sentry event with `platform.rule`, `platform.outcome` and `platform.manifest`, adds
 `sentry.event` (the last event id) to the report context (the user sees it in the preview), and,
 with `captureFeedback`, mirrors each report to Sentry User Feedback. Leave `captureFeedback` out
 to only tag and link. Check the exact Sentry calls against the sentry-cocoa version you use.
@@ -352,7 +352,7 @@ Override it when you know better:
 ```swift
 var info = AppInfo.current(app: "suitcase")
 info.installSource = "sideload"
-let ops = AppOps(app: "suitcase", info: info)
+let ops = IautiPlatform(app: "suitcase", info: info)
 ```
 
 ## Testing your app
@@ -360,7 +360,7 @@ let ops = AppOps(app: "suitcase", info: info)
 Use `MemoryStorage()` and `BundledConfig(data:)`, and pass a fixed clock:
 
 ```swift
-let ops = AppOps(app: "suitcase", info: AppInfo(app: "suitcase", version: "1.0.0"), now: { fixedDate })
+let ops = IautiPlatform(app: "suitcase", info: AppInfo(app: "suitcase", version: "1.0.0"), now: { fixedDate })
   .use(MemoryStorage())
   .use(BundledConfig(data: manifestJSON))
 await ops.start()

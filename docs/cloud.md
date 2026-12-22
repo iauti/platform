@@ -1,7 +1,7 @@
-# AppOps Cloud and `identify`
+# IAUTI Platform Cloud and `identify`
 
-`@appops/plugin-cloud` connects the SDK to an AppOps server with one public key: the hosted
-AppOps Cloud, or [your own copy](self-hosting.md). One plugin fills four ports:
+`@iauti/platform-cloud` connects the SDK to an IAUTI Platform server with one public key: the hosted
+IAUTI Platform Cloud, or [your own copy](self-hosting.md). One plugin fills four ports:
 
 | Port | Endpoint | What you get in the dashboard |
 |---|---|---|
@@ -11,13 +11,13 @@ AppOps Cloud, or [your own copy](self-hosting.md). One plugin fills four ports:
 | `presence` | `POST /v1/check-in` | Installs per version, who is behind, who you can reach |
 
 ```ts
-import { createAppOps, updates, notices, feedback, review } from '@appops/core'
-import { reactNativePlatform, storeReview } from '@appops/react-native'
-import { appOpsCloud } from '@appops/plugin-cloud'
+import { createPlatform, updates, notices, feedback, review } from '@iauti/platform'
+import { reactNativePlatform, storeReview } from '@iauti/platform-react-native'
+import { platformCloud } from '@iauti/platform-cloud'
 
-export const ops = createAppOps({ app: 'suitcase' })
+export const ops = createPlatform({ app: 'suitcase' })
   .use(reactNativePlatform())
-  .use(appOpsCloud({ key: 'aop_…' }))          // self-hosted: { key, host: 'https://…/functions/v1/appops-api' }
+  .use(platformCloud({ key: 'ipk_…' }))          // self-hosted: { key, host: 'https://…/functions/v1/platform-api' }
   .use(storeReview())
   .with(updates()).with(notices()).with(feedback()).with(review())
 ```
@@ -26,14 +26,14 @@ The key ships inside the app like a Sentry DSN. It can read that project's manif
 check-ins and reports; it cannot read anything back except the reply thread of a report the
 device itself sent (by its random thread token).
 
-Keep pieces elsewhere when you want: `appOpsCloud({ key, config: false })` and keep Firebase
+Keep pieces elsewhere when you want: `platformCloud({ key, config: false })` and keep Firebase
 Remote Config for the manifest, or `presence: false` to send no check-ins.
 
 ## Check-ins
 
 After `start()` and `refresh()`, the SDK sends a check-in when something changed (app version,
 build, OS, locale, the update outcome, the identity) or when the last one is older than 12 hours
-(`createAppOps({ presenceIntervalMs })`). It is one small POST, fire-and-forget: failures are
+(`createPlatform({ presenceIntervalMs })`). It is one small POST, fire-and-forget: failures are
 retried on the next start or refresh and never surface to the user.
 
 A check-in holds:
@@ -76,12 +76,13 @@ Mention them in your privacy policy, keep traits short and non-sensitive, and ca
 ## Swift and Kotlin
 
 `identify` and check-ins are in the TypeScript SDK first. The Swift and Kotlin SDKs get the same
-API (`identify`, `resetIdentity`, `checkIn`, a `PresenceSink` port and an `AppOpsCloud` plugin)
+API (`identify`, `resetIdentity`, `checkIn`, a `PresenceSink` port and a `PlatformCloud` plugin)
 next; until then, native apps can post the same JSON to `/v1/check-in` themselves.
 
 ## HTTP API
 
-All requests carry `x-appops-key: aop_…`. JSON in, JSON out.
+All requests carry `x-platform-key: ipk_…` (older SDKs send `x-appops-key`, and keys made
+before the rename start with `aop_`; both still work). JSON in, JSON out.
 
 | Method | Path | Body | Response |
 |---|---|---|---|

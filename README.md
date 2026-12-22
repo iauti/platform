@@ -1,16 +1,16 @@
-# AppOps
+# IAUTI Platform
 
 Decide which app versions may run, tell users about it, hear back from them, and ask for a
 review at the right moment. One SDK for React Native, iOS and Android, and **every backend
-piece is a plugin**: AppOps cloud, your own Supabase or Firebase, Sentry, a static file, a webhook.
+piece is a plugin**: IAUTI Platform cloud, your own Supabase or Firebase, Sentry, a static file, a webhook.
 
 ```ts
-import { createAppOps, reactNativePlatform, staticConfig, mailSink, storeReview,
-         updates, notices, feedback, review } from '@appops/react-native';
+import { createPlatform, reactNativePlatform, staticConfig, mailSink, storeReview,
+         updates, notices, feedback, review } from '@iauti/platform-react-native';
 
-export const ops = createAppOps({ app: 'suitcase' })
+export const ops = createPlatform({ app: 'suitcase' })
   .use(reactNativePlatform())
-  .use(staticConfig({ url: 'https://example.com/appops/suitcase.json' }))
+  .use(staticConfig({ url: 'https://example.com/platform/suitcase.json' }))
   .use(mailSink({ to: 'support@example.com' }))
   .use(storeReview())
   .with(updates()).with(notices()).with(feedback()).with(review());
@@ -32,20 +32,20 @@ await ops.review.moment('export_done');
 
 | Package | What |
 |---|---|
-| [`@appops/core`](sdks/js-core) | Pure TypeScript: evaluation, runtime, plugin API, built-in plugins. No dependencies. |
-| [`@appops/react-native`](sdks/react-native) | Platform plugin, store review, mail sink, React hooks. Works in Expo Go. |
-| [`@appops/plugin-cloud`](plugins/cloud) | AppOps Cloud or your self-hosted server: manifest, feedback, replies, install check-ins |
-| [`@appops/plugin-sentry`](plugins/sentry) | Tag Sentry events with rules, link reports to crashes, mirror feedback |
-| [`@appops/plugin-supabase`](plugins/supabase) | Manifest, reports, threads, board and screenshots in your Supabase project |
-| [`@appops/plugin-firebase`](plugins/firebase) | Remote Config manifest, Firestore reports, Storage screenshots |
-| [Swift package](sdks/apple) | `AppOps`, `AppOpsReview`, `AppOpsSentry`, `AppOpsUI` — SPM (root `Package.swift`), CocoaPods `:git` |
-| [Android](sdks/android) | `dev.appops:core`, `:android`, `:review`, `:sentry`, `:ui` |
+| [`@iauti/platform`](sdks/js-core) | Pure TypeScript: evaluation, runtime, plugin API, built-in plugins. No dependencies. |
+| [`@iauti/platform-react-native`](sdks/react-native) | Platform plugin, store review, mail sink, React hooks. Works in Expo Go. |
+| [`@iauti/platform-cloud`](plugins/cloud) | IAUTI Platform Cloud or your self-hosted server: manifest, feedback, replies, install check-ins |
+| [`@iauti/platform-sentry`](plugins/sentry) | Tag Sentry events with rules, link reports to crashes, mirror feedback |
+| [`@iauti/platform-supabase`](plugins/supabase) | Manifest, reports, threads, board and screenshots in your Supabase project |
+| [`@iauti/platform-firebase`](plugins/firebase) | Remote Config manifest, Firestore reports, Storage screenshots |
+| [Swift package](sdks/apple) | `IautiPlatform`, `IautiPlatformReview`, `IautiPlatformSentry`, `IautiPlatformUI` — SPM (root `Package.swift`), CocoaPods `:git` |
+| [Android](sdks/android) | `com.iautilabs.platform:core`, `:android`, `:review`, `:sentry`, `:ui` |
 
 ## Docs
 
 - [Concepts](docs/concepts.md): manifest, modules, plugins, outcomes, privacy
 - Integrate: [React Native / Expo](docs/react-native.md) · [iOS](docs/ios.md) · [Android](docs/android.md)
-- [Host the manifest](docs/hosting.md) · [AppOps Cloud and `identify`](docs/cloud.md) ·
+- [Host the manifest](docs/hosting.md) · [IAUTI Platform Cloud and `identify`](docs/cloud.md) ·
   [Self-host the server](docs/self-hosting.md) ([`server/`](server))
 - Plugins: [write your own](docs/plugins/writing-plugins.md) · [ports reference](docs/plugins/ports.md) ·
   [built-in](docs/plugins/builtin.md) · [Sentry](docs/plugins/sentry.md) · [Supabase](docs/plugins/supabase.md) ·

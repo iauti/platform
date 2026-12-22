@@ -4,7 +4,7 @@ A plugin is a plain object: a name, the plugin API version, and any of four thin
 fills, facts, report context, hooks. No base class, no registration step.
 
 ```ts
-import { definePlugin, retryable } from '@appops/core';
+import { definePlugin, retryable } from '@iauti/platform';
 
 export const myPlugin = definePlugin({
   name: 'my-plugin',              // shown in errors; also the sink name if it provides one
@@ -115,9 +115,9 @@ export function mixpanelHooks(mixpanel: { track(event: string, props?: object): 
   return definePlugin({
     name: 'mixpanel',
     hooks: {
-      onUpdateOutcome: (r) => mixpanel.track('appops_update', { outcome: r.outcome, rule: r.ruleId }),
-      onReportSent: (e) => e.primary && mixpanel.track('appops_feedback_sent'),
-      onReviewMoment: (e) => mixpanel.track('appops_review_moment', { moment: e.moment, shown: e.shown }),
+      onUpdateOutcome: (r) => mixpanel.track('platform_update', { outcome: r.outcome, rule: r.ruleId }),
+      onReportSent: (e) => e.primary && mixpanel.track('platform_feedback_sent'),
+      onReviewMoment: (e) => mixpanel.track('platform_review_moment', { moment: e.moment, shown: e.shown }),
     },
   });
 }
@@ -133,12 +133,12 @@ export function screenContext(getRoute: () => string) {
 
 ## Testing a plugin
 
-Run it in a real client with the in-memory pieces from `@appops/core`:
+Run it in a real client with the in-memory pieces from `@iauti/platform`:
 
 ```ts
-import { createAppOps, memoryPlatform, bundledConfig, feedback } from '@appops/core';
+import { createPlatform, memoryPlatform, bundledConfig, feedback } from '@iauti/platform';
 
-const ops = createAppOps({ app: 'test' })
+const ops = createPlatform({ app: 'test' })
   .use(memoryPlatform({ platform: 'ios', version: '1.0.0' }))
   .use(discordSink('https://…'))
   .with(feedback());
@@ -151,7 +151,7 @@ and the same report submitted twice does no harm.
 
 ## Publishing
 
-- Name it `appops-plugin-<thing>` (or `@you/appops-plugin-<thing>`), with `@appops/core` as a
+- Name it `platform-plugin-<thing>` (or `@you/platform-plugin-<thing>`), with `@iauti/platform` as a
   **peer** dependency.
 - Say which ports it provides and which vendor SDK versions you tested in the README.
 - `apiVersion` protects users: an SDK refuses a plugin built for a newer plugin API instead of

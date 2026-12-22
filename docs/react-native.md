@@ -1,6 +1,6 @@
 # React Native and Expo
 
-`@appops/react-native` is the TypeScript core plus a platform plugin and React hooks. It has no
+`@iauti/platform-react-native` is the TypeScript core plus a platform plugin and React hooks. It has no
 native code of its own: every device capability comes from an Expo module **if the app has it**,
 so it runs in Expo Go, dev clients and bare apps.
 
@@ -16,23 +16,23 @@ so it runs in Expo Go, dev clients and bare apps.
 ## Install
 
 ```bash
-npx expo install @appops/react-native expo-localization expo-store-review react-native-mmkv
+npx expo install @iauti/platform-react-native expo-localization expo-store-review react-native-mmkv
 # optional: expo-application react-native-view-shot expo-sensors
 ```
 
 ## Set up
 
 ```ts
-// src/appops.ts
+// src/platform.ts
 import { createMMKV } from 'react-native-mmkv';
 import {
-  createAppOps, reactNativePlatform, mmkvStorage, staticConfig, mailSink, storeReview,
+  createPlatform, reactNativePlatform, mmkvStorage, staticConfig, mailSink, storeReview,
   updates, notices, feedback, review,
-} from '@appops/react-native';
+} from '@iauti/platform-react-native';
 
-export const ops = createAppOps({ app: 'suitcase' })
-  .use(reactNativePlatform({ storage: mmkvStorage(createMMKV({ id: 'appops' })) }))
-  .use(staticConfig({ url: 'https://example.com/appops/{app}.json' }))
+export const ops = createPlatform({ app: 'suitcase' })
+  .use(reactNativePlatform({ storage: mmkvStorage(createMMKV({ id: 'iauti-platform' })) }))
+  .use(staticConfig({ url: 'https://example.com/platform/{app}.json' }))
   .use(mailSink({ to: 'support@example.com' }))
   .use(storeReview())
   .with(updates())
@@ -44,8 +44,8 @@ export const ops = createAppOps({ app: 'suitcase' })
 ```tsx
 // app/_layout.tsx
 import { AppState } from 'react-native';
-import { AppOpsProvider } from '@appops/react-native';
-import { ops } from '@/appops';
+import { PlatformProvider } from '@iauti/platform-react-native';
+import { ops } from '@/platform';
 
 void ops.start();
 AppState.addEventListener('change', (s) => {
@@ -54,11 +54,11 @@ AppState.addEventListener('change', (s) => {
 
 export default function Layout() {
   return (
-    <AppOpsProvider ops={ops}>
+    <PlatformProvider ops={ops}>
       <UpdateGate>
         <Stack />
       </UpdateGate>
-    </AppOpsProvider>
+    </PlatformProvider>
   );
 }
 ```
@@ -70,7 +70,7 @@ launches.
 ## Updates
 
 ```tsx
-import { useUpdate } from '@appops/react-native';
+import { useUpdate } from '@iauti/platform-react-native';
 
 function UpdateGate({ children }: { children: React.ReactNode }) {
   const update = useUpdate();
@@ -108,10 +108,10 @@ return notices.map((n) => <Banner key={n.id} {...text(n)} onDismiss={n.dismissib
 ## Feedback
 
 ```tsx
-import { useAppOps, useFeedbackConfig, useShakeToReport } from '@appops/react-native';
+import { usePlatform, useFeedbackConfig, useShakeToReport } from '@iauti/platform-react-native';
 
 function FeedbackScreen() {
-  const ops = useAppOps<typeof import('@/appops').ops>();
+  const ops = usePlatform<typeof import('@/platform').ops>();
   const config = useFeedbackConfig();
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState<FeedbackReport | null>(null);
@@ -150,5 +150,5 @@ ops.setFacts({ plan: entitlements.plan, documents: library.count });
 
 ## Testing
 
-Use `memoryPlatform()`, `bundledConfig(manifest)` and `memorySink()` from `@appops/core` to run
+Use `memoryPlatform()`, `bundledConfig(manifest)` and `memorySink()` from `@iauti/platform` to run
 the whole client in Jest or Vitest without a device.

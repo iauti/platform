@@ -1,6 +1,6 @@
 # Ports reference
 
-Types are from `@appops/core` (`src/plugin.ts`). Swift and Kotlin use the same names.
+Types are from `@iauti/platform` (`src/plugin.ts`). Swift and Kotlin use the same names.
 
 | Port (`provides.…`) | One or many | Used by | Built-in providers |
 |---|---|---|---|

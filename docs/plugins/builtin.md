@@ -1,6 +1,6 @@
 # Built-in plugins
 
-From `@appops/core` (also re-exported by `@appops/react-native`):
+From `@iauti/platform` (also re-exported by `@iauti/platform-react-native`):
 
 | Plugin | Provides | Notes |
 |---|---|---|
@@ -12,7 +12,7 @@ From `@appops/core` (also re-exported by `@appops/react-native`):
 | `memoryStorage()` | — | A `KeyValueStorage` in memory. |
 | `memorySink(name?)` | feedbackSink | Collects reports in `.reports`. |
 
-From `@appops/react-native`:
+From `@iauti/platform-react-native`:
 
 | Plugin | Provides | Notes |
 |---|---|---|

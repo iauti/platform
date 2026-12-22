@@ -56,11 +56,11 @@ and different rules sample different installs.
 3. **add report context** (shown to the user before sending);
 4. **listen to hooks** (`onUpdateOutcome`, `onReportSent`, …).
 
-Single ports take the **last** plugin that provides them, so you can put AppOps defaults first and
+Single ports take the **last** plugin that provides them, so you can put IAUTI Platform defaults first and
 override one piece later. Feedback sinks **add up**: the first is the primary (it decides
 "sent"), the others are mirrors, tried as well.
 
-A module that needs a port fails at `start()` with `AppOpsSetupError` if no plugin provides it
+A module that needs a port fails at `start()` with `PlatformSetupError` if no plugin provides it
 (`feedback()` without any sink). That is the only way `start()` rejects.
 
 ## Failing open
