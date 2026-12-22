@@ -19,6 +19,7 @@ export function Sidebar({ slug, projects, email, newCount, isAdmin = false }: Pr
     { href: base, label: 'Versions' },
     { href: `${base}/feedback`, label: 'Feedback', badge: newCount },
     { href: `${base}/rules`, label: 'Update rules' },
+    { href: `${base}/billing`, label: 'Billing' },
     { href: `${base}/settings`, label: 'Settings' },
   ];
   const active = (href: string) => (href === base ? path === base : path.startsWith(href));

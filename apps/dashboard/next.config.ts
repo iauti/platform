@@ -6,8 +6,8 @@ const nextConfig: NextConfig = {
   // The workspace pins TypeScript 7 (native, no JS API), which `next build` cannot drive.
   // Types are checked by `pnpm typecheck` (tsc) instead.
   typescript: { ignoreBuildErrors: true },
-  // The theme ships TypeScript source (no build step).
-  transpilePackages: ['@iauti/platform-theme'],
+  // The theme and the server modules ship TypeScript source (no build step).
+  transpilePackages: ['@iauti/platform-theme', '@iauti/platform-billing', '@iauti/platform-notifications', '@iauti/platform-mail'],
 };
 
 export default nextConfig;

@@ -92,9 +92,15 @@ importers:
       '@iauti/platform':
         specifier: workspace:*
         version: link:../../sdks/js-core
+      '@iauti/platform-billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@iauti/platform-editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@iauti/platform-notifications':
+        specifier: workspace:*
+        version: link:../../packages/notifications
       '@iauti/platform-theme':
         specifier: workspace:*
         version: link:../../packages/theme

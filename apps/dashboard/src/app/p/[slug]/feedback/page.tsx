@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Card, PageHeader, Pill, TabLinks, Table, table } from '@/components/ui';
+import { historyWindow } from '@iauti/platform-billing';
+import { Card, CardFoot, PageHeader, Pill, TabLinks, Table, table, textLink } from '@/components/ui';
 import { FilterBar } from '@/components/filter-bar';
 import { readFilters } from '@/lib/filters';
 import { ago, platformLabel } from '@/lib/format';
+import { accountFor } from '@/lib/account';
 import { projectBySlug } from '@/lib/projects';
 import { deviceOf, isStatus, kindTone, STATUSES } from '@/lib/reports';
 
@@ -15,14 +17,18 @@ export default async function Inbox({ params, searchParams }: { params: Promise<
   const status = isStatus(search.status) ? search.status : 'new';
   const filters = readFilters(search);
   const { supabase, project } = await projectBySlug(slug);
+  // The plan's history: Free shows the last 30 days, Pro a year.
+  const { entitlements } = await accountFor(supabase, project.account_id);
+  const since = historyWindow(entitlements, entitlements.historyDays).since.toISOString();
 
   const count = (s: string) =>
-    supabase.from('reports').select('id', { count: 'exact', head: true }).eq('project_id', project.id).eq('status', s);
+    supabase.from('reports').select('id', { count: 'exact', head: true }).eq('project_id', project.id).eq('status', s).gte('created_at', since);
   let list = supabase
     .from('reports')
     .select('id, kind, message, email, device, status, created_at')
     .eq('project_id', project.id)
     .eq('status', status)
+    .gte('created_at', since)
     .order('created_at', { ascending: false })
     .limit(200);
   if (filters.platform !== 'all') list = list.eq('device->>platform', filters.platform);
@@ -58,6 +64,10 @@ export default async function Inbox({ params, searchParams }: { params: Promise<
             );
           })}
         </Table>
+        <CardFoot>
+          Showing the last {entitlements.historyDays} days ({entitlements.planName} plan).
+          {entitlements.plan === 'free' ? <> Pro keeps a year: <Link href={`/p/${slug}/billing`} className={textLink}>see plans</Link>.</> : null}
+        </CardFoot>
       </Card>
     </>
   );

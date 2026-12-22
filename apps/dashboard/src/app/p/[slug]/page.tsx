@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
-import { Card, CardBody, CardFoot, Code, PageHeader, Pill, Stat, Table, buttonClass, table } from '@/components/ui';
+import { historyWindow } from '@iauti/platform-billing';
+import { Card, CardBody, CardFoot, Code, Notice, PageHeader, Pill, Stat, Table, buttonClass, table } from '@/components/ui';
 import { FilterBar } from '@/components/filter-bar';
 import { StackedArea } from '@/components/stacked-area';
 import { matchesPlatform, readFilters } from '@/lib/filters';
 import { ago, num, pct, platformLabel } from '@/lib/format';
+import { accountFor } from '@/lib/account';
 import { projectBySlug } from '@/lib/projects';
 import { stackByVersion } from '@/lib/series';
 import { compareVersions, latestByPlatform, manifestPlatforms } from '@/lib/versions';
@@ -14,10 +16,14 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function Versions({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Search }) {
   const { slug } = await params;
-  const filters = readFilters(await searchParams);
+  const asked = readFilters(await searchParams);
   const { supabase, project } = await projectBySlug(slug);
+  // The plan's history caps the range (Free: 30 days, so 90d shows 30).
+  const { entitlements } = await accountFor(supabase, project.account_id);
+  const history = historyWindow(entitlements, asked.days);
+  const filters = { ...asked, days: history.days };
   // The chart needs at least a week to show a shape; the tiles and table use the chosen range.
-  const chartDays = Math.max(filters.days, 7);
+  const chartDays = Math.min(Math.max(filters.days, 7), entitlements.historyDays);
 
   const [breakdownRes, dailyRes, manifestRes] = await Promise.all([
     supabase.rpc('version_breakdown', { p_project: project.id, p_days: filters.days }),
@@ -76,6 +82,11 @@ export default async function Versions({ params, searchParams }: { params: Promi
       <PageHeader title="Versions" description="Which app versions your installs run, and how many are behind.">
         <FilterBar base={`/p/${slug}`} filters={filters} />
       </PageHeader>
+      {history.clamped ? (
+        <Notice tone="info" className="mb-6">
+          The {entitlements.planName} plan keeps {entitlements.historyDays} days of history, so this shows the last {history.days} days. Pro keeps a year.
+        </Notice>
+      ) : null}
 
       <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-4">
         <Stat label={`Active installs (${filters.range})`} value={num(total)} sub={perPlatform || 'no check-ins yet'} />

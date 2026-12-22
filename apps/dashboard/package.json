@@ -13,7 +13,9 @@
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "5.3.0",
     "@iauti/platform": "workspace:*",
+    "@iauti/platform-billing": "workspace:*",
     "@iauti/platform-editor": "workspace:*",
+    "@iauti/platform-notifications": "workspace:*",
     "@iauti/platform-theme": "workspace:*",
     "@supabase/ssr": "catalog:",
     "@supabase/supabase-js": "catalog:",

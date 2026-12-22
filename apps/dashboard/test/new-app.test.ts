@@ -93,21 +93,49 @@ describe('createApp action', () => {
     getUser.mockReset().mockResolvedValue({ data: { user: { id: 'u1' } } });
   });
 
+  const db = (over: Record<string, { data: unknown; error: unknown }> = {}) =>
+    rpc.mockImplementation(async (fn: string) =>
+      over[fn] ?? {
+        my_account: { data: { id: 'a1', owner_id: 'u1', plan: 'free' }, error: null },
+        account_usage: { data: [{ apps: 0, active_installs: 0, extra_members: 0 }], error: null },
+        is_admin: { data: false, error: null },
+        create_app: { data: { id: 'p1', slug: 'suitcase', name: 'Suitcase', public_key: 'ipk_x', created_at: '' }, error: null },
+      }[fn] ?? { data: null, error: { message: `unexpected ${fn}` } },
+    );
+  const created = () => rpc.mock.calls.filter(([fn]) => fn === 'create_app');
+
   it('creates the project with the seeded manifest in one call', async () => {
-    rpc.mockResolvedValue({ data: { id: 'p1', slug: 'suitcase', name: 'Suitcase', public_key: 'ipk_x', created_at: '' }, error: null });
+    db();
     const r = await actions.createApp(suitcase());
     expect(r).toEqual({ ok: true, slug: 'suitcase', name: 'Suitcase', publicKey: 'ipk_x' });
-    expect(rpc).toHaveBeenCalledTimes(1);
-    const [fn, args] = rpc.mock.calls[0]!;
+    expect(created()).toHaveLength(1);
+    const [fn, args] = created()[0]!;
     expect(fn).toBe('create_app');
     expect(args.p_slug).toBe('suitcase');
     expect(args.p_name).toBe('Suitcase');
     expect(args.p_manifest.platforms.ios.latest).toBe('0.2.0');
   });
   it('maps a unique violation to "taken" on the slug field', async () => {
-    rpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "projects_slug_key"' } });
+    db({ create_app: { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "projects_slug_key"' } } });
     const r = await actions.createApp(suitcase());
     expect(r).toEqual({ ok: false, error: 'The slug “suitcase” is taken.', errors: { slug: 'Taken: pick another.' } });
+  });
+  it('a Free account that owns an app gets the plan message and no create_app call', async () => {
+    db({ account_usage: { data: [{ apps: 1, active_installs: 0, extra_members: 0 }], error: null } });
+    const r = await actions.createApp(suitcase());
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/Free plan includes 1 app/) });
+    expect(created()).toHaveLength(0);
+  });
+  it('Pro and platform admins are not limited', async () => {
+    db({ my_account: { data: { id: 'a1', owner_id: 'u1', plan: 'pro' }, error: null }, account_usage: { data: [{ apps: 9 }], error: null } });
+    expect(await actions.createApp(suitcase())).toMatchObject({ ok: true });
+    rpc.mockReset();
+    db({ is_admin: { data: true, error: null }, account_usage: { data: [{ apps: 9 }], error: null } });
+    expect(await actions.createApp(suitcase())).toMatchObject({ ok: true });
+  });
+  it('the database’s own limit (PT402) reads as the plan message', async () => {
+    db({ create_app: { data: null, error: { code: 'PT402', message: 'app_limit: the Free plan includes 1 app(s)' } } });
+    expect(await actions.createApp(suitcase())).toEqual({ ok: false, error: 'Your plan includes one app. Upgrade to Pro to add more.' });
   });
   it('does not call the database with invalid input or when signed out', async () => {
     expect(await actions.createApp({ ...suitcase(), slug: '' })).toMatchObject({ ok: false, errors: { slug: expect.any(String) } });

@@ -1,5 +1,8 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { canCreateApp } from '@iauti/platform-billing';
+import { myAccount } from '@/lib/account';
+import { appLimitMessage } from '@/lib/billing';
 import { supabaseServer } from '@/lib/supabase/server';
 import type { Json } from '@/lib/database.types';
 import { findApps as searchStores, lookupPlay, type FindResult, type StoreApp } from '@/lib/stores';
@@ -53,12 +56,18 @@ export async function createApp(input: NewAppInput): Promise<CreateResult> {
   if (Object.keys(errors).length) return { ok: false, error: 'Fix the highlighted fields.', errors };
   const supabase = await signedIn();
   if (!supabase) return { ok: false, error: 'Sign in again.' };
+  // A friendly answer before trying; the database refuses an app over the plan anyway (PT402).
+  const [{ entitlements, usage }, { data: isAdmin }] = await Promise.all([myAccount(supabase), supabase.rpc('is_admin')]);
+  const gate = isAdmin === true ? null : canCreateApp(entitlements, usage.apps);
+  if (gate && !gate.allowed) return { ok: false, error: gate.message };
   const { data, error } = await supabase.rpc('create_app', {
     p_slug: clean.slug,
     p_name: clean.name,
     p_manifest: seedManifest(clean) as Json,
   });
   if (error || !data) {
+    const limit = appLimitMessage(error);
+    if (limit) return { ok: false, error: limit };
     const taken = error?.code === '23505' || /duplicate|unique/i.test(error?.message ?? '');
     return taken
       ? { ok: false, error: `The slug “${clean.slug}” is taken.`, errors: { slug: 'Taken: pick another.' } }

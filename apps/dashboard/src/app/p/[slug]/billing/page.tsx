@@ -1,0 +1,111 @@
+import { PLANS, PLAN_IDS, type PlanLimits } from '@iauti/platform-billing';
+import type { Metadata } from 'next';
+import { Button, Card, CardBody, CardFoot, Notice, PageHeader, Pill, Table, hintClass, toneDot } from '@/components/ui';
+import { accountFor } from '@/lib/account';
+import { statusLine, usageRows } from '@/lib/billing';
+import { num } from '@/lib/format';
+import { projectBySlug } from '@/lib/projects';
+import { manageBilling, upgrade } from './actions';
+
+export const metadata: Metadata = { title: 'Billing' };
+
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function Billing({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Search }) {
+  const { slug } = await params;
+  const search = await searchParams;
+  const { supabase, project, user } = await projectBySlug(slug);
+  const { account, entitlements, usage } = await accountFor(supabase, project.account_id);
+  const isOwner = account?.owner_id === user.id;
+  const rows = usageRows(entitlements, usage);
+  const error = typeof search.error === 'string' ? search.error.slice(0, 200) : null;
+
+  return (
+    <>
+      <PageHeader title="Billing" description="Your plan, what it includes and what your apps use. Plans cover every app the account owns." />
+      <div className="space-y-6">
+        {search.checkout === 'success' ? <Notice tone="success">Thank you! Pro turns on as soon as Stripe confirms the payment, usually within seconds. Reload if it still says Free.</Notice> : null}
+        {search.checkout === 'cancelled' ? <Notice tone="info">Checkout was cancelled; nothing was charged.</Notice> : null}
+        {error ? <Notice tone="danger">{error}</Notice> : null}
+
+        <Card title="Plan" actions={<Pill tone={entitlements.plan === 'pro' ? 'accent' : 'neutral'}>{entitlements.planName}</Pill>}>
+          <CardBody className="space-y-4">
+            <p className="text-body text-ink">{statusLine(account)}</p>
+            {isOwner ? (
+              <div className="flex flex-wrap items-center gap-2.5">
+                {entitlements.plan === 'free' ? (
+                  <>
+                    <form action={upgrade}>
+                      <input type="hidden" name="slug" value={slug} />
+                      <input type="hidden" name="interval" value="month" />
+                      <Button type="submit">Upgrade to Pro, monthly</Button>
+                    </form>
+                    <form action={upgrade}>
+                      <input type="hidden" name="slug" value={slug} />
+                      <input type="hidden" name="interval" value="year" />
+                      <Button type="submit" variant="secondary">Pro, yearly</Button>
+                    </form>
+                  </>
+                ) : null}
+                {account?.stripe_customer_id ? (
+                  <form action={manageBilling}>
+                    <input type="hidden" name="slug" value={slug} />
+                    <Button type="submit" variant="secondary">Manage billing</Button>
+                  </form>
+                ) : null}
+              </div>
+            ) : (
+              <p className={hintClass}>Only the account owner can change the plan. This app belongs to their account.</p>
+            )}
+          </CardBody>
+          <CardFoot>Prices in EUR are shown in Stripe Checkout. Invoices, receipts, card and cancellation are in Manage billing.</CardFoot>
+        </Card>
+
+        <Card title="Usage">
+          <Table head={['', 'Used', 'Included']}>
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <td className="font-semibold text-ink">{r.label}</td>
+                <td className="w-full">
+                  <div className="flex items-center gap-3">
+                    <span className="whitespace-nowrap tabular-nums">{r.value}</span>
+                    {r.share !== null ? (
+                      <span aria-hidden className="h-1.5 w-full max-w-48 overflow-hidden rounded-full bg-track">
+                        <span className={`block h-full rounded-full ${r.level === 'over' ? toneDot.danger : r.level === 'near' ? toneDot.warn : toneDot.accent}`} style={{ width: `${Math.round(r.share * 100)}%` }} />
+                      </span>
+                    ) : null}
+                    {r.level !== 'ok' ? <Pill tone={r.level === 'over' ? 'danger' : 'warn'}>{r.level === 'over' ? 'over' : 'near limit'}</Pill> : null}
+                  </div>
+                </td>
+                <td className="whitespace-nowrap text-muted tabular-nums">{r.limit}</td>
+              </tr>
+            ))}
+          </Table>
+          <CardFoot>Monthly active installs are installs that checked in during the last 30 days, across all apps of the account. Over the limit nothing stops: the API keeps accepting check-ins and feedback.</CardFoot>
+        </Card>
+
+        <Card title="Plans">
+          <Table head={['', ...PLAN_IDS.map((id) => PLANS[id].name)]}>
+            {COMPARE.map((c) => (
+              <tr key={c.label}>
+                <td className="font-semibold text-ink">{c.label}</td>
+                {PLAN_IDS.map((id) => (
+                  <td key={id} className="whitespace-nowrap">{c.value(PLANS[id].limits)}</td>
+                ))}
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+const yes = (b: boolean) => (b ? 'Yes' : '–');
+const COMPARE: { label: string; value: (e: PlanLimits) => string }[] = [
+  { label: 'Apps', value: (e) => (e.apps === null ? 'Unlimited' : num(e.apps)) },
+  { label: 'Monthly active installs', value: (e) => `~${num(e.monthlyActiveInstalls)}` },
+  { label: 'Screenshots with feedback', value: (e) => yes(e.screenshots) },
+  { label: 'History', value: (e) => (e.historyDays >= 365 ? '1 year' : `${e.historyDays} days`) },
+  { label: 'Team members', value: (e) => yes(e.teamMembers) },
+];

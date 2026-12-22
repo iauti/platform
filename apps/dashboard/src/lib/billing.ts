@@ -1,0 +1,121 @@
+/**
+ * What the dashboard says about plans and limits. The decisions come from
+ * @iauti/platform-billing (the same functions the API enforces with); this file turns them into
+ * rows and messages, and talks to the billing edge function.
+ */
+import { PLANS, entitlements, installUsage, type Entitlements, type PlanId, type UsageLevel } from '@iauti/platform-billing';
+import { num } from './format';
+
+export interface AccountRow {
+  id: string;
+  owner_id: string;
+  plan: string;
+  subscription_status: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  stripe_customer_id: string | null;
+  price_lookup_key: string | null;
+}
+
+export interface Usage {
+  apps: number;
+  activeInstalls: number;
+  extraMembers: number;
+}
+
+export const usageFrom = (row: { apps?: number | null; active_installs?: number | null; extra_members?: number | null } | null | undefined): Usage => ({
+  apps: Number(row?.apps ?? 0),
+  activeInstalls: Number(row?.active_installs ?? 0),
+  extraMembers: Number(row?.extra_members ?? 0),
+});
+
+export interface UsageRow {
+  label: string;
+  value: string;
+  limit: string;
+  level: UsageLevel;
+  /** 0..1 for a bar; null for a yes/no feature. */
+  share: number | null;
+}
+
+/** The Billing page's table: what the plan includes and how much is used. */
+export function usageRows(e: Entitlements, u: Usage): UsageRow[] {
+  const installs = installUsage(e, u.activeInstalls);
+  const appsLevel: UsageLevel = e.apps !== null && u.apps > e.apps ? 'over' : e.apps !== null && u.apps >= e.apps ? 'near' : 'ok';
+  return [
+    { label: 'Apps', value: num(u.apps), limit: e.apps === null ? 'Unlimited' : num(e.apps), level: appsLevel, share: e.apps ? Math.min(u.apps / e.apps, 1) : null },
+    { label: 'Monthly active installs', value: num(installs.used), limit: num(installs.limit), level: installs.level, share: Math.min(installs.ratio, 1) },
+    { label: 'Screenshots with feedback', value: e.screenshots ? 'Included' : 'Not included', limit: '', level: 'ok', share: null },
+    { label: 'History', value: `${num(e.historyDays)} days`, limit: '', level: 'ok', share: null },
+    {
+      label: 'Team members',
+      value: e.teamMembers ? `${num(u.extraMembers)} besides the owner` : 'Owner only',
+      limit: '',
+      level: !e.teamMembers && u.extraMembers > 0 ? 'over' : 'ok',
+      share: null,
+    },
+  ];
+}
+
+/** The banner over every project page when installs near or pass the plan (soft: nothing stops). */
+export function installWarning(e: Entitlements, activeInstalls: number): { tone: 'warn' | 'danger'; text: string } | null {
+  const u = installUsage(e, activeInstalls);
+  if (u.level === 'ok') return null;
+  return u.level === 'over'
+    ? { tone: 'danger', text: `Your apps had ${num(u.used)} monthly active installs; ${e.planName} includes ${num(u.limit)}. Nothing stops, but please upgrade.` }
+    : { tone: 'warn', text: `Your apps had ${num(u.used)} of ${num(u.limit)} monthly active installs included in ${e.planName}.` };
+}
+
+export function statusLine(a: AccountRow | null): string {
+  if (!a) return 'Free plan.';
+  const plan = PLANS[a.plan as PlanId]?.name ?? 'Free';
+  const end = a.current_period_end ? new Date(a.current_period_end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null;
+  if (a.subscription_status === 'past_due') return `${plan}: the last payment failed. Stripe retries; update the card to keep ${plan}.`;
+  if (a.cancel_at_period_end && end) return `${plan} until ${end}, then Free.`;
+  if (a.subscription_status === 'trialing' && end) return `${plan} trial until ${end}.`;
+  if (a.plan === 'pro' && end) return `${plan}, renews ${end}.`;
+  if (a.plan === 'pro') return `${plan}.`;
+  return 'Free plan.';
+}
+
+export const entitlementsOf = (a: { plan: string } | null | undefined) => entitlements(a?.plan ?? 'free');
+
+/** A PT402 from create_app (the database's app limit) as the wizard's message. */
+export function appLimitMessage(error: { code?: string; message?: string } | null | undefined): string | null {
+  if (!error) return null;
+  if (error.code === 'PT402' || /app_limit/.test(error.message ?? '')) return 'Your plan includes one app. Upgrade to Pro to add more.';
+  return null;
+}
+
+export type BillingCall = { ok: true; url: string } | { ok: false; error: string };
+
+const ERRORS: Record<string, string> = {
+  'sign in first': 'Sign in again.',
+  'already on Pro: manage the subscription in the portal': 'You are on Pro already: use Manage billing.',
+  'no subscription yet: upgrade first': 'There is no subscription to manage yet.',
+  price_not_found: 'Billing is not set up yet (no Stripe price). Try again later.',
+  not_configured: 'Billing is not set up yet. Try again later.',
+};
+
+/** POST to the billing edge function as the signed-in user. */
+export async function callBilling(
+  route: 'checkout' | 'portal',
+  body: Record<string, unknown>,
+  { supabaseUrl, anonKey, accessToken, fetch: doFetch = fetch }: { supabaseUrl: string; anonKey: string; accessToken: string; fetch?: typeof fetch },
+): Promise<BillingCall> {
+  let res: Response;
+  try {
+    res = await doFetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/billing/${route}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${accessToken}`, apikey: anonKey, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    });
+  } catch {
+    return { ok: false, error: 'Could not reach billing. Try again.' };
+  }
+  const json = (await res.json().catch(() => ({}))) as { url?: unknown; error?: unknown };
+  if (res.ok && typeof json.url === 'string' && /^https:\/\//.test(json.url)) return { ok: true, url: json.url };
+  const code = typeof json.error === 'string' ? json.error : '';
+  return { ok: false, error: ERRORS[code] ?? 'Billing is unavailable right now. Try again.' };
+}

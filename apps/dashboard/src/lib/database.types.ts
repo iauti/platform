@@ -14,6 +14,50 @@ export type Database = {
   }
   ops: {
     Tables: {
+      accounts: {
+        Row: {
+          cancel_at_period_end: boolean
+          created_at: string
+          current_period_end: string | null
+          id: string
+          owner_id: string
+          plan: string
+          price_lookup_key: string | null
+          stripe_customer_id: string | null
+          stripe_event_at: string | null
+          stripe_subscription_id: string | null
+          subscription_status: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        // Written by service_role only (the billing webhook); members read.
+        Insert: { owner_id: string }
+        Update: { plan?: string }
+        Relationships: []
+      }
+      notification_preferences: {
+        Row: {
+          feedback: boolean
+          project_id: string
+          replies: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          feedback?: boolean
+          project_id: string
+          replies?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          feedback?: boolean
+          replies?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       installs: {
         Row: {
           app_version: string
@@ -226,6 +270,7 @@ export type Database = {
       }
       projects: {
         Row: {
+          account_id: string | null
           created_at: string
           id: string
           name: string
@@ -234,6 +279,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_id?: string | null
           created_at?: string
           id?: string
           name: string
@@ -241,6 +287,7 @@ export type Database = {
           slug: string
         }
         Update: {
+          account_id?: string | null
           created_at?: string
           id?: string
           name?: string
@@ -311,6 +358,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_usage: {
+        Args: { p_account: string }
+        Returns: { active_installs: number; apps: number; extra_members: number }[]
+      }
+      my_account: {
+        Args: never
+        Returns: Database["ops"]["Tables"]["accounts"]["Row"]
+      }
       admin_overview: {
         Args: never
         Returns: {

@@ -9,7 +9,7 @@ export const session = cache(async () => {
   // getClaims verifies the JWT locally (no round trip to Auth); the proxy has already refreshed it.
   const [{ data: auth }, projectsRes, adminRes] = await Promise.all([
     supabase.auth.getClaims(),
-    supabase.from('projects').select('id, slug, name, public_key, created_at').order('created_at'),
+    supabase.from('projects').select('id, slug, name, public_key, created_at, account_id').order('created_at'),
     supabase.rpc('is_admin'),
   ]);
   const claims = auth?.claims;

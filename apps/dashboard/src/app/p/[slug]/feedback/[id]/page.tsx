@@ -1,7 +1,10 @@
 import { Markdown } from '@iauti/platform-editor/markdown';
 import type { Metadata } from 'next';
+import { inHistory } from '@iauti/platform-billing';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BackLink, Card, CardBody, Pill, segmentedGroup, segmentedOption } from '@/components/ui';
+import { BackLink, Card, CardBody, EmptyState, Pill, buttonClass, segmentedGroup, segmentedOption } from '@/components/ui';
+import { accountFor } from '@/lib/account';
 import { dateTime, platformLabel } from '@/lib/format';
 import { projectBySlug } from '@/lib/projects';
 import { attachmentsOf, deviceOf, kindTone, STATUSES, storagePath } from '@/lib/reports';
@@ -22,6 +25,22 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
   if (reportRes.error) throw new Error(reportRes.error.message);
   const report = reportRes.data;
   if (!report) notFound();
+  const { entitlements } = await accountFor(supabase, project.account_id);
+  if (!inHistory(entitlements, report.created_at)) {
+    return (
+      <>
+        <BackLink href={`/p/${slug}/feedback`}>Feedback</BackLink>
+        <Card className="mt-4">
+          <EmptyState
+            title="Older than your plan’s history"
+            action={<Link href={`/p/${slug}/billing`} className={buttonClass('primary')}>See plans</Link>}
+          >
+            The {entitlements.planName} plan shows the last {entitlements.historyDays} days of feedback. This report is older; it is kept, and Pro shows a year.
+          </EmptyState>
+        </Card>
+      </>
+    );
+  }
 
   const device = deviceOf(report.device);
   const context = deviceOf(report.context);
