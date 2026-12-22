@@ -1,0 +1,31 @@
+{
+  "name": "@iauti/platform-harness",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Expo app that renders every UI surface and condition of @iauti/platform-react-native from fixed manifests: a visual conformance check, offline.",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo run:ios",
+    "prebuild": "expo prebuild --platform ios --clean",
+    "build:ios": "node scripts/build-ios.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@iauti/platform": "workspace:*",
+    "@iauti/platform-react-native": "workspace:*",
+    "expo": "~58.0.23",
+    "expo-status-bar": "~58.0.6",
+    "react": "catalog:",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-view-shot": "6.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
