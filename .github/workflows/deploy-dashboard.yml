@@ -1,0 +1,64 @@
+# Deploys the dashboard (apps/dashboard) to Vercel, only when run by hand:
+# Actions → Deploy dashboard → Run workflow, or `gh workflow run deploy-dashboard.yml`.
+#
+# Needs one repository secret, VERCEL_TOKEN (a Vercel token with access to the team).
+# The team and project ids below are not secret; they match .vercel/project.json.
+name: Deploy dashboard
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [production, preview]
+        default: production
+
+concurrency:
+  group: deploy-dashboard
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      VERCEL_ORG_ID: team_eniWX9yFy3di8ajWFRL0rVP3
+      VERCEL_PROJECT_ID: prj_w7vUQrKIzhBjU4JbxlqNtzrkl0Ln
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check the token is set
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Add the VERCEL_TOKEN repository secret first (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      # Vercel builds from the uploaded source with the project's settings (root directory
+      # apps/dashboard, its build command), exactly like a deploy from a laptop.
+      - name: Deploy
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          flag=""
+          if [ "${{ inputs.environment }}" = "production" ]; then flag="--prod"; fi
+          url=$(npx --yes vercel@latest deploy $flag --yes --token "$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check it answers
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" "${{ steps.deploy.outputs.url }}/login")
+          echo "GET /login → $code"
+          if [ "${{ inputs.environment }}" = "production" ] && [ "$code" != "200" ]; then exit 1; fi
