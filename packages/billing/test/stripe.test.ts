@@ -36,6 +36,7 @@ describe('stripe adapter', () => {
       success_url: 'https://d/s',
     });
     expect(form.has('customer')).toBe(false);
+    expect(form.has('customer_update[name]')).toBe(false);
   });
 
   it('reuses an existing customer instead of the email', async () => {
@@ -45,6 +46,10 @@ describe('stripe adapter', () => {
     const form = new URLSearchParams(calls[1]!.body);
     expect(form.get('customer')).toBe('cus_1');
     expect(form.has('customer_email')).toBe(false);
+    // tax_id_collection with an existing customer needs customer_update[name]
+    expect(form.get('tax_id_collection[enabled]')).toBe('true');
+    expect(form.get('customer_update[name]')).toBe('auto');
+    expect(form.get('customer_update[address]')).toBe('auto');
   });
 
   it('a missing price is a clear error', async () => {

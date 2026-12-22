@@ -69,6 +69,10 @@ export function stripeProvider(config: StripeConfig): PaymentProvider {
         'subscription_data[metadata][account_id]': r.accountId,
         customer: r.customerId ?? undefined,
         customer_email: r.customerId ? undefined : (r.email ?? undefined),
+        // Stripe refuses tax_id_collection with an existing customer unless Checkout may save
+        // the name (and the collected address) back to it: a returning customer would get a 400.
+        'customer_update[name]': r.customerId ? 'auto' : undefined,
+        'customer_update[address]': r.customerId ? 'auto' : undefined,
         allow_promotion_codes: true,
         billing_address_collection: 'auto',
         'tax_id_collection[enabled]': true,

@@ -52,6 +52,14 @@ describe('applyStripeEvent', () => {
     expect(store.accounts.get(ACCOUNT)?.subscriptionStatus).toBe('active');
   });
 
+  it('a subscription.created in the same second as the update that activated it does not undo it', async () => {
+    const store = setup();
+    await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'active', 1_766_400_000, 'evt_u')), store);
+    const late = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.created', 'incomplete', 1_766_400_000, 'evt_c')), store);
+    expect(late).toMatchObject({ status: 'applied', stale: true });
+    expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'pro', subscriptionStatus: 'active' });
+  });
+
   it('subscription.deleted goes back to Free', async () => {
     const store = setup();
     await applyStripeEvent(ev(checkoutCompleted), store);

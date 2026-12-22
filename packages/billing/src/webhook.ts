@@ -91,8 +91,19 @@ const isPaying = (status: unknown) => typeof status === 'string' && (PAID_STATUS
 const otherSubscription = (account: BillingAccount, sub: Obj) =>
   Boolean(account.stripeSubscriptionId) && account.stripeSubscriptionId !== str(sub.id);
 
-const isStale = (account: BillingAccount, event: ProviderEvent) =>
-  Boolean(account.stripeEventAt) && new Date(account.stripeEventAt!).getTime() > event.created * 1000;
+/**
+ * `created` has one-second resolution and Stripe often sends `subscription.created` (incomplete)
+ * and `subscription.updated` (active) in the same second, in either order. A `created` event is
+ * never newer than state already applied for the same subscription, so a tie counts as stale
+ * for it; otherwise a late `created` would put a paying account back on Free.
+ */
+const isStale = (account: BillingAccount, event: ProviderEvent) => {
+  if (!account.stripeEventAt) return false;
+  const applied = new Date(account.stripeEventAt).getTime();
+  const at = event.created * 1000;
+  const sameSubscription = account.stripeSubscriptionId === str(obj(event.data.object).id);
+  return event.type === 'customer.subscription.created' && sameSubscription ? applied >= at : applied > at;
+};
 
 export async function applyStripeEvent(
   event: ProviderEvent,
