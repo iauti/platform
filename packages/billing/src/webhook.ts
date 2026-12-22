@@ -3,8 +3,9 @@
  *
  *   checkout.session.completed      links the Stripe customer and subscription to the account
  *                                   (client_reference_id) and turns Pro on
- *   customer.subscription.created   plan, status, price, period end, cancel-at-period-end from
- *   customer.subscription.updated   the subscription; status decides the plan (planForSubscription)
+ *   customer.subscription.created   plan, status, price, period end, cancel-at-period-end (or a
+ *   customer.subscription.updated   `cancel_at` date) from the subscription; status decides the
+ *                                   plan (planForSubscription)
  *   customer.subscription.deleted   back to Free
  *   invoice.payment_failed          marks the subscription past_due and reports it (a mail goes out)
  *
@@ -62,15 +63,20 @@ export function subscriptionPatch(sub: Obj, overrides: LookupKeyOverrides = {}):
   // Pro is the only paid plan; a price outside the catalogue still counts as Pro.
   const paidPlan: PlanId = priceFor(catalogue)?.plan.id ?? 'pro';
   const status = isSubscriptionStatus(sub.status) ? sub.status : null;
+  // Newer API versions moved the period to the subscription item.
+  const periodEnd = iso(sub.current_period_end) ?? iso(item.current_period_end);
+  // Newer API versions (2025-03-31 on) cancel from the customer portal by setting `cancel_at`
+  // (the period end) and leave `cancel_at_period_end` false. Either way the plan ends then.
+  const cancelAt = status === 'canceled' ? null : iso(sub.cancel_at);
   return {
     plan: planForSubscription(status, paidPlan),
     stripeSubscriptionId: str(sub.id),
     stripeCustomerId: idOf(sub.customer),
     subscriptionStatus: status,
     priceLookupKey: catalogue,
-    // Newer API versions moved the period to the subscription item.
-    currentPeriodEnd: iso(sub.current_period_end) ?? iso(item.current_period_end),
-    cancelAtPeriodEnd: sub.cancel_at_period_end === true,
+    // A cancellation set for before the period ends is when access ends.
+    currentPeriodEnd: cancelAt && (!periodEnd || cancelAt < periodEnd) ? cancelAt : periodEnd,
+    cancelAtPeriodEnd: sub.cancel_at_period_end === true || cancelAt !== null,
   };
 }
 

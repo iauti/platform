@@ -34,6 +34,17 @@ describe('applyStripeEvent', () => {
     });
   });
 
+  it('a portal cancellation that sets cancel_at (API 2025-03-31 and later) counts as cancelling at period end', async () => {
+    const store = setup();
+    await applyStripeEvent(ev(checkoutCompleted), store);
+    // What the customer portal sends on 2026-03-25.dahlia: cancel_at = the period end, the flag stays false.
+    await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'active', 1_766_400_100, 'evt_portal', { cancel_at_period_end: false, cancel_at: 1_768_984_800 })), store);
+    expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'pro', cancelAtPeriodEnd: true, currentPeriodEnd: '2026-01-21T08:40:00.000Z' });
+    // Reactivating in the portal clears cancel_at again.
+    await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'active', 1_766_400_200, 'evt_reactivate', { cancel_at_period_end: false, cancel_at: null })), store);
+    expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'pro', cancelAtPeriodEnd: false, currentPeriodEnd: '2026-01-22T10:40:00.000Z' });
+  });
+
   it('finds the account by subscription metadata even before checkout.session.completed arrives', async () => {
     const store = setup();
     const out = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.created', 'active', 1_766_400_000)), store);
