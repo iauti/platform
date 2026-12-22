@@ -67,3 +67,14 @@ can create projects; to give someone access to an existing project, run
 
 Pull the repo and run `bootstrap.sh` again: it applies new migrations and redeploys the function.
 Migrations only add; they never drop your data.
+
+## Platform admins
+
+An admin counts as a member of every project and sees **All projects** (`/admin`): active installs,
+installs told to update, reachable installs, feedback and rules per project, plus every dashboard user.
+Admins are listed by email in `appops.admins` and apply once that email is confirmed (signing in by
+magic link confirms it). Add one with the SQL editor or `psql`:
+
+```sql
+insert into appops.admins (email) values ('you@example.com');
+```

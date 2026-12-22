@@ -1,0 +1,94 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { Card, Chip, PageHeader, Table, Tile, buttonGhost } from '@/components/ui';
+import { ago, num, pct } from '@/lib/format';
+import { session } from '@/lib/projects';
+
+export const metadata: Metadata = { title: 'Admin' };
+
+/** Platform admins only: every project on this instance and everyone who signed in. */
+export default async function Admin() {
+  const { supabase, user, isAdmin } = await session();
+  if (!isAdmin) notFound();
+
+  const [overviewRes, usersRes] = await Promise.all([supabase.rpc('admin_overview'), supabase.rpc('admin_users')]);
+  const error = overviewRes.error ?? usersRes.error;
+  if (error) throw new Error(error.message);
+  const projects = overviewRes.data ?? [];
+  const users = usersRes.data ?? [];
+
+  const sum = (f: (p: (typeof projects)[number]) => number) => projects.reduce((s, p) => s + Number(f(p)), 0);
+  const active30 = sum((p) => p.active_30d);
+  const outdated = sum((p) => p.outdated_required) + sum((p) => p.outdated_recommended);
+
+  return (
+    <main className="min-w-0 px-4 py-6 md:px-8">
+      <div className="mx-auto max-w-6xl">
+        <PageHeader title="All projects" description="Everything on this AppOps instance. Only platform admins see this page.">
+          <Link href="/new" className={buttonGhost}>New project</Link>
+          <form action="/auth/signout" method="post"><button className={buttonGhost}>Sign out</button></form>
+        </PageHeader>
+
+        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
+          <Tile label="Projects" value={num(projects.length)} sub={`${num(users.length)} dashboard users`} />
+          <Tile label="Active installs (7d)" value={num(sum((p) => p.active_7d))} sub={`${num(sum((p) => p.active_1d))} today`} />
+          <Tile label="Active installs (30d)" value={num(active30)} sub={`${num(sum((p) => p.installs))} ever`} />
+          <Tile
+            label="Told to update (30d)"
+            value={num(outdated)}
+            sub={`${pct(outdated, active30)} of active`}
+            tone={sum((p) => p.outdated_required) > 0 ? 'bad' : outdated > 0 ? 'warn' : 'default'}
+          />
+          <Tile label="New feedback" value={num(sum((p) => p.reports_new))} sub={`${num(sum((p) => p.reports_7d))} this week`} tone={sum((p) => p.reports_new) > 0 ? 'warn' : 'default'} />
+        </div>
+
+        <Card title="Projects" className="mb-6">
+          <Table
+            head={['Project', 'Active 1d / 7d / 30d', 'Must update', 'Should update', 'Reachable', 'Last check-in', 'Feedback new / total', 'Rules', 'Members']}
+            empty="No projects yet."
+          >
+            {projects.map((p) => (
+              <tr key={p.project_id}>
+                <td>
+                  <Link href={`/p/${p.slug}`} className="font-medium text-accent hover:underline">{p.name}</Link>
+                  <div className="font-mono text-xs text-gray-500">{p.slug}</div>
+                </td>
+                <td className="tabular-nums">{num(p.active_1d)} / {num(p.active_7d)} / {num(p.active_30d)}</td>
+                <td className="tabular-nums">{p.outdated_required ? <Chip tone="red">{num(p.outdated_required)}</Chip> : '–'}</td>
+                <td className="tabular-nums">{p.outdated_recommended ? <Chip tone="amber">{num(p.outdated_recommended)}</Chip> : '–'}</td>
+                <td className="tabular-nums" title="Installs with a user id / with a push token">{num(p.identified)} / {num(p.with_push)}</td>
+                <td className="whitespace-nowrap text-gray-600">{ago(p.last_check_in)}</td>
+                <td className="tabular-nums">
+                  <Link href={`/p/${p.slug}/feedback`} className="hover:underline">
+                    {p.reports_new ? <Chip tone="accent">{num(p.reports_new)}</Chip> : '0'} / {num(p.reports)}
+                  </Link>
+                  {p.last_report ? <div className="text-xs text-gray-500">{ago(p.last_report)}</div> : null}
+                </td>
+                <td className="whitespace-nowrap text-gray-600">
+                  r{p.manifest_revision ?? '–'}
+                  <div className="text-xs text-gray-500">{ago(p.manifest_published)}</div>
+                </td>
+                <td className="tabular-nums">{num(p.members)}</td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+
+        <Card title="Dashboard users">
+          <Table head={['Email', 'Role', 'Projects', 'Signed up', 'Last sign-in']} empty="Nobody has signed in yet.">
+            {users.map((u) => (
+              <tr key={u.user_id}>
+                <td>{u.email}{u.email === user.email ? <span className="ml-1 text-xs text-gray-500">(you)</span> : null}</td>
+                <td>{u.is_admin ? <Chip tone="accent">admin</Chip> : <Chip>user</Chip>}</td>
+                <td className="text-gray-600">{u.projects.length ? u.projects.join(', ') : '–'}</td>
+                <td className="whitespace-nowrap text-gray-600">{ago(u.created_at)}</td>
+                <td className="whitespace-nowrap text-gray-600">{ago(u.last_sign_in_at)}</td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      </div>
+    </main>
+  );
+}

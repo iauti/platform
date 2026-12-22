@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { supabaseServer } from './supabase/server';
 
-/** The signed-in user and the projects they are a member of (RLS returns only those). */
+/** The signed-in user, whether they are a platform admin, and the projects they can open (RLS decides). */
 export const session = cache(async () => {
   const supabase = await supabaseServer();
   const { data } = await supabase.auth.getUser();
@@ -13,7 +13,9 @@ export const session = cache(async () => {
     .select('id, slug, name, public_key, created_at')
     .order('created_at');
   if (error) throw new Error(`Could not load projects: ${error.message}`);
-  return { supabase, user: data.user, projects: projects ?? [] };
+  // Platform admins count as members of every project, so `projects` above is all of them.
+  const { data: isAdmin } = await supabase.rpc('is_admin');
+  return { supabase, user: data.user, projects: projects ?? [], isAdmin: isAdmin === true };
 });
 
 export const projectBySlug = cache(async (slug: string) => {

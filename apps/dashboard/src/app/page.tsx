@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation';
 import { session } from '@/lib/projects';
 
-/** Signed in: open the first project, or ask to create one. */
+/** Signed in: admins land on the overview; others open their first project or create one. */
 export default async function Home() {
-  const { projects } = await session();
+  const { projects, isAdmin } = await session();
   const first = projects[0];
-  redirect(first ? `/p/${first.slug}` : '/new');
+  redirect(isAdmin ? '/admin' : first ? `/p/${first.slug}` : '/new');
 }

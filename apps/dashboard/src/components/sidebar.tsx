@@ -7,9 +7,10 @@ interface Props {
   projects: { slug: string; name: string }[];
   email: string;
   newCount: number;
+  isAdmin?: boolean;
 }
 
-export function Sidebar({ slug, projects, email, newCount }: Props) {
+export function Sidebar({ slug, projects, email, newCount, isAdmin = false }: Props) {
   const path = usePathname();
   const router = useRouter();
   const base = `/p/${slug}`;
@@ -17,6 +18,7 @@ export function Sidebar({ slug, projects, email, newCount }: Props) {
     { title: 'Observe', items: [{ href: base, label: 'Versions' }, { href: `${base}/feedback`, label: 'Feedback', badge: newCount }] },
     { title: 'Ship', items: [{ href: `${base}/rules`, label: 'Update rules' }] },
     { title: 'Project', items: [{ href: `${base}/settings`, label: 'Settings' }] },
+    ...(isAdmin ? [{ title: 'Admin', items: [{ href: '/admin', label: 'All projects' }] }] : []),
   ];
   const active = (href: string) => (href === base ? path === base : path.startsWith(href));
 

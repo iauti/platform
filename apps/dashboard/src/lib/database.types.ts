@@ -311,6 +311,43 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_overview: {
+        Args: never
+        Returns: {
+          active_1d: number
+          active_30d: number
+          active_7d: number
+          created_at: string
+          identified: number
+          installs: number
+          last_check_in: string | null
+          last_report: string | null
+          manifest_published: string | null
+          manifest_revision: number | null
+          members: number
+          name: string
+          outdated_recommended: number
+          outdated_required: number
+          project_id: string
+          reports: number
+          reports_7d: number
+          reports_new: number
+          slug: string
+          with_push: number
+        }[]
+      }
+      admin_users: {
+        Args: never
+        Returns: {
+          created_at: string
+          email: string
+          is_admin: boolean
+          last_sign_in_at: string | null
+          projects: string[]
+          user_id: string
+        }[]
+      }
+      is_admin: { Args: never; Returns: boolean }
       create_project: {
         Args: { p_name: string; p_slug: string }
         Returns: {
