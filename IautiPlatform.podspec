@@ -13,10 +13,10 @@ Pod::Spec.new do |s|
     notices to show, how feedback is collected and when to ask for a review. Plugins choose
     where the manifest comes from and where feedback goes. No third-party dependencies.
   DESC
-  s.homepage     = 'https://github.com/gugell/app-ops'
+  s.homepage     = 'https://github.com/iauti/platform'
   s.license      = { :type => 'MIT', :file => 'LICENSE' }
   s.author       = 'IAUTI Labs'
-  s.source       = { :git => 'https://github.com/gugell/app-ops.git', :tag => "v#{s.version}" }
+  s.source       = { :git => 'https://github.com/iauti/platform.git', :tag => "v#{s.version}" }
 
   s.swift_versions = ['6.0']
   s.ios.deployment_target  = '15.0'

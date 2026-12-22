@@ -24,7 +24,7 @@ The artifacts are **not published yet**. Use a composite build or `mavenLocal` f
 Composite build, in your app's `settings.gradle.kts`:
 
 ```kotlin
-includeBuild("../app-ops/sdks/android")
+includeBuild("../platform/sdks/android")
 ```
 
 Or publish locally once (`cd sdks/android && ./gradlew publishToMavenLocal`) and add `mavenLocal()`

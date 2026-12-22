@@ -20,7 +20,7 @@ subprojects {
                     pom {
                         name.set("IAUTI Platform ${project.name}")
                         description.set(project.description ?: "IAUTI Platform SDK for Android and the JVM")
-                        url.set("https://github.com/gugell/app-ops")
+                        url.set("https://github.com/iauti/platform")
                         licenses {
                             license {
                                 name.set("MIT License")
@@ -34,8 +34,8 @@ subprojects {
                             }
                         }
                         scm {
-                            url.set("https://github.com/gugell/app-ops")
-                            connection.set("scm:git:https://github.com/gugell/app-ops.git")
+                            url.set("https://github.com/iauti/platform")
+                            connection.set("scm:git:https://github.com/iauti/platform.git")
                         }
                     }
                 }

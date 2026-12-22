@@ -14,19 +14,19 @@ in `spec/conformance`.
 In Xcode: **File → Add Package Dependencies…** and enter the repository URL:
 
 ```
-https://github.com/gugell/app-ops
+https://github.com/iauti/platform
 ```
 
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/gugell/app-ops", from: "0.1.0"),
+.package(url: "https://github.com/iauti/platform", from: "0.1.0"),
 // …
 .target(name: "MyApp", dependencies: [
-  .product(name: "IautiPlatform", package: "app-ops"),
-  .product(name: "IautiPlatformReview", package: "app-ops"),  // StoreKit review prompt
-  .product(name: "IautiPlatformSentry", package: "app-ops"),  // optional Sentry glue
-  .product(name: "IautiPlatformUI", package: "app-ops"),      // optional ready-made SwiftUI prompts
+  .product(name: "IautiPlatform", package: "platform"),
+  .product(name: "IautiPlatformReview", package: "platform"),  // StoreKit review prompt
+  .product(name: "IautiPlatformSentry", package: "platform"),  // optional Sentry glue
+  .product(name: "IautiPlatformUI", package: "platform"),      // optional ready-made SwiftUI prompts
 ]),
 ```
 
@@ -35,10 +35,10 @@ Or in `Package.swift`:
 CocoaPods trunk is read-only, so IAUTI Platform is not published there. Install from git:
 
 ```ruby
-pod 'IautiPlatform', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
-pod 'IautiPlatform/Review', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
-pod 'IautiPlatform/Sentry', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
-pod 'IautiPlatform/UI', :git => 'https://github.com/gugell/app-ops.git', :tag => 'v0.1.0'
+pod 'IautiPlatform', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.1.0'
+pod 'IautiPlatform/Review', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.1.0'
+pod 'IautiPlatform/Sentry', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.1.0'
+pod 'IautiPlatform/UI', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.1.0'
 ```
 
 With CocoaPods every subspec lands in one `IautiPlatform` module, so `import IautiPlatform` is enough.

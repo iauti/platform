@@ -43,13 +43,13 @@
     "vitest": "catalog:",
     "@types/node": "catalog:"
   },
-  "homepage": "https://github.com/gugell/app-ops#readme",
+  "homepage": "https://github.com/iauti/platform#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gugell/app-ops.git",
+    "url": "git+https://github.com/iauti/platform.git",
     "directory": "sdks/js-core"
   },
   "bugs": {
-    "url": "https://github.com/gugell/app-ops/issues"
+    "url": "https://github.com/iauti/platform/issues"
   }
 }

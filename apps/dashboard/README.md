@@ -54,7 +54,7 @@ platform is the manifest's `platforms.<p>.latest`, or the newest version seen wh
 
 ## Deploy on Vercel
 
-1. New project → import `gugell/app-ops`, **Root Directory** `apps/dashboard`. Vercel detects Next.js
+1. New project → import `iauti/platform`, **Root Directory** `apps/dashboard`. Vercel detects Next.js
    and pnpm from the workspace (install runs at the repo root).
 2. Add both `NEXT_PUBLIC_SUPABASE_*` variables for Production and Preview.
 3. Deploy, then add `https://<your-domain>/**` to Supabase Auth redirect URLs and set the Site URL.
