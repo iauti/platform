@@ -1,0 +1,24 @@
+{
+  "name": "@iauti/platform-notifications",
+  "version": "0.1.0",
+  "private": true,
+  "description": "IAUTI Platform notifications: domain events → per-recipient channel decisions (email now, a seam for push, webhooks and Slack) over the Mailer port, with preferences and a rpc-backed directory.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@iauti/platform-mail": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

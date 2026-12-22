@@ -1,0 +1,61 @@
+/**
+ * Event + audience → deliveries: who gets what on which channel. Pure. Email is the only
+ * channel today; `channelsFor` is the seam where push, webhooks or Slack join (a channel id,
+ * a preference, an adapter implementing Channel).
+ */
+import type { MailMessage, TemplateId } from '@iauti/platform-mail';
+import type { AccountAudience, ProjectAudience, Recipient } from './directory';
+import { TOPIC_OF, type DomainEvent, type Topic } from './events';
+
+export type ChannelId = 'email';
+
+export interface Delivery {
+  channel: ChannelId;
+  recipient: Recipient;
+  /** Rendered by the channel: for email, a Mailer template and its params. */
+  message: { template: TemplateId; params: MailMessage['params'] };
+  topic: Topic;
+}
+
+export interface Audience {
+  project?: ProjectAudience | null;
+  account?: AccountAudience | null;
+}
+
+/** Channels a recipient gets a topic on. Member topics follow preferences; billing and usage always go. */
+export function channelsFor(topic: Topic, recipient: Recipient): ChannelId[] {
+  if (topic === 'feedback') return recipient.preferences.feedback ? ['email'] : [];
+  if (topic === 'replies') return recipient.preferences.replies ? ['email'] : [];
+  return ['email'];
+}
+
+const link = (base: string, path: string) => new URL(path, base.endsWith('/') ? base : `${base}/`).toString();
+
+export function decide(event: DomainEvent, audience: Audience, { dashboardUrl }: { dashboardUrl: string }): Delivery[] {
+  const topic = TOPIC_OF[event.type];
+  const fan = (recipients: Recipient[], message: Delivery['message']) =>
+    recipients.flatMap((recipient) => channelsFor(topic, recipient).map((channel) => ({ channel, recipient, message, topic })));
+
+  switch (event.type) {
+    case 'feedback.received':
+    case 'thread.replied': {
+      const p = audience.project;
+      if (!p) return [];
+      const reportUrl = link(dashboardUrl, `p/${encodeURIComponent(p.slug)}/feedback/${encodeURIComponent(event.reportId)}`);
+      const settingsUrl = link(dashboardUrl, `p/${encodeURIComponent(p.slug)}/settings#notifications`);
+      return event.type === 'feedback.received'
+        ? fan(p.members, { template: 'feedback-received', params: { projectName: p.name, kind: event.kind, reportUrl, settingsUrl } })
+        : fan(p.members, { template: 'thread-replied', params: { projectName: p.name, reportUrl, settingsUrl } });
+    }
+    case 'billing.plan_changed':
+    case 'billing.payment_failed':
+    case 'usage.near_limit': {
+      const a = audience.account;
+      if (!a?.owner) return [];
+      const billingUrl = link(dashboardUrl, a.projectSlug ? `p/${encodeURIComponent(a.projectSlug)}/billing` : '');
+      if (event.type === 'billing.plan_changed') return fan([a.owner], { template: 'plan-changed', params: { fromPlan: event.fromPlan, toPlan: event.toPlan, billingUrl } });
+      if (event.type === 'billing.payment_failed') return fan([a.owner], { template: 'payment-failed', params: { billingUrl } });
+      return fan([a.owner], { template: 'usage-near-limit', params: { used: event.used, limit: event.limit, level: event.level, planName: event.planName, billingUrl } });
+    }
+  }
+}
