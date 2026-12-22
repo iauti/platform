@@ -4,7 +4,7 @@
 //
 //   GET  /v1/manifest              the live manifest (ETag / If-None-Match → 304)
 //   POST /v1/check-in              a PresenceSnapshot from the SDK → 204
-//   POST /v1/reports               { report, installId? } → { threadToken }
+//   POST /v1/reports               { report, installId? } → { threadToken, attachmentsDropped? }
 //   GET  /v1/threads/:token        messages of one report thread
 //   POST /v1/threads/:token        { body } → 204
 //
@@ -12,10 +12,19 @@
 // stored; POSTs count against fixed hourly windows per key, install / thread and client IP and
 // answer 429 with `retry-after` when one is full.
 //
+// Plans (packages/billing): on Free a report is stored without its screenshots (201 with
+// `attachmentsDropped: n`); on Pro they are stored. Over the monthly-install limit nothing is
+// refused (a soft limit the dashboard shows).
+// Notifications (packages/notifications): a new report and a user's reply notify the project's
+// members after the write succeeded, in the background (EdgeRuntime.waitUntil); a mail failure
+// never changes the response.
+//
 // All data goes through the ops_api SQL functions with the service role. The schema is
 // exposed to PostgREST, but only service_role may execute its functions.
 // Never logs report text, traits or tokens.
-import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
+import { entitlements, feedbackAttachments, type RpcClient } from '../_shared/billing/index.ts';
+import { dispatch } from '../_shared/notifications/index.ts';
+import { notifierFor, serviceClient, waitUntil } from '../_shared/server.ts';
 import { manifestHeaders, notModified } from './manifest-cache.ts';
 import {
   LimitError,
@@ -33,10 +42,9 @@ import {
   type Route,
 } from './limits.ts';
 
-const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
-  auth: { persistSession: false },
-});
+const supabase = serviceClient();
 const api = supabase.schema('ops_api');
+const notifier = notifierFor(api as unknown as RpcClient);
 // The bucket name predates the rename to IAUTI Platform (buckets cannot be renamed).
 const storage = supabase.storage.from('appops-attachments');
 
@@ -105,10 +113,11 @@ async function rateLimit(req: Request, route: Route, key: string, who: { install
   if (retryAfter) throw new HttpError(429, 'too many requests, try again later', { 'retry-after': String(retryAfter) });
 }
 
-async function projectFor(key: string): Promise<string> {
-  const id = await rpc<string | null>('project_for', { p_key: key });
-  if (!id) throw new HttpError(401, 'unknown key');
-  return id;
+async function projectPlan(key: string): Promise<{ projectId: string; plan: string }> {
+  const rows = await rpc<{ project_id: string; plan: string }[] | null>('project_plan', { p_key: key });
+  const row = rows?.[0];
+  if (!row) throw new HttpError(401, 'unknown key');
+  return { projectId: row.project_id, plan: row.plan };
 }
 
 function decodeBase64(data: string): Uint8Array {
@@ -188,10 +197,19 @@ async function route(req: Request): Promise<Response> {
     validateReport(report);
     const installId = typeof body.installId === 'string' && ID.test(body.installId) ? body.installId : null;
     await rateLimit(req, 'report', key, { install: installId });
-    const projectId = await projectFor(key);
-    const attachments = await storeAttachments(projectId, report.id, report.attachments);
-    const token = await rpc<string>('submit_report', { p_key: key, p_report: { ...report, attachments }, p_install: installId });
-    return json(201, { threadToken: token });
+    const { projectId, plan } = await projectPlan(key);
+    const allowed = feedbackAttachments(entitlements(plan), report.attachments as unknown[]);
+    const attachments = await storeAttachments(projectId, report.id, allowed.keep);
+    const stored = await rpc<{ token: string; created: boolean }>('submit_report_v2', {
+      p_key: key,
+      p_report: { ...report, attachments },
+      p_install: installId,
+    });
+    // A retried report id is not new feedback.
+    if (stored.created) {
+      dispatch(notifier, { type: 'feedback.received', projectId, reportId: report.id, kind: typeof report.kind === 'string' ? report.kind : 'bug' }, waitUntil);
+    }
+    return json(201, allowed.dropped ? { threadToken: stored.token, attachmentsDropped: allowed.dropped } : { threadToken: stored.token });
   }
 
   const thread = path.match(/^\/v1\/threads\/([0-9a-f]{48})$/);
@@ -210,7 +228,8 @@ async function route(req: Request): Promise<Response> {
       if (typeof body.body !== 'string' || !body.body.trim()) return fail(400, 'body');
       if (body.body.length > MAX_MESSAGE) return fail(413, `body is longer than ${MAX_MESSAGE} characters`);
       await rateLimit(req, 'reply', key, { token });
-      await rpc('thread_reply', { p_key: key, p_token: token, p_body: body.body });
+      const on = await rpc<{ project_id: string; report_id: string }>('thread_reply_v2', { p_key: key, p_token: token, p_body: body.body });
+      dispatch(notifier, { type: 'thread.replied', projectId: on.project_id, reportId: on.report_id }, waitUntil);
       return empty(204);
     }
   }

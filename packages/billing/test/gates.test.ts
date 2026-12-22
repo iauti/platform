@@ -4,6 +4,7 @@ import {
   canAddMember,
   canAttachScreenshots,
   canCreateApp,
+  feedbackAttachments,
   catalogueKeyFor,
   entitlements,
   historyWindow,
@@ -59,6 +60,11 @@ describe('gates', () => {
   it('screenshots: Pro only', () => {
     expect(canAttachScreenshots(free)).toMatchObject({ allowed: false, reason: 'screenshots' });
     expect(canAttachScreenshots(pro)).toEqual({ allowed: true });
+  });
+  it('feedback attachments: Free keeps the report and drops them', () => {
+    expect(feedbackAttachments(free, [1, 2])).toEqual({ keep: [], dropped: 2 });
+    expect(feedbackAttachments(pro, [1, 2])).toEqual({ keep: [1, 2], dropped: 0 });
+    expect(feedbackAttachments(free, undefined)).toEqual({ keep: [], dropped: 0 });
   });
   it('team members: Free has the owner only', () => {
     expect(canAddMember(free, 0)).toEqual({ allowed: true });

@@ -80,3 +80,13 @@ export function installUsage(e: Entitlements, activeInstalls: number) {
   const level: UsageLevel = ratio > 1 ? 'over' : ratio >= NEAR_LIMIT ? 'near' : 'ok';
   return { used, limit, ratio, level };
 }
+
+/**
+ * Feedback attachments under the plan. Pro keeps them. Free keeps the report and drops every
+ * attachment (a 403 would make the SDK drop or retry the whole report, and the text is what
+ * matters); the API says how many it dropped.
+ */
+export function feedbackAttachments<T>(e: Entitlements, attachments: readonly T[] | null | undefined): { keep: T[]; dropped: number } {
+  const list = Array.isArray(attachments) ? [...attachments] : [];
+  return canAttachScreenshots(e).allowed ? { keep: list, dropped: 0 } : { keep: [], dropped: list.length };
+}
