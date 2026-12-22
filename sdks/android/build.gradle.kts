@@ -18,8 +18,8 @@ subprojects {
             extensions.configure<PublishingExtension> {
                 publications.withType<MavenPublication>().configureEach {
                     pom {
-                        name.set("AppOps ${project.name}")
-                        description.set(project.description ?: "AppOps SDK for Android and the JVM")
+                        name.set("IAUTI Platform ${project.name}")
+                        description.set(project.description ?: "IAUTI Platform SDK for Android and the JVM")
                         url.set("https://github.com/gugell/app-ops")
                         licenses {
                             license {

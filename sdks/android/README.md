@@ -1,4 +1,4 @@
-# AppOps Android / Kotlin SDK
+# IAUTI Platform Android / Kotlin SDK
 
 Modules: `:core` (pure Kotlin/JVM), `:android`, `:review` (Play In-App Review), `:sentry`,
 `:ui` (Compose prompts and formatted text).
@@ -7,7 +7,7 @@ Docs: [docs/android.md](../../docs/android.md). Contract: [spec/README.md](../..
 ```sh
 ./gradlew :core:test :sentry:test        # conformance + runtime tests (JVM)
 ./gradlew :android:assembleRelease :review:assembleRelease
-./gradlew publishToMavenLocal            # dev.appops:*:0.1.0, not on Maven Central yet
+./gradlew publishToMavenLocal            # com.iautilabs.platform:*:0.1.0, not on Maven Central yet
 ```
 
 Needs JDK 17 and, for the Android modules, an Android SDK (`local.properties` with `sdk.dir`).

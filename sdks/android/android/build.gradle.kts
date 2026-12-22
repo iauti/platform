@@ -4,10 +4,10 @@ plugins {
     `maven-publish`
 }
 
-description = "AppOps for Android: app info, SharedPreferences storage, Play Store links"
+description = "IAUTI Platform for Android: app info, SharedPreferences storage, Play Store links"
 
 android {
-    namespace = "dev.appops.android"
+    namespace = "com.iautilabs.platform.android"
     compileSdk = 36
     defaultConfig {
         minSdk = 24

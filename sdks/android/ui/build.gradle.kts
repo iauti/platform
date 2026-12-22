@@ -5,10 +5,10 @@ plugins {
     `maven-publish`
 }
 
-description = "AppOps Compose UI: update prompt, notices and formatted text"
+description = "IAUTI Platform Compose UI: update prompt, notices and formatted text"
 
 android {
-    namespace = "dev.appops.ui"
+    namespace = "com.iautilabs.platform.ui"
     compileSdk = 36
     defaultConfig {
         minSdk = 24

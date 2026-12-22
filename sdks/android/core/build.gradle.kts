@@ -6,7 +6,7 @@ plugins {
     `maven-publish`
 }
 
-description = "AppOps core: manifest, rules, plugin API and runtime (pure Kotlin/JVM)"
+description = "IAUTI Platform core: manifest, rules, plugin API and runtime (pure Kotlin/JVM)"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_11
@@ -33,7 +33,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
-    systemProperty("appops.conformance", rootProject.file("../../spec/conformance").absolutePath)
+    systemProperty("platform.conformance", rootProject.file("../../spec/conformance").absolutePath)
     testLogging { events("failed") }
 }
 

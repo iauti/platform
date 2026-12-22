@@ -4,10 +4,10 @@ plugins {
     `maven-publish`
 }
 
-description = "AppOps Play In-App Review presenter"
+description = "IAUTI Platform Play In-App Review presenter"
 
 android {
-    namespace = "dev.appops.review"
+    namespace = "com.iautilabs.platform.review"
     compileSdk = 36
     defaultConfig {
         minSdk = 24

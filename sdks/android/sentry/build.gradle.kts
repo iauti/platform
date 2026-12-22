@@ -6,7 +6,7 @@ plugins {
     `maven-publish`
 }
 
-description = "AppOps Sentry glue (no io.sentry dependency)"
+description = "IAUTI Platform Sentry glue (no io.sentry dependency)"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_11

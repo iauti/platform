@@ -14,6 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "appops-android"
+rootProject.name = "iauti-platform-android"
 
 include(":core", ":android", ":review", ":sentry", ":ui")
