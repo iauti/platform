@@ -9,7 +9,8 @@ export async function sendReply(prev: ReplyState, form: FormData): Promise<Reply
   const project = String(form.get('project') ?? '');
   const report = String(form.get('report') ?? '');
   const slug = String(form.get('slug') ?? '');
-  const body = String(form.get('body') ?? '').trim();
+  // Form posts turn newlines into CRLF; store the Markdown with plain \n.
+  const body = String(form.get('body') ?? '').replace(/\r\n?/g, '\n').trim();
   if (!body) return { ...prev, error: 'Write a reply first.' };
   if (body.length > 8000) return { ...prev, error: 'Replies are limited to 8000 characters.' };
   const supabase = await supabaseServer();
