@@ -1,6 +1,6 @@
 {
   "name": "@iauti/platform-firebase",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Firebase for the IAUTI Platform SDK: the manifest from Remote Config, feedback reports in Firestore, screenshots in Storage. Bring your own Firebase SDK.",
   "keywords": [
     "iauti",

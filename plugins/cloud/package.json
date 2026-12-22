@@ -1,6 +1,6 @@
 {
   "name": "@iauti/platform-cloud",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "IAUTI Platform Cloud (or a self-hosted IAUTI Platform server) for the IAUTI Platform SDK: manifest, feedback reports, reply threads and install check-ins with one public project key.",
   "keywords": [
     "iauti",
