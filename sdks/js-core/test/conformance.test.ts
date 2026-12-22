@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  parseText,
+  textToPlain,
   compareVersions,
   evaluateNotices,
   evaluateReview,
@@ -87,4 +89,10 @@ describe('feedback config', () => {
 describe('text', () => {
   for (const c of load('text.json').cases)
     it(`${c.locale}`, () => expect(pickText(c.text, c.locale ?? undefined)?.title).toBe(c.expect));
+});
+
+describe('markdown', () => {
+  for (const c of load('markdown.json').cases) it(c.name, () => expect(parseText(c.input)).toEqual(c.expect));
+  it('reads as plain text', () =>
+    expect(textToPlain(parseText('**Hi** [there](https://x.y)\n\n- a\n- b\n\n2. c'))).toBe('Hi there\n\n• a\n• b\n\n2. c'));
 });

@@ -1,0 +1,507 @@
+{
+  "note": "Spec §10.1. `expect` is the parsed blocks: {p}, {ul}, {ol,start}; inlines are strings (may contain \\n), {b}, {i}, {a,c}.",
+  "cases": [
+    {
+      "name": "plain sentence",
+      "input": "A new version is ready.",
+      "expect": [
+        {
+          "p": [
+            "A new version is ready."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "expect": []
+    },
+    {
+      "name": "paragraphs split on blank lines",
+      "input": "First.\n\nSecond.",
+      "expect": [
+        {
+          "p": [
+            "First."
+          ]
+        },
+        {
+          "p": [
+            "Second."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "single newline is a line break",
+      "input": "one\ntwo",
+      "expect": [
+        {
+          "p": [
+            "one\ntwo"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hard break from the editor (two spaces)",
+      "input": "one  \ntwo",
+      "expect": [
+        {
+          "p": [
+            "one\ntwo"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "windows line endings",
+      "input": "a\r\n\r\nb",
+      "expect": [
+        {
+          "p": [
+            "a"
+          ]
+        },
+        {
+          "p": [
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bold and italic",
+      "input": "Hi **bold** and *it* and _it2_ and __b2__",
+      "expect": [
+        {
+          "p": [
+            "Hi ",
+            {
+              "b": [
+                "bold"
+              ]
+            },
+            " and ",
+            {
+              "i": [
+                "it"
+              ]
+            },
+            " and ",
+            {
+              "i": [
+                "it2"
+              ]
+            },
+            " and ",
+            {
+              "b": [
+                "b2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bold and italic together",
+      "input": "***both***",
+      "expect": [
+        {
+          "p": [
+            {
+              "b": [
+                {
+                  "i": [
+                    "both"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "italic inside bold",
+      "input": "**a *b* c**",
+      "expect": [
+        {
+          "p": [
+            {
+              "b": [
+                "a ",
+                {
+                  "i": [
+                    "b"
+                  ]
+                },
+                " c"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bold inside italic",
+      "input": "*a **b** c*",
+      "expect": [
+        {
+          "p": [
+            {
+              "i": [
+                "a ",
+                {
+                  "b": [
+                    "b"
+                  ]
+                },
+                " c"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unclosed stays text",
+      "input": "2 * 3 and **open",
+      "expect": [
+        {
+          "p": [
+            "2 * 3 and **open"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "delimiter next to a space does not open",
+      "input": "a * b * c",
+      "expect": [
+        {
+          "p": [
+            "a * b * c"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "underscore inside a word is not emphasis",
+      "input": "snake_case_name",
+      "expect": [
+        {
+          "p": [
+            "snake_case_name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "escapes",
+      "input": "2\\*3 \\[x\\] \\_y\\_",
+      "expect": [
+        {
+          "p": [
+            "2*3 [x] _y_"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "link",
+      "input": "see [the docs](https://example.com/a?b=1) now",
+      "expect": [
+        {
+          "p": [
+            "see ",
+            {
+              "a": "https://example.com/a?b=1",
+              "c": [
+                "the docs"
+              ]
+            },
+            " now"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bold link label",
+      "input": "[**Update**](https://x.y)",
+      "expect": [
+        {
+          "p": [
+            {
+              "a": "https://x.y",
+              "c": [
+                {
+                  "b": [
+                    "Update"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mailto link",
+      "input": "[mail](mailto:a@b.c)",
+      "expect": [
+        {
+          "p": [
+            {
+              "a": "mailto:a@b.c",
+              "c": [
+                "mail"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unsafe link keeps only its label",
+      "input": "[click](javascript:alert(1))",
+      "expect": [
+        {
+          "p": [
+            "click"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "relative link keeps only its label",
+      "input": "[home](/home)",
+      "expect": [
+        {
+          "p": [
+            "home"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "parentheses inside a link address",
+      "input": "[A](https://w.org/A_(b)) end",
+      "expect": [
+        {
+          "p": [
+            {
+              "a": "https://w.org/A_(b)",
+              "c": [
+                "A"
+              ]
+            },
+            " end"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "autolink",
+      "input": "go <https://x.y/z>",
+      "expect": [
+        {
+          "p": [
+            "go ",
+            {
+              "a": "https://x.y/z",
+              "c": [
+                "https://x.y/z"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "brackets that are not a link",
+      "input": "[x] and [y](no url",
+      "expect": [
+        {
+          "p": [
+            "[x] and [y](no url"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "emphasis does not close inside a link",
+      "input": "*a [b*](https://x.y)",
+      "expect": [
+        {
+          "p": [
+            "*a ",
+            {
+              "a": "https://x.y",
+              "c": [
+                "b*"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bullet list",
+      "input": "- one\n- two\n* three",
+      "expect": [
+        {
+          "ul": [
+            [
+              "one"
+            ],
+            [
+              "two"
+            ],
+            [
+              "three"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ordered list keeps its start",
+      "input": "3. c\n4) d",
+      "expect": [
+        {
+          "ol": [
+            [
+              "c"
+            ],
+            [
+              "d"
+            ]
+          ],
+          "start": 3
+        }
+      ]
+    },
+    {
+      "name": "list after a paragraph",
+      "input": "Changes:\n- faster\n- **new** look",
+      "expect": [
+        {
+          "p": [
+            "Changes:"
+          ]
+        },
+        {
+          "ul": [
+            [
+              "faster"
+            ],
+            [
+              {
+                "b": [
+                  "new"
+                ]
+              },
+              " look"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "blank line between items keeps one list",
+      "input": "- a\n\n- b",
+      "expect": [
+        {
+          "ul": [
+            [
+              "a"
+            ],
+            [
+              "b"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "indented line continues the item",
+      "input": "- a\n  more\nafter",
+      "expect": [
+        {
+          "ul": [
+            [
+              "a\nmore"
+            ]
+          ]
+        },
+        {
+          "p": [
+            "after"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "switching list kind starts a new list",
+      "input": "- a\n1. b",
+      "expect": [
+        {
+          "ul": [
+            [
+              "a"
+            ]
+          ]
+        },
+        {
+          "ol": [
+            [
+              "b"
+            ]
+          ],
+          "start": 1
+        }
+      ]
+    },
+    {
+      "name": "headings, code and html stay text",
+      "input": "# Title\n`code` <b>x</b>",
+      "expect": [
+        {
+          "p": [
+            "# Title\n`code` <b>x</b>"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dash without a space is text",
+      "input": "-1 degrees",
+      "expect": [
+        {
+          "p": [
+            "-1 degrees"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "non-latin text",
+      "input": "**Обновление** готово",
+      "expect": [
+        {
+          "p": [
+            {
+              "b": [
+                "Обновление"
+              ]
+            },
+            " готово"
+          ]
+        }
+      ]
+    }
+  ]
+}

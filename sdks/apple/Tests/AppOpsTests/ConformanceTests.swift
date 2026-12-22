@@ -165,12 +165,32 @@ struct ConformanceTests {
     #expect(pickText(text, locale: c["locale"]?.stringValue)?.title == c["expect"]?.stringValue)
   }
 
+  @Test("markdown", arguments: Conformance.cases("markdown.json"))
+  func markdown(_ c: Conformance.Case) {
+    func inline(_ v: JSONValue) -> TextInline {
+      if let s = v.stringValue { return .text(s) }
+      if let b = v["b"]?.arrayValue { return .bold(b.map(inline)) }
+      if let i = v["i"]?.arrayValue { return .italic(i.map(inline)) }
+      return .link(v["a"]!.stringValue!, v["c"]!.arrayValue!.map(inline))
+    }
+    let expected: [TextBlock] = c["expect"]!.arrayValue!.map { b in
+      if let p = b["p"]?.arrayValue { return .paragraph(p.map(inline)) }
+      if let ul = b["ul"]?.arrayValue { return .bullets(ul.map { $0.arrayValue!.map(inline) }) }
+      return .numbered(b["ol"]!.arrayValue!.map { $0.arrayValue!.map(inline) }, start: Int(b["start"]!.numberValue!))
+    }
+    #expect(parseText(c["input"]!.stringValue!) == expected)
+  }
+
+  @Test func formattedTextReadsAsPlainText() {
+    #expect(textToPlain(parseText("**Hi** [there](https://x.y)\n\n- a\n- b\n\n2. c")) == "Hi there\n\n• a\n• b\n\n2. c")
+  }
+
   @Test func everyFileIsCovered() throws {
     let files = try FileManager.default.contentsOfDirectory(atPath: Conformance.directory.path)
       .filter { $0.hasSuffix(".json") }.sorted()
     #expect(
       files == [
-        "feedback.json", "hash.json", "manifest.json", "notices.json", "review.json", "text.json",
+        "feedback.json", "hash.json", "manifest.json", "markdown.json", "notices.json", "review.json", "text.json",
         "update.json", "versions.json",
       ])
   }

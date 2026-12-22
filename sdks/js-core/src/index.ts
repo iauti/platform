@@ -11,3 +11,4 @@ export * from './modules/feedback';
 export * from './modules/review';
 export * from './modules/board';
 export * from './plugins/builtin';
+export * from './text';

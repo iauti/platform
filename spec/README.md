@@ -200,7 +200,7 @@ text (on a platform entry, a rule or a notice):
 
 - `plain` (default): show `body` as it is. A native alert will do.
 - `markdown`: `body` is Markdown limited to paragraphs, line breaks, **bold**, *italic*,
-  `[links](https://…)` and `-` / `1.` lists (no headings, images, code or HTML). The app renders it
+  `[links](https://…)` and `-` / `1.` lists (no headings, images, code or HTML), read as in §10.1. The app renders it
   in its own dialog. An app that cannot render it shows it as it is, so it must still read fine as
   plain text: keep markup light.
 
@@ -208,6 +208,30 @@ Any other `format` value reads as `plain`. The update decision carries the `form
 it picked: a rule's own message uses the rule's `format`; a rule without a message falls back to
 the platform's message and the platform's `format`. Replies in a report thread (§11) follow the
 `markdown` rule.
+
+### 10.1 Reading `markdown`
+
+Every SDK reads formatted text with the same small rules, checked by
+`conformance/markdown.json`, so a message looks the same in every app:
+
+- **Blocks.** Blank lines split blocks. A line starting with `-`, `*` or `+` and a space is a
+  bullet item; `1.` or `1)` and a space is a numbered item (the first number is the list's start).
+  Consecutive items form one list; a blank line between items keeps the list; switching between
+  bullets and numbers starts a new list. An indented line after an item continues that item. Any
+  other line belongs to a paragraph.
+- **Line breaks.** Inside a block, every newline is a line break (trailing spaces are dropped).
+- **Inline.** `**bold**` / `__bold__`, `*italic*` / `_italic_`, `***both***`. A delimiter opens only
+  before a non-space and closes only after one; `_` inside a word (`snake_case`) is text. An
+  unclosed delimiter is text.
+- **Links.** `[label](address)` and `<address>`. Only `https:`, `http:` and `mailto:` addresses
+  become links; for any other address only the label is kept. The address may contain balanced
+  parentheses.
+- **Escapes.** A backslash before ASCII punctuation (`\*`) gives the character itself.
+- **Everything else** (headings, code, HTML, images) stays as text.
+
+The result is a list of paragraphs, bullet lists and numbered lists whose text runs are plain,
+bold, italic or links. SDKs that ship UI (`AppOpsUI` on Apple platforms, `appops-ui` on Android)
+render it with native text views.
 
 ## 11. Report (what a feedback sink receives)
 
