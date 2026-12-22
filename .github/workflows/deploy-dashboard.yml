@@ -34,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          # Nothing is installed here (Vercel builds remotely), so no pnpm cache.
+          package-manager-cache: false
 
       - name: Check the token is set
         env:
