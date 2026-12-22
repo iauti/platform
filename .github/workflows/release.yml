@@ -72,9 +72,14 @@ jobs:
     timeout-minutes: 2
     permissions: {}
     steps:
-      - run: |
-          echo "::error::Nothing to publish: there are pending changesets. Merge the 'chore: release packages' PR first, then run this workflow again."
-          exit 1
+      - env:
+          MODE: ${{ needs.mode.outputs.mode }}
+        run: |
+          if [ "$MODE" = "version" ]; then
+            echo "::error::Nothing to publish: there are pending changesets. Merge the 'chore: release packages' PR first, then run this workflow again."
+            exit 1
+          fi
+          echo "::notice::Nothing to publish: every package version is already on npm (mode: $MODE)."
 
   publish:
     needs: mode
