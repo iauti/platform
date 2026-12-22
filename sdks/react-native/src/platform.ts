@@ -391,7 +391,8 @@ export function mailSink(options: { to: string; subject?: (kind: string) => stri
             report.message,
             '',
             '—',
-            `${report.app.id} ${report.app.version}${report.app.build !== undefined ? ` (${report.app.build})` : ''} · ${report.app.platform} ${report.app.osVersion ?? ''}`.trim(),
+            `${report.app.id} ${report.app.version}${report.app.build !== undefined ? ` (${report.app.build})` : ''} · ${report.app.platform} ${report.app.osVersion ?? ''}`.trim() +
+              (report.app.installSource ? ` · ${report.app.installSource}` : ''),
             ...Object.entries(report.context).map(([k, v]) => `${k}: ${v}`),
             `report: ${report.id}`,
           ];

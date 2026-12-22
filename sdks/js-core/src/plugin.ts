@@ -64,6 +64,8 @@ export interface ReportApp {
   build?: number;
   osVersion?: string;
   locale?: string;
+  /** Where this build came from (`appstore`, `testflight`, `play`, `sideload`, `dev`…). */
+  installSource?: string;
 }
 
 /** Spec §11. Everything here was shown to the user before sending. */
@@ -146,7 +148,7 @@ export interface Identity {
 /** A check-in: what this install runs, so the dashboard can count installs per version. */
 export interface PresenceSnapshot {
   installId: string;
-  app: ReportApp & { installSource?: string; region?: string };
+  app: ReportApp & { region?: string };
   sessions: number;
   firstSeenAt: string;
   /** The last update decision, so outdated installs can be counted by outcome. */

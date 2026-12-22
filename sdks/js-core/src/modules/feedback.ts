@@ -117,6 +117,7 @@ export function feedback(): Module<'feedback', FeedbackApi> {
             ...(info.build !== undefined ? { build: info.build } : {}),
             ...(info.osVersion ? { osVersion: info.osVersion } : {}),
             ...(info.locale ? { locale: info.locale } : {}),
+            ...(info.installSource ? { installSource: info.installSource } : {}),
           },
           ...(update && update.reason !== 'no_manifest'
             ? {

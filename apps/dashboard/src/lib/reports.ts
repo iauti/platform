@@ -5,7 +5,7 @@ export const isStatus = (s: unknown): s is Status => typeof s === 'string' && (S
 export const KIND_TONE = { bug: 'danger', idea: 'accent', question: 'info', praise: 'success' } as const;
 export const kindTone = (k: string) => KIND_TONE[k as keyof typeof KIND_TONE] ?? 'neutral';
 
-/** report.device is the SDK's ReportApp: { id, platform, version, build?, osVersion?, locale? }. */
+/** report.device is the SDK's ReportApp: { id, platform, version, build?, osVersion?, locale?, installSource? }. */
 export function deviceOf(device: unknown): Record<string, string> {
   if (!device || typeof device !== 'object' || Array.isArray(device)) return {};
   return Object.fromEntries(

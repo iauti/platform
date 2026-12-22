@@ -269,7 +269,7 @@ render it with native text views.
   "attachments": [{ "filename": "screen.jpg", "contentType": "image/jpeg",
                     "data": "<base64>" | null, "url": "https://…" | null, "bytes": 182344 }],
   "app": { "id": "suitcase", "platform": "ios", "version": "0.2.0", "build": 41,
-           "osVersion": "26.1", "locale": "de-AT" },
+           "osVersion": "26.1", "locale": "de-AT", "installSource": "testflight" },
   "update": { "ruleId": "nudge-half", "outcome": "recommended", "manifestVersion": 7 },
   "createdAt": "2026-12-22T10:00:00Z"
 }
