@@ -1,4 +1,4 @@
-import { Segmented } from './ui';
+import { SegmentedLinks } from './ui';
 import type { Filters } from '@/lib/filters';
 
 /** Time range and platform, kept in the URL so server components read them. */
@@ -10,13 +10,15 @@ export function FilterBar({ base, filters, showRange = true }: { base: string; f
   return (
     <>
       {showRange ? (
-        <Segmented
+        <SegmentedLinks
+          label="Time range"
           value={filters.range}
           href={(range) => href({ range })}
           options={['24h', '7d', '30d', '90d'].map((v) => ({ value: v, label: v }))}
         />
       ) : null}
-      <Segmented
+      <SegmentedLinks
+        label="Platform"
         value={filters.platform}
         href={(platform) => href({ platform })}
         options={[

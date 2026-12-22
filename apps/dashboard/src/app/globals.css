@@ -1,15 +1,12 @@
 @import 'tailwindcss';
+/* Every colour, radius, size and font: change them in packages/theme/src/tokens.ts. */
+@import '@iauti/platform-theme/theme.css';
 @import '@iauti/platform-editor/text.css';
 @source '../../../../packages/editor/src';
 
-@theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --color-accent: #4f46e5;
-  --color-accent-soft: #eef2ff;
-  --color-line: #e5e7eb;
-  --color-canvas: #f7f7f8;
+@layer base {
+  html, body { background: var(--color-ground); color: var(--color-ink); }
+  body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  h1, h2, h3 { text-wrap: balance; }
+  ::selection { background: var(--color-accent-soft); }
 }
-
-html, body { background: var(--color-canvas); color: #111827; }
-body { -webkit-font-smoothing: antialiased; }

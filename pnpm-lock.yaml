@@ -86,6 +86,9 @@ importers:
       '@iauti/platform-editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@iauti/platform-theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       '@supabase/ssr':
         specifier: 'catalog:'
         version: 0.12.7(@supabase/supabase-js@2.119.0)

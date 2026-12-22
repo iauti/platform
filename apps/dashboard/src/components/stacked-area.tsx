@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { chart } from '@iauti/platform-theme';
 import type { StackedSeries } from '@/lib/series';
 
 const W = 800;
@@ -16,7 +17,7 @@ export function StackedArea({ data }: { data: StackedSeries }) {
   const y = (v: number) => H - (v / niceMax) * H;
 
   if (!series.length) {
-    return <div className="grid h-56 place-items-center text-gray-500">No check-ins in this range.</div>;
+    return <div className="grid h-56 place-items-center text-control text-muted">No check-ins in this range.</div>;
   }
 
   const stacks: number[][] = [];
@@ -40,7 +41,7 @@ export function StackedArea({ data }: { data: StackedSeries }) {
     <div>
       <div className="relative pl-10">
         {ticks.map((t) => (
-          <div key={t} className="absolute left-0 w-8 -translate-y-1/2 text-right text-[11px] text-gray-400 tabular-nums" style={{ top: `${(1 - t / niceMax) * 100}%` }}>{t}</div>
+          <div key={t} className="absolute left-0 w-8 -translate-y-1/2 text-right text-meta text-muted tabular-nums" style={{ top: `${(1 - t / niceMax) * 100}%` }}>{t}</div>
         ))}
         <div
           className="relative h-56"
@@ -53,48 +54,48 @@ export function StackedArea({ data }: { data: StackedSeries }) {
         >
           <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
             {ticks.map((t) => (
-              <line key={t} x1={0} x2={W} y1={y(t)} y2={y(t)} stroke="#e5e7eb" vectorEffect="non-scaling-stroke" />
+              <line key={t} x1={0} x2={W} y1={y(t)} y2={y(t)} stroke={chart.grid} vectorEffect="non-scaling-stroke" />
             ))}
             {paths.map((p) => (
               <g key={p.key}>
-                <path d={p.d} fill={p.color} fillOpacity={0.22} />
+                <path d={p.d} fill={p.color} fillOpacity={0.88} />
                 <path d={p.line} fill="none" stroke={p.color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
               </g>
             ))}
             {markers.map((m) => (
-              <line key={m.label} x1={x(m.index)} x2={x(m.index)} y1={0} y2={H} stroke={m.color} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+              <line key={m.label} x1={x(m.index)} x2={x(m.index)} y1={0} y2={H} stroke={chart.cursor} strokeOpacity={0.35} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
             ))}
-            {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={0} y2={H} stroke="#111827" strokeOpacity={0.3} vectorEffect="non-scaling-stroke" /> : null}
+            {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={0} y2={H} stroke={chart.cursor} strokeOpacity={0.35} vectorEffect="non-scaling-stroke" /> : null}
           </svg>
           {markers.map((m) => (
-            <div key={m.label} className="pointer-events-none absolute -top-1 -translate-x-1/2 rounded bg-white px-1 text-[10px] font-medium whitespace-nowrap" style={{ left: `${(x(m.index) / W) * 100}%`, color: m.color }}>
+            <div key={m.label} className="pointer-events-none absolute -top-1 -translate-x-1/2 rounded-control bg-surface px-1.5 text-meta font-semibold whitespace-nowrap" style={{ left: `${(x(m.index) / W) * 100}%`, color: m.color }}>
               {m.label}
             </div>
           ))}
           {hover !== null ? (
             <div
-              className="pointer-events-none absolute top-2 z-10 min-w-40 rounded-md border border-line bg-white px-3 py-2 text-xs shadow-sm"
+              className="pointer-events-none absolute top-2 z-10 min-w-40 rounded-field border border-line bg-surface px-3 py-2 text-label shadow-menu"
               style={x(hover) / W > 0.6 ? { right: `${100 - (x(hover) / W) * 100 + 1}%` } : { left: `${(x(hover) / W) * 100 + 1}%` }}
             >
-              <div className="mb-1 font-medium">{days[hover]} · {totals[hover]}</div>
+              <div className="mb-1 font-bold text-ink">{days[hover]} · {totals[hover]}</div>
               {[...series].reverse().map((s) => (
                 <div key={s.key} className="flex items-center justify-between gap-4">
-                  <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-sm" style={{ background: s.color }} />{s.label}</span>
+                  <span className="flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-[3px]" style={{ background: s.color }} />{s.label}</span>
                   <span className="tabular-nums">{s.values[hover] ?? 0}</span>
                 </div>
               ))}
             </div>
           ) : null}
         </div>
-        <div className="relative mt-1 h-4 text-[11px] text-gray-400">
+        <div className="relative mt-1.5 h-4 text-meta text-muted">
           {days.map((d, i) => (i % labelEvery === 0 || i === days.length - 1) && !(i !== days.length - 1 && days.length - 1 - i < labelEvery / 2) ? (
             <span key={d} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${(x(i) / W) * 100}%` }}>{d.slice(5)}</span>
           ) : null)}
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 pl-10 text-xs text-gray-600">
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 pl-10 text-label text-body-2">
         {[...series].reverse().map((s) => (
-          <span key={s.key} className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />{s.label}</span>
+          <span key={s.key} className="flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-[3px]" style={{ background: s.color }} />{s.label}</span>
         ))}
       </div>
     </div>

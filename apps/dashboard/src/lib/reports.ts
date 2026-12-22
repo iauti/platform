@@ -2,8 +2,8 @@ export const STATUSES = ['new', 'open', 'replied', 'closed'] as const;
 export type Status = (typeof STATUSES)[number];
 export const isStatus = (s: unknown): s is Status => typeof s === 'string' && (STATUSES as readonly string[]).includes(s);
 
-export const KIND_TONE = { bug: 'red', idea: 'accent', question: 'blue', praise: 'green' } as const;
-export const kindTone = (k: string) => KIND_TONE[k as keyof typeof KIND_TONE] ?? 'grey';
+export const KIND_TONE = { bug: 'danger', idea: 'accent', question: 'info', praise: 'success' } as const;
+export const kindTone = (k: string) => KIND_TONE[k as keyof typeof KIND_TONE] ?? 'neutral';
 
 /** report.device is the SDK's ReportApp: { id, platform, version, build?, osVersion?, locale? }. */
 export function deviceOf(device: unknown): Record<string, string> {

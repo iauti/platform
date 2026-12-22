@@ -13,6 +13,7 @@
   "dependencies": {
     "@iauti/platform": "workspace:*",
     "@iauti/platform-editor": "workspace:*",
+    "@iauti/platform-theme": "workspace:*",
     "@supabase/ssr": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "next": "catalog:",

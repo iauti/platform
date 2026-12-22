@@ -9,6 +9,7 @@ export default defineConfig({
       // Tests run the SDK from source, like the app does in development.
       '@iauti/platform': fileURLToPath(new URL('../../sdks/js-core/src/index.ts', import.meta.url)),
       '@iauti/platform-editor/markdown': fileURLToPath(new URL('../../packages/editor/src/markdown.ts', import.meta.url)),
+      '@iauti/platform-theme': fileURLToPath(new URL('../../packages/theme/src/index.ts', import.meta.url)),
       '@iauti/platform-editor': fileURLToPath(new URL('../../packages/editor/src/index.ts', import.meta.url)),
     },
   },

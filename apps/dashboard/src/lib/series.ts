@@ -1,3 +1,4 @@
+import { chart } from '@iauti/platform-theme';
 import { compareVersions } from './versions';
 import { platformLabel } from './format';
 
@@ -10,8 +11,9 @@ export interface StackedSeries {
   markers: { index: number; label: string; color: string }[];
 }
 
-const PALETTE = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
-const OTHER = '#9ca3af';
+// Newest version in the accent, then blue, then the rest of the theme's chart family.
+const PALETTE: readonly string[] = chart.series;
+const OTHER: string = chart.other;
 
 /** Builds a stacked series per version (per platform + version when both platforms are shown). */
 export function stackByVersion(rows: DailyRow[], from: string, to: string, withPlatform: boolean, maxSeries = 6): StackedSeries {

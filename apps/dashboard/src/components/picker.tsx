@@ -1,5 +1,6 @@
 'use client';
 import { useId, useMemo, useRef, useState } from 'react';
+import { Chip, fieldShell } from './ui';
 
 export interface PickerOption {
   value: string;
@@ -43,7 +44,7 @@ interface MenuProps {
 
 function Menu({ id, list, active, onPick, onHover, custom, empty }: MenuProps) {
   return (
-    <ul id={id} role="listbox" className="absolute top-full right-0 left-0 z-30 mt-1 max-h-64 overflow-y-auto rounded-md border border-line bg-white py-1 shadow-lg">
+    <ul id={id} role="listbox" className="absolute top-full right-0 left-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-field border border-line bg-surface p-1 shadow-menu">
       {list.map((o, i) => (
         <li
           key={o.value}
@@ -51,11 +52,11 @@ function Menu({ id, list, active, onPick, onHover, custom, empty }: MenuProps) {
           aria-selected={i === active}
           onMouseDown={(e) => { e.preventDefault(); onPick(o.value); }}
           onMouseEnter={() => onHover(i)}
-          className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm ${i === active ? 'bg-accent-soft text-accent' : 'text-gray-800'}`}
+          className={`flex cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-control ${i === active ? 'bg-accent-soft text-accent-text' : 'text-ink'}`}
         >
           {o.icon ? <span className="w-5 shrink-0 text-center">{o.icon}</span> : null}
           <span className="min-w-0 flex-1 truncate">{o.label}</span>
-          {o.hint ? <span className="shrink-0 font-mono text-xs text-gray-400">{o.hint}</span> : null}
+          {o.hint ? <span className="shrink-0 font-mono text-meta text-muted">{o.hint}</span> : null}
         </li>
       ))}
       {custom ? (
@@ -64,12 +65,12 @@ function Menu({ id, list, active, onPick, onHover, custom, empty }: MenuProps) {
           aria-selected={active === list.length}
           onMouseDown={(e) => { e.preventDefault(); onPick(custom); }}
           onMouseEnter={() => onHover(list.length)}
-          className={`cursor-pointer px-3 py-1.5 text-sm ${active === list.length ? 'bg-accent-soft text-accent' : 'text-gray-600'}`}
+          className={`cursor-pointer rounded-control px-3 py-2 text-control ${active === list.length ? 'bg-accent-soft text-accent-text' : 'text-body-2'}`}
         >
           Use <span className="font-mono">{custom}</span>
         </li>
       ) : null}
-      {!list.length && !custom ? <li className="px-3 py-2 text-sm text-gray-400">{empty}</li> : null}
+      {!list.length && !custom ? <li className="px-3 py-2 text-control text-muted">{empty}</li> : null}
     </ul>
   );
 }
@@ -116,8 +117,8 @@ export function Picker({ value, onChange, ...props }: BaseProps & { value: strin
   const current = props.options.find((o) => o.value === value);
   return (
     <div className={`relative ${props.className ?? ''}`}>
-      <div className="flex items-center rounded-md border border-line bg-white focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
-        {current?.icon && !c.open ? <span className="pl-2.5">{current.icon}</span> : null}
+      <div className={`flex items-center ${fieldShell}`}>
+        {current?.icon && !c.open ? <span className="pl-3.5">{current.icon}</span> : null}
         <input
           ref={input}
           role="combobox"
@@ -129,10 +130,10 @@ export function Picker({ value, onChange, ...props }: BaseProps & { value: strin
           onBlur={() => { c.setOpen(false); c.setQuery(''); }}
           onChange={(e) => { c.setQuery(e.target.value); c.setOpen(true); c.setActive(0); }}
           onKeyDown={c.onKeyDown}
-          className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-sm outline-none"
+          className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-body font-medium text-ink outline-none placeholder:font-normal placeholder:text-faint"
         />
-        {current?.hint && !c.open ? <span className="pr-2 font-mono text-xs text-gray-400">{current.hint}</span> : null}
-        <span className="pointer-events-none pr-2 text-xs text-gray-400">▾</span>
+        {current?.hint && !c.open ? <span className="pr-2 font-mono text-meta text-muted">{current.hint}</span> : null}
+        <span aria-hidden className="pointer-events-none pr-3.5 text-label text-muted">▾</span>
       </div>
       {c.open ? <Menu id={id} list={c.list} active={c.active} onPick={c.pick} onHover={c.setActive} custom={c.custom} empty={props.empty ?? 'No match'} /> : null}
     </div>
@@ -146,15 +147,14 @@ export function MultiPicker({ value, onChange, ...props }: BaseProps & { value: 
   const byValue = new Map(props.options.map((o) => [o.value, o]));
   return (
     <div className={`relative ${props.className ?? ''}`}>
-      <div className="flex min-h-[34px] flex-wrap items-center gap-1 rounded-md border border-line bg-white px-1.5 py-1 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
+      <div className={`flex min-h-[38px] flex-wrap items-center gap-1.5 px-2 py-1.5 ${fieldShell}`}>
         {value.map((v) => {
           const o = byValue.get(v);
           return (
-            <span key={v} className="inline-flex items-center gap-1 rounded bg-gray-100 py-0.5 pr-1 pl-1.5 text-xs text-gray-800">
+            <Chip key={v} onRemove={() => onChange(value.filter((x) => x !== v))} removeLabel={`Remove ${o?.label ?? v}`}>
               {o?.icon ? <span>{o.icon}</span> : null}
               {o?.label ?? v}
-              <button type="button" aria-label={`Remove ${o?.label ?? v}`} onClick={() => onChange(value.filter((x) => x !== v))} className="rounded px-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-800">✕</button>
-            </span>
+            </Chip>
           );
         })}
         <input
@@ -170,7 +170,7 @@ export function MultiPicker({ value, onChange, ...props }: BaseProps & { value: 
             if (e.key === 'Backspace' && !c.query && value.length) onChange(value.slice(0, -1));
             else c.onKeyDown(e);
           }}
-          className="min-w-[6rem] flex-1 bg-transparent px-1 py-0.5 text-sm outline-none"
+          className="min-w-[6rem] flex-1 bg-transparent px-1.5 py-0.5 text-control font-medium text-ink outline-none placeholder:font-normal placeholder:text-faint"
         />
       </div>
       {c.open ? <Menu id={id} list={c.list} active={c.active} onPick={c.pick} onHover={c.setActive} custom={c.custom} empty={props.empty ?? 'No match'} /> : null}
