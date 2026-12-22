@@ -58,15 +58,22 @@ describe('setup snippets', () => {
     expect(s[0]!.code).toContain("createPlatform({ app: 'rise-and-shame' })");
     expect(s[0]!.code).toContain(`platformCloud({ key: '${key}' })`);
     expect(s[1]!.code).toContain('struct RiseAndShameApp: App');
-    expect(s[1]!.code).toContain(`${DEFAULT_API_HOST}/v1/manifest?key=${key}`);
+    expect(s[1]!.code).toContain(`PlatformCloud(key: "${key}")`);
+    expect(s[1]!.code).toContain('import IautiPlatformCloud');
+    expect(s[1]!.code).toContain('@Environment(\\.scenePhase)');
     expect(s[1]!.code).toContain('ITunesLookup(bundleId: "com.x.alarm")');
-    expect(s[2]!.code).toContain(`mapOf("x-platform-key" to "${key}")`);
+    expect(s[1]!.code).not.toContain('?key=');
+    expect(s[1]!.install).toContain('IautiPlatformCloud');
+    expect(s[2]!.code).toContain(`PlatformCloud(key = "${key}", storage = storage)`);
+    expect(s[2]!.install).toContain('com.iautilabs.platform:cloud:0.1.0');
   });
   it('self-hosted: pass the host along', () => {
     const host = apiHostFor('https://abc.supabase.co/');
     expect(host).toBe('https://abc.supabase.co/functions/v1/platform-api');
-    const [rn] = setupSnippets({ slug: 'a1', publicKey: key, apiHost: host });
+    const [rn, swift, kotlin] = setupSnippets({ slug: 'a1', publicKey: key, apiHost: host });
     expect(rn!.code).toContain(`host: '${host}'`);
+    expect(swift!.code).toContain(`host: URL(string: "${host}")!`);
+    expect(kotlin!.code).toContain(`host = "${host}"`);
     expect(apiHostFor(undefined)).toBe(DEFAULT_API_HOST);
   });
 });
