@@ -23,6 +23,26 @@ export const PLATFORM_CLOUD_HOST = 'https://vrikczqbetcgztgczzlt.supabase.co/fun
 
 type Fetch = typeof fetch;
 
+/** What the API stores per report (server/supabase/functions/platform-api/limits.ts). */
+export const CLOUD_ATTACHMENT_LIMITS = {
+  count: 3,
+  bytes: 5 * 1024 * 1024,
+  types: ['image/png', 'image/jpeg', 'image/webp'],
+} as const;
+
+const decodedBytes = (data: string) => Math.floor((data.length * 3) / 4) - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
+
+/**
+ * Keep the attachments the API takes (images, up to 5 MB, three at most), so one oversized
+ * screenshot drops only itself instead of the API refusing the whole report with 413 / 415.
+ */
+export function cloudAttachments(attachments: FeedbackReport['attachments']): FeedbackReport['attachments'] {
+  return attachments
+    .filter((a) => (CLOUD_ATTACHMENT_LIMITS.types as readonly string[]).includes(a.contentType.toLowerCase()))
+    .filter((a) => (a.data ? decodedBytes(a.data) <= CLOUD_ATTACHMENT_LIMITS.bytes : Boolean(a.url)))
+    .slice(0, CLOUD_ATTACHMENT_LIMITS.count);
+}
+
 export interface PlatformCloudOptions {
   /** The project's public key (`ipk_…`) from the dashboard. Safe to ship in the app. */
   key: string;
@@ -59,7 +79,10 @@ export function platformCloud(options: PlatformCloudOptions): Plugin {
       throw retryable(err);
     }
   };
-  /** 5xx / 429 / network: try again later. Other errors are final. */
+  /**
+   * 5xx / 429 (rate limited, `retry-after`) / network: try again later; the feedback queue backs off.
+   * Other errors are final: 400 malformed, 401 unknown key, 413 too large, 415 not an image.
+   */
   const check = (response: Response, what: string) => {
     if (response.ok || response.status === 304) return;
     const err = new Error(`${what}: HTTP ${response.status}`);
@@ -92,7 +115,8 @@ export function platformCloud(options: PlatformCloudOptions): Plugin {
               acceptsAttachments: true,
               async submit(report: FeedbackReport, meta?: SinkMeta) {
                 // The install id links the report to the install that checked in (installs table).
-                const body = meta?.installId ? { report, installId: meta.installId } : { report };
+                const fitted = { ...report, attachments: cloudAttachments(report.attachments) };
+                const body = meta?.installId ? { report: fitted, installId: meta.installId } : { report: fitted };
                 const response = await call('POST', '/v1/reports', body);
                 check(response, 'report');
                 const reply = (await response.json().catch(() => null)) as { threadToken?: unknown } | null;

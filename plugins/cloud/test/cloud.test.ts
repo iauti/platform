@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createPlatform, feedback, memoryPlatform, memoryStorage, updates } from '@iauti/platform';
-import { platformCloud } from '../src';
+import { cloudAttachments, platformCloud } from '../src';
 
 const MANIFEST = {
   schemaVersion: 1,
@@ -32,7 +32,7 @@ function fakeServer() {
 let clock = 1_000_000;
 const make = (server: ReturnType<typeof fakeServer>, storage = memoryStorage()) =>
   createPlatform({ app: 'demo', onError: () => {}, now: () => clock })
-    .use(memoryPlatform({ platform: 'ios', version: '1.5.0' }, { storage }))
+    .use(memoryPlatform({ platform: 'ios', version: '1.5.0', installSource: 'testflight' }, { storage }))
     .use(platformCloud({ key: 'ipk_' + '0'.repeat(36), host: 'https://x.supabase.co/functions/v1/platform-api', fetch: server.fetch }))
     .with(updates())
     .with(feedback());
@@ -86,5 +86,44 @@ describe('platformCloud', () => {
     await ops.feedback.flush();
     expect(ops.feedback.pending$.get()).toBe(0);
     expect(server.calls.filter((c) => c.path === '/v1/reports')).toHaveLength(2);
+  });
+
+  it('keeps a rate-limited report (429) queued and drops one the API refuses as too large (413)', async () => {
+    const server = fakeServer();
+    server.setReportStatus(429);
+    const ops = make(server);
+    await ops.start();
+    expect((await ops.feedback.submit({ kind: 'bug', message: 'Slow down' })).status).toBe('queued');
+    expect(ops.feedback.pending$.get()).toBe(1);
+    server.setReportStatus(413);
+    clock += 120_000;
+    await ops.feedback.flush();
+    expect(ops.feedback.pending$.get()).toBe(0);
+  });
+
+  it('sends the install source with the report and only attachments the API takes', async () => {
+    const server = fakeServer();
+    const ops = make(server);
+    await ops.start();
+    const png = { filename: 's.png', contentType: 'image/png', data: 'iVBORw0KGgo=' };
+    await ops.feedback.submit({
+      kind: 'bug',
+      message: 'With files',
+      attachments: [png, { filename: 'log.txt', contentType: 'text/plain', data: 'aGk=' }],
+    });
+    const sent = server.calls.find((c) => c.path === '/v1/reports')?.body as {
+      report: { app: Record<string, unknown>; attachments: { filename: string }[] };
+    };
+    expect(sent.report.app).toMatchObject({ platform: 'ios', installSource: 'testflight' });
+    expect(sent.report.attachments.map((a) => a.filename)).toEqual(['s.png']);
+  });
+});
+
+describe('cloudAttachments', () => {
+  it('keeps at most three images of up to 5 MB', () => {
+    const img = (n: number, bytes = 10) => ({ filename: `${n}.jpg`, contentType: 'image/jpeg', data: 'A'.repeat(Math.ceil((bytes * 4) / 3)) });
+    const big = img(9, 5 * 1024 * 1024 + 10);
+    const linked = { filename: 'l.png', contentType: 'IMAGE/PNG', data: null, url: 'https://x.test/l.png' };
+    expect(cloudAttachments([big, img(1), linked, img(2), img(3)]).map((a) => a.filename)).toEqual(['1.jpg', 'l.png', '2.jpg']);
   });
 });

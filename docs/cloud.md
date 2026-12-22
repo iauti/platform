@@ -97,4 +97,15 @@ to the foreground) within about 5 seconds: HTTP caches may reuse the manifest th
 revalidate it with the ETag. A manifest slower than the 1.5 s start budget is applied when it
 arrives.
 
-Errors: 400 invalid payload, 401 unknown key, 404 unknown thread, 413 too large, 5xx retry later.
+Errors: 400 invalid payload, 401 unknown key, 404 unknown thread, 413 too large, 415 attachment
+not a PNG/JPEG/WebP image, 429 rate limited (`Retry-After` in seconds), 5xx retry later. The SDKs
+keep a report queued on 429 and 5xx and drop it on other 4xx.
+
+Limits (fixed hourly windows, counted per project key, per install or thread, and per client IP,
+which is only stored as a salted hash):
+
+| Route | Per key | Per install / thread | Per IP | Sizes |
+|---|---|---|---|---|
+| `POST /v1/reports` | 500 | 10 per install | 30 | message ≤ 8000 chars, ≤ 3 attachments of ≤ 5 MB, context ≤ 16 KB |
+| `POST /v1/threads/:token` | 1000 | 30 per thread | 60 | body ≤ 8000 chars |
+| `POST /v1/check-in` (also identify) | 30 000 | 60 per install | 600 | traits ≤ 4 KB, body ≤ 64 KB |

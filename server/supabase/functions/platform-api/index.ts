@@ -8,11 +8,30 @@
 //   GET  /v1/threads/:token        messages of one report thread
 //   POST /v1/threads/:token        { body } → 204
 //
+// Abuse limits (limits.ts): size and type checks answer 400 / 413 / 415 before anything is
+// stored; POSTs count against fixed hourly windows per key, install / thread and client IP and
+// answer 429 with `retry-after` when one is full.
+//
 // All data goes through the ops_api SQL functions with the service role. The schema is
 // exposed to PostgREST, but only service_role may execute its functions.
 // Never logs report text, traits or tokens.
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { manifestHeaders, notModified } from './manifest-cache.ts';
+import {
+  LimitError,
+  MAX_ATTACHMENT_BYTES,
+  MAX_MESSAGE,
+  MAX_REPORT_BODY,
+  MAX_SMALL_BODY,
+  MAX_TRAITS_BYTES,
+  checksFor,
+  clientIp,
+  hashIp,
+  readLimited,
+  sniffImage,
+  validateReport,
+  type Route,
+} from './limits.ts';
 
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -28,16 +47,14 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-const MAX_BODY = 8 * 1024 * 1024; // decoded JSON, screenshots included
-const MAX_ATTACHMENTS = 3;
-const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+const IP_SALT = Deno.env.get('RATE_LIMIT_SALT') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 const cors = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'content-type, x-platform-key, x-appops-key, if-none-match',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
-  'access-control-expose-headers': 'etag',
+  'access-control-expose-headers': 'etag, retry-after',
 };
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'content-type': 'application/json', ...headers } });
@@ -45,14 +62,13 @@ const empty = (status: number, headers: Record<string, string> = {}) => new Resp
 const fail = (status: number, error: string) => json(status, { error });
 
 class HttpError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly headers: Record<string, string> = {}) {
     super(message);
   }
 }
 
-async function readJson(req: Request): Promise<Record<string, unknown>> {
-  const text = await req.text();
-  if (text.length > MAX_BODY) throw new HttpError(413, 'payload too large');
+async function readJson(req: Request, max: number): Promise<Record<string, unknown>> {
+  const text = await readLimited(req, max);
   try {
     const value = JSON.parse(text);
     if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error();
@@ -71,6 +87,24 @@ function fromDb(err: unknown): never {
   throw err;
 }
 
+/**
+ * Count this request against its rate-limit windows. Also rejects an unknown key (401), so made-up
+ * keys never create rows. If the limiter itself fails the request goes through: a limiter outage
+ * must not take feedback down with it.
+ */
+async function rateLimit(req: Request, route: Route, key: string, who: { install?: string | null; token?: string | null }) {
+  const ip = clientIp(req.headers);
+  const checks = checksFor(route, key, { ...who, ip: ip ? await hashIp(ip, IP_SALT) : null });
+  const { data, error } = await api.rpc('rate_limit', { p_key: key, p_checks: checks });
+  if (error) {
+    if ((error as { code?: string }).code === '28000') throw new HttpError(401, 'unknown key');
+    console.error('platform-api rate_limit', (error as { code?: string }).code ?? 'error');
+    return;
+  }
+  const retryAfter = typeof data === 'number' ? data : null;
+  if (retryAfter) throw new HttpError(429, 'too many requests, try again later', { 'retry-after': String(retryAfter) });
+}
+
 async function projectFor(key: string): Promise<string> {
   const id = await rpc<string | null>('project_for', { p_key: key });
   if (!id) throw new HttpError(401, 'unknown key');
@@ -87,22 +121,36 @@ function decodeBase64(data: string): Uint8Array {
 type Attachment = { filename?: string; contentType?: string; data?: string | null; url?: string | null; bytes?: number };
 
 /** Upload base64 attachments to `<project>/<report>/<n>-<name>` and keep only the storage path. */
+/** Attachments were checked by validateReport; here the decoded bytes must really be that image. */
 async function storeAttachments(projectId: string, reportId: string, list: unknown): Promise<Attachment[]> {
   if (!Array.isArray(list)) return [];
-  const out: Attachment[] = [];
-  for (const [n, raw] of list.slice(0, MAX_ATTACHMENTS).entries()) {
+  const decoded = list.map((raw) => {
     const a = raw as Attachment;
-    const contentType = typeof a.contentType === 'string' ? a.contentType : 'application/octet-stream';
+    if (typeof a.data !== 'string' || !a.data) return null;
+    let bytes: Uint8Array;
+    try {
+      bytes = decodeBase64(a.data);
+    } catch {
+      throw new HttpError(400, 'attachment data is not base64');
+    }
+    if (bytes.length > MAX_ATTACHMENT_BYTES) throw new HttpError(413, 'attachment larger than 5 MB');
+    const type = sniffImage(bytes);
+    if (!type) throw new HttpError(415, 'attachments must be PNG, JPEG or WebP images');
+    return { bytes, type };
+  });
+  const out: Attachment[] = [];
+  for (const [n, raw] of list.entries()) {
+    const a = raw as Attachment;
     const filename = (typeof a.filename === 'string' ? a.filename : `attachment-${n}`).replace(/[^\w.-]/g, '_').slice(0, 80);
-    if (typeof a.data === 'string' && a.data) {
-      const bytes = decodeBase64(a.data);
-      if (bytes.length > MAX_ATTACHMENT_BYTES) continue;
+    const file = decoded[n];
+    if (file) {
+      const { bytes, type: contentType } = file;
       const path = `${projectId}/${reportId}/${n}-${filename}`;
       const { error } = await storage.upload(path, bytes, { contentType, upsert: true });
       if (error) throw error;
       out.push({ filename, contentType, bytes: bytes.length, url: `storage://appops-attachments/${path}` });
     } else if (typeof a.url === 'string') {
-      out.push({ filename, contentType, url: a.url, ...(typeof a.bytes === 'number' ? { bytes: a.bytes } : {}) });
+      out.push({ filename, contentType: String(a.contentType).toLowerCase(), url: a.url, ...(typeof a.bytes === 'number' ? { bytes: a.bytes } : {}) });
     }
   }
   return out;
@@ -125,20 +173,21 @@ async function route(req: Request): Promise<Response> {
   }
 
   if (req.method === 'POST' && path === '/v1/check-in') {
-    const body = await readJson(req);
+    const body = await readJson(req, MAX_SMALL_BODY);
     if (typeof body.installId !== 'string' || !ID.test(body.installId)) return fail(400, 'installId');
     const identity = body.identity as Record<string, unknown> | undefined;
-    if (identity?.traits && JSON.stringify(identity.traits).length > 4096) return fail(400, 'traits too large');
+    if (identity?.traits && JSON.stringify(identity.traits).length > MAX_TRAITS_BYTES) return fail(413, 'traits too large');
+    await rateLimit(req, 'check-in', key, { install: body.installId });
     await rpc('check_in', { p_key: key, p_snapshot: body });
     return empty(204);
   }
 
   if (req.method === 'POST' && path === '/v1/reports') {
-    const body = await readJson(req);
-    const report = body.report as Record<string, unknown> | undefined;
-    if (!report || typeof report.id !== 'string' || !ID.test(report.id)) return fail(400, 'report.id');
-    if (typeof report.message !== 'string' || !report.message.trim()) return fail(400, 'report.message');
+    const body = await readJson(req, MAX_REPORT_BODY);
+    const report = body.report;
+    validateReport(report);
     const installId = typeof body.installId === 'string' && ID.test(body.installId) ? body.installId : null;
+    await rateLimit(req, 'report', key, { install: installId });
     const projectId = await projectFor(key);
     const attachments = await storeAttachments(projectId, report.id, report.attachments);
     const token = await rpc<string>('submit_report', { p_key: key, p_report: { ...report, attachments }, p_install: installId });
@@ -157,8 +206,10 @@ async function route(req: Request): Promise<Response> {
       return json(200, rows.map((r) => ({ id: r.id, from: r.author, body: r.body, at: new Date(r.created_at).toISOString() })));
     }
     if (req.method === 'POST') {
-      const body = await readJson(req);
-      if (typeof body.body !== 'string' || !body.body.trim() || body.body.length > 8000) return fail(400, 'body');
+      const body = await readJson(req, MAX_SMALL_BODY);
+      if (typeof body.body !== 'string' || !body.body.trim()) return fail(400, 'body');
+      if (body.body.length > MAX_MESSAGE) return fail(413, `body is longer than ${MAX_MESSAGE} characters`);
+      await rateLimit(req, 'reply', key, { token });
       await rpc('thread_reply', { p_key: key, p_token: token, p_body: body.body });
       return empty(204);
     }
@@ -171,7 +222,8 @@ Deno.serve(async (req) => {
   try {
     return await route(req);
   } catch (err) {
-    if (err instanceof HttpError) return fail(err.status, err.message);
+    if (err instanceof HttpError) return json(err.status, { error: err.message }, err.headers);
+    if (err instanceof LimitError) return fail(err.status, err.message);
     console.error('platform-api', (err as { code?: string }).code ?? (err as Error).name);
     return fail(500, 'internal error');
   }
