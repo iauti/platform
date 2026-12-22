@@ -1,0 +1,103 @@
+# Changesets release flow, publishing to npm with trusted publishing (OIDC: no npm token anywhere).
+#
+# On every push to main, pending changesets open (or update) a "chore: release packages" PR that
+# bumps the six public packages in lockstep (one fixed group) and writes their changelogs.
+# Merging that PR publishes NOTHING by itself: publishing is a manual run of this workflow
+# (Actions → Release → Run workflow, or `gh workflow run release.yml`) on main. It publishes every
+# version not yet on npm with provenance, tags it and creates its GitHub Release.
+#
+# Manual on purpose: trusted publishing needs each package to exist on npm and trust it first (see
+# scripts/bootstrap-npm.sh). Once trust is in place for all six, the `publish` job can run on push
+# like the template in gugell/app-kit by dropping the `workflow_dispatch` condition below.
+#
+# `changeset publish` runs `pnpm publish`, which does the npm OIDC token exchange itself (pnpm 11)
+# and npm adds provenance. pack:check runs first on the same `pnpm pack` output that is uploaded.
+#
+# Each job gets only the permissions its step needs: only the publish job, in the `npm`
+# environment (main only), can mint the npm OIDC token.
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  mode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: mode
+        uses: changesets/action/select-mode@v2
+
+  version:
+    needs: mode
+    if: github.event_name == 'push' && needs.mode.outputs.mode == 'version'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action/version@v2
+        with:
+          script: pnpm run version
+          pr-title: 'chore: release packages'
+          commit-message: 'chore: release packages'
+
+  waiting:
+    needs: mode
+    if: github.event_name == 'workflow_dispatch' && needs.mode.outputs.mode != 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: |
+          echo "::error::Nothing to publish: there are pending changesets. Merge the 'chore: release packages' PR first, then run this workflow again."
+          exit 1
+
+  publish:
+    needs: mode
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.mode.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: write # tags and the GitHub Release
+      id-token: write # npm trusted publishing
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm check
+      - run: pnpm pack:check
+      - uses: changesets/action/publish@v2
+        with:
+          script: pnpm run release
+          create-github-releases: true
