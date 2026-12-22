@@ -167,7 +167,8 @@ export function feedback(): Module<'feedback', FeedbackApi> {
             continue;
           }
           try {
-            const result = (await sink.submit(forSink(item.report, sink))) ?? {};
+            const installId = rt.installId();
+            const result = (await sink.submit(forSink(item.report, sink), installId ? { installId } : {})) ?? {};
             item.pending = item.pending.filter((n) => n !== name);
             if (name === primary)
               primaryOutcome.set(item.report.id, { ok: true, ...(result.threadToken ? { threadToken: result.threadToken } : {}) });

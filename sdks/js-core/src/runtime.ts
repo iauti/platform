@@ -48,6 +48,8 @@ export interface Runtime {
   readonly facts$: Store<Facts>;
   readonly started$: Store<boolean>;
   info(): AppInfo;
+  /** The random install id (after start). Check-ins send it; sinks get it as `SinkMeta`. */
+  installId(): string | undefined;
   context(): EvalContext;
   port<K extends keyof SinglePorts>(name: K): SinglePorts[K] | undefined;
   sinks(): FeedbackSink[];
@@ -271,6 +273,7 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
       if (!info) throw new PlatformSetupError('IAUTI Platform is not started yet.');
       return info;
     },
+    installId: () => installId,
     context() {
       const i = runtime.info();
       return {

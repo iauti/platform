@@ -9,7 +9,14 @@
  *   .with(updates()).with(feedback())
  * ```
  */
-import { definePlugin, retryable, type FeedbackReport, type Plugin, type PresenceSnapshot } from '@iauti/platform';
+import {
+  definePlugin,
+  retryable,
+  type FeedbackReport,
+  type Plugin,
+  type PresenceSnapshot,
+  type SinkMeta,
+} from '@iauti/platform';
 
 /** The hosted IAUTI Platform Cloud API. Self-hosters pass their own `host`. */
 export const PLATFORM_CLOUD_HOST = 'https://vrikczqbetcgztgczzlt.supabase.co/functions/v1/platform-api';
@@ -83,11 +90,13 @@ export function platformCloud(options: PlatformCloudOptions): Plugin {
             feedbackSink: {
               name: 'platform-cloud',
               acceptsAttachments: true,
-              async submit(report: FeedbackReport) {
-                const response = await call('POST', '/v1/reports', { report });
+              async submit(report: FeedbackReport, meta?: SinkMeta) {
+                // The install id links the report to the install that checked in (installs table).
+                const body = meta?.installId ? { report, installId: meta.installId } : { report };
+                const response = await call('POST', '/v1/reports', body);
                 check(response, 'report');
-                const body = (await response.json().catch(() => null)) as { threadToken?: unknown } | null;
-                return typeof body?.threadToken === 'string' ? { threadToken: body.threadToken } : {};
+                const reply = (await response.json().catch(() => null)) as { threadToken?: unknown } | null;
+                return typeof reply?.threadToken === 'string' ? { threadToken: reply.threadToken } : {};
               },
             },
           }),

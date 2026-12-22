@@ -88,7 +88,7 @@ before the rename start with `aop_`; both still work). JSON in, JSON out.
 |---|---|---|---|
 | GET | `/v1/manifest` | | manifest, `ETag`; `If-None-Match` → 304 |
 | POST | `/v1/check-in` | `PresenceSnapshot` | 204 |
-| POST | `/v1/reports` | `{ report }` (spec §11; base64 attachments up to 3 × 5 MB, png/jpeg/webp) | 201 `{ threadToken }`; same id again is a no-op |
+| POST | `/v1/reports` | `{ report, installId? }` (spec §11; `installId` links it to the install’s check-ins; base64 attachments up to 3 × 5 MB, png/jpeg/webp) | 201 `{ threadToken }`; same id again is a no-op |
 | GET | `/v1/threads/:token` | | `[{ id, from: 'user'|'team', body, at }]` |
 | POST | `/v1/threads/:token` | `{ body }` | 204 |
 

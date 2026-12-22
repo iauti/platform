@@ -61,6 +61,19 @@ describe('platformCloud', () => {
     expect(checkIns.at(-1)).toMatchObject({ identity: { userId: 'u1', pushToken: 'tok' } });
   });
 
+  it('links a report to the install that checks in', async () => {
+    const server = fakeServer();
+    const ops = make(server);
+    await ops.start();
+    await ops.checkIn({ force: true });
+    await ops.feedback.submit({ kind: 'bug', message: 'It crashed' });
+    const checkIn = server.calls.find((c) => c.path === '/v1/check-in')?.body as { installId: string };
+    const report = server.calls.find((c) => c.path === '/v1/reports')?.body as { installId?: string; report: object };
+    expect(checkIn.installId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(report.installId).toBe(checkIn.installId);
+    expect(report.report).not.toHaveProperty('installId');
+  });
+
   it('sends reports and keeps them queued on a 5xx', async () => {
     const server = fakeServer();
     server.setReportStatus(503);

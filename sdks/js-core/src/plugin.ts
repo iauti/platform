@@ -79,6 +79,12 @@ export interface FeedbackReport {
   createdAt: string;
 }
 
+/** What the runtime knows about the sender, kept out of the report itself (it is not shown to the user). */
+export interface SinkMeta {
+  /** The same random install id check-ins send, so a backend can link the report to its install. */
+  installId?: string;
+}
+
 export interface SinkResult {
   /** Lets the app show replies later (ThreadSource). */
   threadToken?: string;
@@ -89,7 +95,7 @@ export interface FeedbackSink {
   /** Default true. When false, attachments are removed before `submit`. */
   acceptsAttachments?: boolean;
   /** Throw `retryable(error)` to have the offline queue try again; any other error is final. */
-  submit(report: FeedbackReport): Promise<SinkResult | void>;
+  submit(report: FeedbackReport, meta?: SinkMeta): Promise<SinkResult | void>;
 }
 
 /** Uploads attachments once, before the sinks see the report; sinks then get `url`s. */
