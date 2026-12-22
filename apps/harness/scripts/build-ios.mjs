@@ -6,7 +6,7 @@
 //   pnpm --filter @iauti/platform-harness build:ios --clean    # delete ios/, build/DerivedData, Pods (keeps the .app)
 //   pnpm --filter @iauti/platform-harness build:ios --clean-all  # also the .app
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, rmSync, statfsSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, rmSync, statfsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,14 +28,22 @@ if (args.has('--clean') || args.has('--clean-all')) {
   process.exit(0);
 }
 
+// Pods take ~1.4 GB (prebuilt React Native core), the Release DerivedData under 1 GB.
 const MIN_GB = Number(process.env.HARNESS_MIN_FREE_GB ?? 2);
-if (freeGb() < MIN_GB + 1.5) {
-  console.error(`[harness] only ${freeGb().toFixed(1)} GB free; a build needs about 1.5 GB more than the ${MIN_GB} GB floor.`);
+const needGb = MIN_GB + (existsSync(join(root, 'ios', 'Pods')) ? 1 : 2.5);
+if (freeGb() < needGb) {
+  console.error(`[harness] only ${freeGb().toFixed(1)} GB free; this build needs about ${needGb.toFixed(1)} GB.`);
   process.exit(2);
 }
 
 if (!args.has('--no-prebuild')) run('npx', ['expo', 'prebuild', '--platform', 'ios', '--clean', '--no-install'], { env: { ...process.env, CI: '1' } });
-if (!existsSync(join(root, 'ios', 'Pods'))) run('pod', ['install'], { cwd: join(root, 'ios'), env: { ...process.env, RCT_USE_PREBUILT_RNCORE: '1', RCT_USE_RN_DEP: '1' } });
+if (!existsSync(join(root, 'ios', 'Pods'))) {
+  run('pod', ['install'], { cwd: join(root, 'ios'), env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' } });
+  // Only the Release core is used here: drop the debug tarballs (~250 MB).
+  for (const dir of ['ReactNativeCore-artifacts', 'ReactNativeDependencies-artifacts', 'hermes-engine-artifacts'])
+    for (const f of existsSync(join(root, 'ios', 'Pods', dir)) ? readdirSync(join(root, 'ios', 'Pods', dir)) : [])
+      if (f.includes('-debug')) rmSync(join(root, 'ios', 'Pods', dir, f), { force: true });
+}
 
 // Watch the disk while Xcode runs: stop before it fills.
 const watch = setInterval(() => {
