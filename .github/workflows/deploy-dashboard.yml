@@ -57,8 +57,10 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Check it answers
+      # Deployment URLs sit behind Vercel's sign-in; the production domain is public.
+      - name: Check production answers
+        if: inputs.environment == 'production'
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" "${{ steps.deploy.outputs.url }}/login")
-          echo "GET /login → $code"
-          if [ "${{ inputs.environment }}" = "production" ] && [ "$code" != "200" ]; then exit 1; fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" https://appops-dashboard.vercel.app/login)
+          echo "GET https://appops-dashboard.vercel.app/login → $code"
+          [ "$code" = "200" ]
