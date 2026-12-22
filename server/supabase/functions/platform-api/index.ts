@@ -12,6 +12,7 @@
 // exposed to PostgREST, but only service_role may execute its functions.
 // Never logs report text, traits or tokens.
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
+import { manifestHeaders, notModified } from './manifest-cache.ts';
 
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -118,11 +119,8 @@ async function route(req: Request): Promise<Response> {
     const rows = await rpc<{ manifest: unknown; revision: number }[]>('manifest', { p_key: key });
     const row = rows?.[0];
     if (!row) return fail(401, 'unknown key');
-    const etag = `"r${row.revision}"`;
-    const headers = { etag, 'cache-control': 'public, max-age=60, stale-while-revalidate=600' };
-    // The Supabase gateway may weaken the ETag (W/"r3"); compare without the prefix.
-    const sent = (req.headers.get('if-none-match') ?? '').split(',').map((t) => t.trim().replace(/^W\//, ''));
-    if (sent.includes(etag)) return empty(304, headers);
+    const headers = manifestHeaders(row.revision);
+    if (notModified(req.headers.get('if-none-match'), row.revision)) return empty(304, headers);
     return json(200, row.manifest, headers);
   }
 

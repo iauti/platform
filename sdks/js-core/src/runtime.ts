@@ -154,6 +154,8 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
   let starting: Promise<StartResult> | null = null;
   let identity: Identity | null = null;
   let checkingIn: Promise<boolean> | null = null;
+  /** Bumped by every config load, so a late answer never overwrites a newer one. */
+  let configSeq = 0;
 
   const error = (where: string, err: unknown, plugin?: string) => {
     try {
@@ -325,9 +327,27 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
     const source = port('configSource');
     if (!source || !info) return { source: manifest$.get() ? 'cache' : 'none', manifest: manifest$.get() };
     const loaded = info;
-    const raw = await within<unknown>(timeouts.config, (async () => source.load(loaded))(), undefined, 'config', source.name);
-    const manifest = raw === undefined ? null : parseManifest(raw);
-    if (raw !== undefined && raw !== null && !manifest)
+    const TIMED_OUT = Symbol('timed out');
+    const load = (async () => source.load(loaded))();
+    const raw = await within<unknown>(timeouts.config, load, TIMED_OUT, 'config', source.name);
+    if (raw === TIMED_OUT) {
+      // Too slow for this start, but not lost: apply it when it arrives (the next refresh would
+      // otherwise get a 304 for it and keep the stale cache).
+      const seq = ++configSeq;
+      void load.then(
+        async (late) => {
+          if (seq !== configSeq) return;
+          const manifest = parseManifest(late);
+          if (!manifest) return;
+          manifest$.set(manifest);
+          await storage.set('manifest', manifest);
+          emit('onConfig', { manifest, source: 'remote' });
+        },
+        () => {},
+      );
+    } else configSeq++;
+    const manifest = raw === undefined || raw === TIMED_OUT ? null : parseManifest(raw);
+    if (raw !== undefined && raw !== TIMED_OUT && raw !== null && !manifest)
       error('config', new Error('Not an IAUTI Platform v1 manifest; keeping the cached one.'), source.name);
     if (manifest) {
       manifest$.set(manifest);

@@ -31,6 +31,21 @@ const base = (opts: { storage?: ReturnType<typeof memoryStorage>; now?: () => nu
   );
 
 describe('start', () => {
+  it('applies a manifest that arrives after the start budget instead of dropping it', async () => {
+    let answer: (m: Manifest) => void = () => {};
+    const slow = definePlugin({
+      name: 'slow',
+      provides: { configSource: { name: 'slow', load: () => new Promise<Manifest>((r) => (answer = r)) } },
+    });
+    const ops = createPlatform({ app: 'test', onError: () => {}, timeouts: { config: 10 } })
+      .use(memoryPlatform(INFO))
+      .use(slow)
+      .with(updates());
+    expect((await ops.start()).source).toBe('none');
+    answer(MANIFEST);
+    await vi.waitFor(() => expect(ops.updates.get()).toMatchObject({ outcome: 'recommended', target: '1.5.0' }));
+  });
+
   it('needs a platform plugin', async () => {
     await expect(createPlatform({ app: 'x' }).start()).rejects.toBeInstanceOf(PlatformSetupError);
   });

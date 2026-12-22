@@ -86,10 +86,15 @@ before the rename start with `aop_`; both still work). JSON in, JSON out.
 
 | Method | Path | Body | Response |
 |---|---|---|---|
-| GET | `/v1/manifest` | | manifest, `ETag`; `If-None-Match` → 304 |
+| GET | `/v1/manifest` | | manifest, `ETag`, `Cache-Control: private, max-age=5, must-revalidate`; `If-None-Match` → 304 |
 | POST | `/v1/check-in` | `PresenceSnapshot` | 204 |
 | POST | `/v1/reports` | `{ report, installId? }` (spec §11; `installId` links it to the install’s check-ins; base64 attachments up to 3 × 5 MB, png/jpeg/webp) | 201 `{ threadToken }`; same id again is a no-op |
 | GET | `/v1/threads/:token` | | `[{ id, from: 'user'|'team', body, at }]` |
 | POST | `/v1/threads/:token` | `{ body }` | 204 |
+
+A published change reaches an app on its next start or `refresh()` (call it when the app comes
+to the foreground) within about 5 seconds: HTTP caches may reuse the manifest that long, then
+revalidate it with the ETag. A manifest slower than the 1.5 s start budget is applied when it
+arrives.
 
 Errors: 400 invalid payload, 401 unknown key, 404 unknown thread, 413 too large, 5xx retry later.
