@@ -1,0 +1,119 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { emptyInput, normalize, seedManifest, validate, type NewAppInput } from '../src/lib/new-app';
+import { apiHostFor, DEFAULT_API_HOST, setupSnippets } from '../src/lib/snippets';
+
+const suitcase = (): NewAppInput => ({
+  ...emptyInput(),
+  name: ' Suitcase ',
+  slug: 'Suitcase',
+  ios: { enabled: true, bundleId: 'com.iauti.suitcase', storeId: 'id6836793095', storeUrl: '', version: '0.2.0', minOs: '16.0' },
+  android: { enabled: true, packageName: 'com.iauti.suitcase', storeUrl: '', version: '' },
+});
+
+describe('validate', () => {
+  it('accepts a normalized store-filled app', () => {
+    expect(validate(normalize(suitcase()))).toEqual({});
+  });
+  it('flags bad fields only on enabled platforms', () => {
+    const v = normalize({ ...suitcase(), name: '', slug: '-x', ios: { ...suitcase().ios, bundleId: 'nodots', storeId: '12', version: 'one' }, android: { enabled: false, packageName: 'bad', storeUrl: 'ftp://x', version: 'x' } });
+    expect(Object.keys(validate(v)).sort()).toEqual(['ios.bundleId', 'ios.storeId', 'ios.version', 'name', 'slug']);
+  });
+  it('normalize survives junk from the client', () => {
+    const junk = { name: 5, slug: null, ios: { enabled: 'yes' }, android: {}, seed: { feedbackEmail: 'always' } } as unknown as NewAppInput;
+    const n = normalize(junk);
+    expect(n.name).toBe('5');
+    expect(n.ios.enabled).toBe(false);
+    expect(n.seed.feedbackEmail).toBe('optional');
+  });
+});
+
+describe('seedManifest', () => {
+  it('store links, minimum OS and current versions; no minimum, no rules', () => {
+    const m = seedManifest(normalize(suitcase()));
+    expect(m).toEqual({
+      platforms: {
+        ios: { storeUrl: 'https://apps.apple.com/app/id6836793095', minOs: '16.0', latest: '0.2.0' },
+        android: { storeUrl: 'https://play.google.com/store/apps/details?id=com.iauti.suitcase' },
+      },
+      feedback: { enabled: true, email: 'optional', screenshot: true, shake: false },
+    });
+    expect(JSON.stringify(m)).not.toMatch(/minimum"|rules/);
+  });
+  it('leaves platforms empty when seeding is off, and drops disabled ones', () => {
+    const input = normalize({ ...suitcase(), android: { ...suitcase().android, enabled: false }, seed: { ...emptyInput().seed, stores: false, latest: false, feedback: false } });
+    expect(seedManifest(input)).toEqual({ platforms: { ios: {} }, feedback: { enabled: false } });
+  });
+  it('a typed store URL wins over the id', () => {
+    const input = normalize({ ...suitcase(), ios: { ...suitcase().ios, storeUrl: 'https://testflight.apple.com/join/abc' } });
+    expect((seedManifest(input).platforms as Record<string, Record<string, string>>).ios!.storeUrl).toBe('https://testflight.apple.com/join/abc');
+  });
+});
+
+describe('setup snippets', () => {
+  const key = 'ipk_' + 'a'.repeat(36);
+  it('use the slug and key in every SDK', () => {
+    const s = setupSnippets({ slug: 'rise-and-shame', publicKey: key, apiHost: DEFAULT_API_HOST, iosBundleId: 'com.x.alarm' });
+    expect(s.map((x) => x.id)).toEqual(['react-native', 'swift', 'kotlin']);
+    for (const x of s) expect(x.code).toContain(key);
+    expect(s[0]!.code).toContain("createPlatform({ app: 'rise-and-shame' })");
+    expect(s[0]!.code).toContain(`platformCloud({ key: '${key}' })`);
+    expect(s[1]!.code).toContain('struct RiseAndShameApp: App');
+    expect(s[1]!.code).toContain(`${DEFAULT_API_HOST}/v1/manifest?key=${key}`);
+    expect(s[1]!.code).toContain('ITunesLookup(bundleId: "com.x.alarm")');
+    expect(s[2]!.code).toContain(`mapOf("x-platform-key" to "${key}")`);
+  });
+  it('self-hosted: pass the host along', () => {
+    const host = apiHostFor('https://abc.supabase.co/');
+    expect(host).toBe('https://abc.supabase.co/functions/v1/platform-api');
+    const [rn] = setupSnippets({ slug: 'a1', publicKey: key, apiHost: host });
+    expect(rn!.code).toContain(`host: '${host}'`);
+    expect(apiHostFor(undefined)).toBe(DEFAULT_API_HOST);
+  });
+});
+
+// ── the server action, with Supabase faked ────────────────────────────────────────────
+
+const rpc = vi.fn();
+const getUser = vi.fn();
+vi.mock('server-only', () => ({}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../src/lib/supabase/server', () => ({ supabaseServer: async () => ({ rpc, auth: { getUser } }) }));
+const actions = await import('../src/app/new/actions');
+
+describe('createApp action', () => {
+  beforeEach(() => {
+    rpc.mockReset();
+    getUser.mockReset().mockResolvedValue({ data: { user: { id: 'u1' } } });
+  });
+
+  it('creates the project with the seeded manifest in one call', async () => {
+    rpc.mockResolvedValue({ data: { id: 'p1', slug: 'suitcase', name: 'Suitcase', public_key: 'ipk_x', created_at: '' }, error: null });
+    const r = await actions.createApp(suitcase());
+    expect(r).toEqual({ ok: true, slug: 'suitcase', name: 'Suitcase', publicKey: 'ipk_x' });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    const [fn, args] = rpc.mock.calls[0]!;
+    expect(fn).toBe('create_app');
+    expect(args.p_slug).toBe('suitcase');
+    expect(args.p_name).toBe('Suitcase');
+    expect(args.p_manifest.platforms.ios.latest).toBe('0.2.0');
+  });
+  it('maps a unique violation to "taken" on the slug field', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "projects_slug_key"' } });
+    const r = await actions.createApp(suitcase());
+    expect(r).toEqual({ ok: false, error: 'The slug “suitcase” is taken.', errors: { slug: 'Taken: pick another.' } });
+  });
+  it('does not call the database with invalid input or when signed out', async () => {
+    expect(await actions.createApp({ ...suitcase(), slug: '' })).toMatchObject({ ok: false, errors: { slug: expect.any(String) } });
+    getUser.mockResolvedValue({ data: { user: null } });
+    expect(await actions.createApp(suitcase())).toEqual({ ok: false, error: 'Sign in again.' });
+    expect(await actions.findApps('Spotify', 'us')).toEqual({ ok: false, error: 'Sign in again.' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it('checkSlug: true, false, or unknown when the check fails', async () => {
+    rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: false, error: null }).mockResolvedValueOnce({ data: null, error: { message: 'boom' } });
+    expect(await actions.checkSlug('a1')).toEqual({ slug: 'a1', available: true });
+    expect(await actions.checkSlug('a1')).toEqual({ slug: 'a1', available: false });
+    expect(await actions.checkSlug('a1')).toEqual({ slug: 'a1', available: null });
+    expect(rpc).toHaveBeenCalledWith('slug_available', { p_slug: 'a1' });
+  });
+});

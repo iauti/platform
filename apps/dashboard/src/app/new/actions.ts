@@ -1,21 +1,69 @@
 'use server';
-import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { supabaseServer } from '@/lib/supabase/server';
+import type { Json } from '@/lib/database.types';
+import { findApps as searchStores, lookupPlay, type FindResult, type StoreApp } from '@/lib/stores';
+import { normalize, seedManifest, validate, type Errors, type NewAppInput } from '@/lib/new-app';
 
-export type CreateState = { error: string | null; slug: string; name: string };
-
-export async function createProject(_: CreateState, form: FormData): Promise<CreateState> {
-  const slug = String(form.get('slug') ?? '').trim().toLowerCase();
-  const name = String(form.get('name') ?? '').trim();
-  if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)) {
-    return { error: 'Slug: 2–63 characters, lower-case letters, digits and dashes, not starting with a dash.', slug, name };
-  }
-  if (!name || name.length > 120) return { error: 'Name: 1–120 characters.', slug, name };
+async function signedIn() {
   const supabase = await supabaseServer();
-  const { error } = await supabase.rpc('create_project', { p_slug: slug, p_name: name });
-  if (error) {
-    const taken = error.code === '23505' || /duplicate|unique/i.test(error.message);
-    return { error: taken ? `The slug “${slug}” is taken.` : error.message, slug, name };
+  const { data } = await supabase.auth.getUser();
+  return data.user ? supabase : null;
+}
+
+/** Step 1: search the stores for what the user typed. Signed-in members only (it uses our egress). */
+export async function findApps(query: string, country: string): Promise<FindResult> {
+  if (!(await signedIn())) return { ok: false, error: 'Sign in again.' };
+  return searchStores(String(query ?? ''), { country: String(country ?? '').toLowerCase() });
+}
+
+/** Step 2: is the iOS bundle id also on Google Play? Quietly `null` when not, or when Play fails. */
+export async function findOnPlay(pkg: string): Promise<StoreApp | null> {
+  if (!(await signedIn())) return null;
+  try {
+    return await lookupPlay(fetch, String(pkg ?? ''));
+  } catch {
+    return null;
   }
-  redirect(`/p/${slug}/rules`);
+}
+
+export type SlugCheck = { slug: string; available: boolean | null };
+
+/** Step 2: is the slug free? `null` when the check itself failed (creating will tell). */
+export async function checkSlug(slug: string): Promise<SlugCheck> {
+  const supabase = await signedIn();
+  if (!supabase) return { slug, available: null };
+  const { data, error } = await supabase.rpc('slug_available', { p_slug: slug });
+  return { slug, available: error ? null : data === true };
+}
+
+export type CreateResult =
+  | { ok: true; slug: string; name: string; publicKey: string }
+  | { ok: false; error: string; errors?: Errors };
+
+/** Step 3: create the project and publish its first manifest in one transaction. */
+export async function createApp(input: NewAppInput): Promise<CreateResult> {
+  let clean: NewAppInput;
+  try {
+    clean = normalize(input);
+  } catch {
+    return { ok: false, error: 'That form did not arrive complete; reload and try again.' };
+  }
+  const errors = validate(clean);
+  if (Object.keys(errors).length) return { ok: false, error: 'Fix the highlighted fields.', errors };
+  const supabase = await signedIn();
+  if (!supabase) return { ok: false, error: 'Sign in again.' };
+  const { data, error } = await supabase.rpc('create_app', {
+    p_slug: clean.slug,
+    p_name: clean.name,
+    p_manifest: seedManifest(clean) as Json,
+  });
+  if (error || !data) {
+    const taken = error?.code === '23505' || /duplicate|unique/i.test(error?.message ?? '');
+    return taken
+      ? { ok: false, error: `The slug “${clean.slug}” is taken.`, errors: { slug: 'Taken: pick another.' } }
+      : { ok: false, error: error?.message ?? 'Could not create the project.' };
+  }
+  revalidatePath('/', 'layout');
+  return { ok: true, slug: data.slug, name: data.name, publicKey: data.public_key };
 }

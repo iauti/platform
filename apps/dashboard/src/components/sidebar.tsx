@@ -35,7 +35,7 @@ export function Sidebar({ slug, projects, email, newCount, isAdmin = false }: Pr
           {projects.map((p) => (
             <option key={p.slug} value={p.slug}>{p.name}</option>
           ))}
-          <option value="__new">+ New project</option>
+          <option value="__new">+ Add an app</option>
         </select>
       </div>
       <nav className="flex gap-4 overflow-x-auto p-3 md:flex-1 md:flex-col md:gap-5">

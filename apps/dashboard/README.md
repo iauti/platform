@@ -25,7 +25,7 @@ production URL.
 pnpm install
 pnpm --filter dashboard dev        # http://localhost:4410
 pnpm --filter dashboard typecheck  # tsc (TypeScript 7)
-pnpm --filter dashboard test       # vitest: version compare, chart series, CSV
+pnpm --filter dashboard test       # vitest: version compare, chart series, CSV, store parsing, wizard
 pnpm --filter dashboard build
 ```
 
@@ -43,7 +43,7 @@ supabase gen types typescript --project-id vrikczqbetcgztgczzlt --schema ops > s
 | Route | What |
 |---|---|
 | `/login` | email magic link; `/auth/callback` accepts `?code=` (PKCE) and `?token_hash=&type=` |
-| `/new` | create a project (`create_project`); shown after sign-in when you have none |
+| `/new` | "Add an app" wizard: find the app in the App Store (iTunes Search API) or on Google Play (public details page, by package), confirm name, slug and per-platform store ids, pick starting settings, then `create_app` creates the project with its first manifest; ends with the public key and React Native / Swift / Kotlin snippets. Shown after sign-in when you have none |
 | `/p/<slug>` | Versions: tiles, daily active by version, `version_breakdown` table, CSV export of reachable installs below latest (`/p/<slug>/export`) |
 | `/p/<slug>/feedback` | inbox by status; `/feedback/<id>`: thread, reply (`reply`), status, attachments via signed URLs |
 | `/p/<slug>/rules` | live manifest editor, `publish_manifest` with conflict handling, history, public key + SDK snippet |
