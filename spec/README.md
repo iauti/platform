@@ -194,6 +194,11 @@ feedback entry points show. `shake` (default `false`), `screenshot` (default `tr
 `{ "<locale>": { "title"?, "body"?, "action"? } }`. Pick: exact locale (`de-AT`), then its language
 (`de`), then `en`, then the first entry.
 
+`title` and `action` are one line of plain text. `body` may be Markdown, limited to paragraphs,
+line breaks, **bold**, *italic*, `[links](https://…)` and `-` / `1.` lists (no headings, images,
+code or HTML). Apps may render it or show it as it is: it must read fine as plain text, so keep
+markup light. Replies in a report thread (§11) follow the same rule.
+
 ## 11. Report (what a feedback sink receives)
 
 ```jsonc

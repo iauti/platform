@@ -1,4 +1,5 @@
 'use client';
+import { Markdown } from '@appops/editor/markdown';
 import { useId, useMemo, useState } from 'react';
 import { Picker } from '@/components/picker';
 import { canonicalLocale, countryOptions, languageOptions, sourceOptions } from '@/lib/locales';
@@ -90,7 +91,7 @@ export function Preview({ draft, platforms, locales, versions = {} }: { draft: O
             {result.update.outcome !== 'none' ? (
               <div className="rounded-md bg-gray-50 p-3">
                 <div className="font-medium">{result.text?.title ?? <span className="text-gray-400">App&apos;s default title</span>}</div>
-                <div className="mt-0.5 text-sm text-gray-600">{result.text?.body ?? <span className="text-gray-400">App&apos;s default text</span>}</div>
+                <div className="mt-0.5 text-sm text-gray-600">{result.text?.body ? <Markdown source={result.text.body} /> : <span className="text-gray-400">App&apos;s default text</span>}</div>
                 <div className="mt-2 inline-block rounded bg-accent px-2 py-1 text-xs font-medium text-white">{result.text?.action ?? 'Update'}</div>
                 <div className="mt-1 truncate text-xs text-gray-400">{result.update.url ?? result.update.storeUrl ?? <span className="text-red-600">No store link for {platformName(platform)}: the button has nowhere to go</span>}</div>
               </div>
@@ -99,7 +100,7 @@ export function Preview({ draft, platforms, locales, versions = {} }: { draft: O
               <div className="space-y-1 border-t border-line pt-2">
                 <div className="text-xs text-gray-500">Notices</div>
                 {result.notices.map((n) => (
-                  <div key={n.id} className="rounded bg-sky-50 px-2 py-1 text-sm text-sky-900"><b>{n.text?.title ?? n.id}</b>{n.text?.body ? ` · ${n.text.body}` : ''}</div>
+                  <div key={n.id} className="rounded bg-sky-50 px-2 py-1 text-sm text-sky-900"><b>{n.text?.title ?? n.id}</b>{n.text?.body ? <Markdown source={n.text.body} className="mt-0.5" /> : null}</div>
                 ))}
               </div>
             ) : null}

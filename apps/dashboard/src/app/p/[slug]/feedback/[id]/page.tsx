@@ -1,3 +1,4 @@
+import { Markdown } from '@appops/editor/markdown';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -82,7 +83,8 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
                     <span className={`font-medium ${m.author === 'team' ? 'text-accent' : 'text-gray-700'}`}>{m.author === 'team' ? 'Team' : 'User'}</span>
                     <span>{dateTime(m.created_at)}</span>
                   </div>
-                  <p className="whitespace-pre-wrap text-gray-900">{m.body}</p>
+                  {/* Team replies are Markdown; what users write is shown as typed. */}
+                  {m.author === 'team' ? <Markdown source={m.body} className="text-gray-900" /> : <p className="whitespace-pre-wrap text-gray-900">{m.body}</p>}
                 </li>
               ))}
             </ol>

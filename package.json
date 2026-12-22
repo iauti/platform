@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm -r --filter './sdks/*' --filter './plugins/*' build",
+    "build": "pnpm -r --filter './sdks/*' --filter './plugins/*' --filter './packages/*' build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "check": "pnpm typecheck && pnpm test",

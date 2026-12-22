@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { RichTextEditor } from '@appops/editor';
 import { input } from '@/components/ui';
 import { setText, splitList, type Text } from '@/lib/manifest-form';
 
@@ -78,7 +79,8 @@ export function Select<T extends string>({ value, onChange, options }: { value: 
 }
 
 /**
- * Title / body / button text for the language picked in the switcher. Empty fields show the English
+ * Title / body / button text. Title and button are one plain line; the body is Markdown edited
+ * as rich text (spec §10). for the language picked in the switcher. Empty fields show the English
  * text as a placeholder, so a translator sees what they are translating.
  */
 export function LocalizedFields({ value, locale, onChange, fields = ['title', 'body', 'action'], labels }: {
@@ -100,15 +102,18 @@ export function LocalizedFields({ value, locale, onChange, fields = ['title', 'b
       </div>
       {fields.map((f) =>
         f === 'body' ? (
-          <Field key={f} label={name[f]}>
-            <textarea
-              rows={2}
+          // Not a <label>: clicks in the toolbar must not jump focus around.
+          <div key={f}>
+            <span className="mb-1 block text-xs font-medium text-gray-600">{name[f]}</span>
+            <RichTextEditor
+              minLines={2}
+              ariaLabel={`${name[f]} (${locale})`}
               value={own[f] ?? ''}
               placeholder={fallback?.[f] ?? ''}
-              onChange={(e) => onChange(setText(t, locale, f, e.target.value))}
-              className={`${input} resize-y`}
+              onChange={(md) => onChange(setText(t, locale, f, md))}
             />
-          </Field>
+            <span className="mt-1 block text-xs text-gray-400">Bold, italic, links and lists; apps that show plain text read it as typed.</span>
+          </div>
         ) : (
           <Field key={f} label={name[f]}>
             <TextInput value={own[f]} placeholder={fallback?.[f] ?? ''} onChange={(v) => onChange(setText(t, locale, f, v))} />
