@@ -6,6 +6,11 @@
 //   pnpm --filter @iauti/platform-e2e test:e2e [e2e run flags…]
 //
 // Defaults: headless, `--reporter list,junit,markdown`. Pass any other `e2e run` flags after it.
+//
+//   pnpm --filter @iauti/platform-e2e test:mobile [e2e run flags…]   # the harness app on an iOS simulator
+//
+// `--mobile` runs mobile.config.ts: offline, so no Supabase or Stripe key is needed; agent steps
+// use the same model selection.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -13,6 +18,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const mobileRun = process.argv.includes('--mobile');
 
 /** env name → keychain service (account = env name). */
 const KEYS = {
@@ -24,6 +30,8 @@ const KEYS = {
 const env = { ...process.env, E2E_TELEMETRY_DISABLED: process.env.E2E_TELEMETRY_DISABLED ?? '1' };
 const found = [];
 for (const [name, service] of Object.entries(KEYS)) {
+  // The mobile suite is offline: it needs no service keys, only (maybe) a model.
+  if (mobileRun && name !== 'AI_GATEWAY_API_KEY') continue;
   if (!env[name] && process.platform === 'darwin') {
     try {
       const value = execFileSync('security', ['find-generic-password', '-s', service, '-a', name, '-w'], {
@@ -71,12 +79,13 @@ if (wanted === 'codex' && agent !== 'codex') {
 env.E2E_AGENT_SOURCE = agent;
 found.push(`agent=${agent}${agent === 'none' && agentNote ? ` (${agentNote})` : ''}`);
 console.log(`[e2e] ${found.join(' · ')}`);
-if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+if (!mobileRun && !env.SUPABASE_SERVICE_ROLE_KEY) {
   console.error('[e2e] SUPABASE_SERVICE_ROLE_KEY is required (keychain service iauti-platform-service-role).');
   process.exit(2);
 }
 
-const args = process.argv.slice(2);
+const args = process.argv.slice(2).filter((a) => a !== '--mobile');
+if (mobileRun && !args.includes('--config')) args.unshift('--config', 'mobile.config.ts');
 const hasReporter = args.some((a) => a === '--reporter' || a.startsWith('--reporter='));
 const run = ['run', ...(hasReporter ? [] : ['--reporter', 'list,junit,markdown']), ...args];
 const bin = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'e2e.cmd' : 'e2e');

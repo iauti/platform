@@ -7,10 +7,12 @@
   "scripts": {
     "test:e2e": "node scripts/run.mjs",
     "e2e:install-browser": "e2e-web install chromium",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:mobile": "node scripts/run.mjs --mobile"
   },
   "devDependencies": {
     "@ai-sdk/openai": "^4.0.143",
+    "@e2e-dev/mobile": "0.13.1",
     "@e2e-dev/web": "0.17.2",
     "@supabase/supabase-js": "catalog:",
     "@types/node": "catalog:",

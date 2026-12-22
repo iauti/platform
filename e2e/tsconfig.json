@@ -5,5 +5,5 @@
     "lib": ["ES2023", "DOM"],
     "allowImportingTsExtensions": true
   },
-  "include": ["e2e.config.ts", "support", "tests"]
+  "include": ["e2e.config.ts", "mobile.config.ts", "support", "tests", "mobile"]
 }
