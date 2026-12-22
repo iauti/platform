@@ -10,6 +10,7 @@
     "test:apple": "swift test",
     "test:android": "cd sdks/android && ./gradlew test",
     "pack:check": "node scripts/pack-check.mjs",
+    "vendor:server": "node scripts/vendor-server-modules.mjs",
     "changeset": "changeset",
     "version": "changeset version && pnpm install --lockfile-only",
     "release": "pnpm build && changeset publish"

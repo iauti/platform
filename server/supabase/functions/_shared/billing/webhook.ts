@@ -1,0 +1,174 @@
+// Generated from packages/billing/src/webhook.ts by scripts/vendor-server-modules.mjs. Do not edit: change the package and re-run it.
+/**
+ * Stripe events → plan state, idempotently. Pure apart from the store it is given.
+ *
+ *   checkout.session.completed      links the Stripe customer and subscription to the account
+ *                                   (client_reference_id) and turns Pro on
+ *   customer.subscription.created   plan, status, price, period end, cancel-at-period-end from
+ *   customer.subscription.updated   the subscription; status decides the plan (planForSubscription)
+ *   customer.subscription.deleted   back to Free
+ *   invoice.payment_failed          marks the subscription past_due and reports it (a mail goes out)
+ *
+ * Idempotency: an event id that was applied is skipped (`duplicate`). Ordering: subscription
+ * events older than the newest applied one (`stripeEventAt`) change nothing, so a late delivery
+ * never rolls the plan back. An event for an account we cannot find is not marked processed, so
+ * Stripe's retry (or a manual resend) can apply it later.
+ */
+import { PAID_STATUSES, isSubscriptionStatus, planForSubscription, type AccountPatch, type BillingAccount } from './account.ts';
+import { catalogueKeyFor, priceFor, type LookupKeyOverrides, type PlanId } from './plans.ts';
+import type { ProviderEvent } from './provider.ts';
+import type { AccountRef, BillingStore } from './store.ts';
+
+export const HANDLED_EVENTS = [
+  'checkout.session.completed',
+  'customer.subscription.created',
+  'customer.subscription.updated',
+  'customer.subscription.deleted',
+  'invoice.payment_failed',
+] as const;
+
+export type BillingOutcome =
+  | { status: 'duplicate' | 'ignored'; eventId: string; type: string }
+  | { status: 'unknown_account'; eventId: string; type: string }
+  | {
+      status: 'applied';
+      eventId: string;
+      type: string;
+      accountId: string;
+      planBefore: PlanId;
+      planAfter: PlanId;
+      paymentFailed: boolean;
+      /** The event was older than state already applied: recorded, nothing changed. */
+      stale: boolean;
+    };
+
+type Obj = Record<string, unknown>;
+const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+/** Stripe fields that may be an id or an expanded object. */
+const idOf = (v: unknown): string | null => str(v) ?? (v && typeof v === 'object' ? str((v as Obj).id) : null);
+const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});
+const iso = (unixSeconds: unknown): string | null =>
+  typeof unixSeconds === 'number' && unixSeconds > 0 ? new Date(unixSeconds * 1000).toISOString() : null;
+
+function firstItem(sub: Obj): Obj {
+  const items = obj(sub.items).data;
+  return Array.isArray(items) ? obj(items[0]) : {};
+}
+
+/** What a subscription object says about the account. */
+export function subscriptionPatch(sub: Obj, overrides: LookupKeyOverrides = {}): AccountPatch {
+  const item = firstItem(sub);
+  const lookupKey = str(obj(item.price).lookup_key);
+  const catalogue = catalogueKeyFor(lookupKey, overrides);
+  // Pro is the only paid plan; a price outside the catalogue still counts as Pro.
+  const paidPlan: PlanId = priceFor(catalogue)?.plan.id ?? 'pro';
+  const status = isSubscriptionStatus(sub.status) ? sub.status : null;
+  return {
+    plan: planForSubscription(status, paidPlan),
+    stripeSubscriptionId: str(sub.id),
+    stripeCustomerId: idOf(sub.customer),
+    subscriptionStatus: status,
+    priceLookupKey: catalogue,
+    // Newer API versions moved the period to the subscription item.
+    currentPeriodEnd: iso(sub.current_period_end) ?? iso(item.current_period_end),
+    cancelAtPeriodEnd: sub.cancel_at_period_end === true,
+  };
+}
+
+function refFor(type: string, o: Obj): AccountRef {
+  const meta = obj(o.metadata);
+  if (type === 'checkout.session.completed') {
+    return { accountId: str(o.client_reference_id) ?? str(meta.account_id), subscriptionId: idOf(o.subscription), customerId: idOf(o.customer) };
+  }
+  if (type.startsWith('customer.subscription.')) {
+    return { accountId: str(meta.account_id), subscriptionId: str(o.id), customerId: idOf(o.customer) };
+  }
+  // invoice.*: the subscription moved under parent.subscription_details in newer API versions.
+  const sub = idOf(o.subscription) ?? idOf(obj(obj(o.parent).subscription_details).subscription);
+  return { accountId: str(obj(obj(obj(o.parent).subscription_details).metadata).account_id), subscriptionId: sub, customerId: idOf(o.customer) };
+}
+
+const isPaying = (status: unknown) => typeof status === 'string' && (PAID_STATUSES as readonly string[]).includes(status);
+const otherSubscription = (account: BillingAccount, sub: Obj) =>
+  Boolean(account.stripeSubscriptionId) && account.stripeSubscriptionId !== str(sub.id);
+
+const isStale = (account: BillingAccount, event: ProviderEvent) =>
+  Boolean(account.stripeEventAt) && new Date(account.stripeEventAt!).getTime() > event.created * 1000;
+
+export async function applyStripeEvent(
+  event: ProviderEvent,
+  store: BillingStore,
+  { lookupKeyOverrides = {} }: { lookupKeyOverrides?: LookupKeyOverrides } = {},
+): Promise<BillingOutcome> {
+  const base = { eventId: event.id, type: event.type };
+  if (!(HANDLED_EVENTS as readonly string[]).includes(event.type)) return { status: 'ignored', ...base };
+  if (await store.hasProcessed(event.id)) return { status: 'duplicate', ...base };
+
+  const o = obj(event.data.object);
+  const account = await store.findAccount(refFor(event.type, o));
+  if (!account) return { status: 'unknown_account', ...base };
+
+  let patch: AccountPatch = {};
+  let paymentFailed = false;
+  let stale = false;
+  const eventAt = iso(event.created);
+
+  switch (event.type) {
+    case 'checkout.session.completed': {
+      patch = { stripeCustomerId: idOf(o.customer) ?? account.stripeCustomerId, stripeSubscriptionId: idOf(o.subscription) ?? account.stripeSubscriptionId };
+      // The subscription events carry the real status; before the first one arrives, a completed
+      // subscription checkout means Pro is on.
+      if (!account.subscriptionStatus && o.mode === 'subscription' && o.status === 'complete') {
+        patch = { ...patch, plan: 'pro', subscriptionStatus: 'active' };
+      }
+      break;
+    }
+    case 'customer.subscription.created':
+    case 'customer.subscription.updated': {
+      // A second subscription that is not paying (an old one ending) never replaces a paying one.
+      if (otherSubscription(account, o) && isPaying(account.subscriptionStatus) && !isPaying(o.status)) {
+        stale = true;
+        break;
+      }
+      if (isStale(account, event)) {
+        stale = true;
+        break;
+      }
+      patch = { ...subscriptionPatch(o, lookupKeyOverrides), stripeEventAt: eventAt };
+      break;
+    }
+    case 'customer.subscription.deleted': {
+      if (isStale(account, event) || otherSubscription(account, o)) {
+        stale = true;
+        break;
+      }
+      patch = {
+        plan: 'free',
+        subscriptionStatus: 'canceled',
+        stripeSubscriptionId: null,
+        priceLookupKey: null,
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        stripeEventAt: eventAt,
+      };
+      break;
+    }
+    case 'invoice.payment_failed': {
+      paymentFailed = true;
+      if (account.subscriptionStatus === 'active' || account.subscriptionStatus === 'trialing') patch = { subscriptionStatus: 'past_due' };
+      break;
+    }
+  }
+
+  if (Object.keys(patch).length) await store.updateAccount(account.id, patch);
+  await store.markProcessed(event.id, event.type);
+  return {
+    status: 'applied',
+    ...base,
+    accountId: account.id,
+    planBefore: account.plan,
+    planAfter: patch.plan ?? account.plan,
+    paymentFailed,
+    stale,
+  };
+}

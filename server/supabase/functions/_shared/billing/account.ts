@@ -1,0 +1,57 @@
+// Generated from packages/billing/src/account.ts by scripts/vendor-server-modules.mjs. Do not edit: change the package and re-run it.
+/**
+ * A billing account: who pays for a set of projects. One per owner (the user who created the
+ * apps); see the migration for the table. Plan state changes only through applyEvent.
+ */
+import type { PlanId } from './plans.ts';
+
+/** Stripe subscription statuses (https://docs.stripe.com/api/subscriptions/object#subscription_object-status). */
+export type SubscriptionStatus =
+  | 'incomplete'
+  | 'incomplete_expired'
+  | 'trialing'
+  | 'active'
+  | 'past_due'
+  | 'canceled'
+  | 'unpaid'
+  | 'paused';
+
+export const SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = [
+  'incomplete',
+  'incomplete_expired',
+  'trialing',
+  'active',
+  'past_due',
+  'canceled',
+  'unpaid',
+  'paused',
+];
+
+export interface BillingAccount {
+  id: string;
+  ownerId: string;
+  plan: PlanId;
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
+  subscriptionStatus: SubscriptionStatus | null;
+  priceLookupKey: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  /** `created` of the newest Stripe event applied, so an older event delivered late changes nothing. */
+  stripeEventAt: string | null;
+}
+
+export type AccountPatch = Partial<Omit<BillingAccount, 'id' | 'ownerId'>>;
+
+/**
+ * Statuses that keep the paid plan. `past_due` keeps it while Stripe retries the card (the owner
+ * gets a payment-failed mail); `unpaid`, `canceled`, `incomplete*` and `paused` fall back to Free.
+ */
+export const PAID_STATUSES: readonly SubscriptionStatus[] = ['active', 'trialing', 'past_due'];
+
+export function planForSubscription(status: SubscriptionStatus | null, plan: PlanId): PlanId {
+  return status && PAID_STATUSES.includes(status) ? plan : 'free';
+}
+
+export const isSubscriptionStatus = (v: unknown): v is SubscriptionStatus =>
+  typeof v === 'string' && (SUBSCRIPTION_STATUSES as readonly string[]).includes(v);
