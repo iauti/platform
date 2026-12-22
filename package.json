@@ -8,9 +8,15 @@
     "test": "pnpm -r test",
     "check": "pnpm typecheck && pnpm test",
     "test:apple": "swift test",
-    "test:android": "cd sdks/android && ./gradlew test"
+    "test:android": "cd sdks/android && ./gradlew test",
+    "pack:check": "node scripts/pack-check.mjs",
+    "changeset": "changeset",
+    "version": "changeset version && pnpm install --lockfile-only",
+    "release": "pnpm build && changeset publish"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "2.0.1",
+    "@changesets/cli": "3.1.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
