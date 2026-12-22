@@ -214,14 +214,24 @@ public struct LocalizedText: Sendable, Hashable, Codable {
   }
 }
 
+/// How an app shows a message's body (spec §10): `plain` as it is, `markdown` rendered.
+public enum TextFormat: String, Sendable, Hashable, Codable {
+  case plain, markdown
+  /// Anything but `markdown` reads as `plain`.
+  static func read(_ v: JSONValue?) -> TextFormat { v?.stringValue == "markdown" ? .markdown : .plain }
+}
+
 public struct PlatformEntry: Sendable, Hashable, Codable {
   public var minimum, latest, minOs, storeUrl: String?
   public var skip, exempt: [String]?
   public var message: LocalizedText?
+  public var format: TextFormat
   public init(
     minimum: String? = nil, latest: String? = nil, minOs: String? = nil, storeUrl: String? = nil,
-    skip: [String]? = nil, exempt: [String]? = nil, message: LocalizedText? = nil
+    skip: [String]? = nil, exempt: [String]? = nil, message: LocalizedText? = nil,
+    format: TextFormat = .plain
   ) {
+    self.format = format
     self.minimum = minimum
     self.latest = latest
     self.minOs = minOs
@@ -238,11 +248,13 @@ public struct Rule: Sendable, Hashable, Codable {
   public var outcome: Outcome
   public var target: String?
   public var message: LocalizedText?
+  public var format: TextFormat
   public var url: String?
   public init(
     id: String, when: Condition? = nil, outcome: Outcome, target: String? = nil,
-    message: LocalizedText? = nil, url: String? = nil
+    message: LocalizedText? = nil, format: TextFormat = .plain, url: String? = nil
   ) {
+    self.format = format
     self.id = id
     self.when = when
     self.outcome = outcome
@@ -261,10 +273,12 @@ public struct Notice: Sendable, Hashable, Codable, Identifiable {
   public var dismissible: Bool
   public var url: String?
   public var text: LocalizedText
+  public var format: TextFormat
   public init(
     id: String, when: Condition? = nil, style: NoticeStyle = .banner, dismissible: Bool = true,
-    url: String? = nil, text: LocalizedText
+    url: String? = nil, text: LocalizedText, format: TextFormat = .plain
   ) {
+    self.format = format
     self.id = id
     self.when = when
     self.style = style
@@ -407,7 +421,8 @@ enum ManifestReader {
     PlatformEntry(
       minimum: v["minimum"]?.stringValue, latest: v["latest"]?.stringValue,
       minOs: v["minOs"]?.stringValue, storeUrl: v["storeUrl"]?.stringValue,
-      skip: strings(v["skip"]), exempt: strings(v["exempt"]), message: v["message"].flatMap(text))
+      skip: strings(v["skip"]), exempt: strings(v["exempt"]), message: v["message"].flatMap(text),
+      format: TextFormat.read(v["format"]))
   }
 
   static func readWhen(_ v: JSONValue?) -> Condition?? {
@@ -423,7 +438,8 @@ enum ManifestReader {
     else { return nil }
     return Rule(
       id: id, when: when, outcome: outcome, target: v["target"]?.stringValue,
-      message: v["message"].flatMap(text), url: v["url"]?.stringValue)
+      message: v["message"].flatMap(text), format: TextFormat.read(v["format"]),
+      url: v["url"]?.stringValue)
   }
 
   static func notice(_ v: JSONValue) -> Notice? {
@@ -433,7 +449,7 @@ enum ManifestReader {
     return Notice(
       id: id, when: when, style: v["style"]?.stringValue.flatMap(NoticeStyle.init(rawValue:)) ?? .banner,
       dismissible: v["dismissible"]?.boolValue ?? true, url: v["url"]?.stringValue,
-      text: text(t) ?? LocalizedText([]))
+      text: text(t) ?? LocalizedText([]), format: TextFormat.read(v["format"]))
   }
 
   static func feedback(_ v: JSONValue) -> FeedbackSettings {

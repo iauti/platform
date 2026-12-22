@@ -152,11 +152,15 @@ public struct UpdateResult: Sendable, Hashable, Codable {
   public var storeUrl: String?
   public var url: String?
   public var message: LocalizedText?
+  /// How to show `message`; set whenever `message` is (spec §10).
+  public var format: TextFormat?
 
   public init(
     outcome: Outcome, reason: UpdateReason, ruleId: String? = nil, target: String? = nil,
-    storeUrl: String? = nil, url: String? = nil, message: LocalizedText? = nil
+    storeUrl: String? = nil, url: String? = nil, message: LocalizedText? = nil,
+    format: TextFormat? = nil
   ) {
+    self.format = format
     self.outcome = outcome
     self.reason = reason
     self.ruleId = ruleId
@@ -186,7 +190,8 @@ public func evaluateUpdate(
   if let rule = manifest.rules.first(where: { conditionMatches($0.when, ctx, facts, key: $0.id) }) {
     result = UpdateResult(
       outcome: rule.outcome, reason: .rule, ruleId: rule.id, target: rule.target ?? p?.latest,
-      storeUrl: storeUrl, url: rule.url, message: rule.message ?? p?.message)
+      storeUrl: storeUrl, url: rule.url, message: rule.message ?? p?.message,
+      format: rule.message != nil ? rule.format : p?.message != nil ? p?.format : nil)
   } else {
     guard let p else { return UpdateResult(outcome: .none, reason: .noPlatform) }
     if let minimum = p.minimum, cmp(minimum) < 0 {
@@ -198,7 +203,10 @@ public func evaluateUpdate(
     }
     result.storeUrl = storeUrl
     result.target = p.latest ?? p.minimum
-    if result.outcome != .none { result.message = p.message }
+    if result.outcome != .none, let message = p.message {
+      result.message = message
+      result.format = p.format
+    }
   }
 
   // Floor: the minimum version is a hard line no rule can soften.

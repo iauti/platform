@@ -146,8 +146,9 @@ p = platforms[context.platform]                         (may be absent)
      target and version ≥ target                        → none "up_to_date"
      p.minOs and osVersion < p.minOs                    → none "os_unsupported"
      storeVersion known and storeVersion < target       → none "store_not_ready"
-6. result = { outcome, reason, ruleId?, target?, storeUrl: p.storeUrl, message }
-   message = rule.message ?? p.message (for rule outcomes); p.message for baseline outcomes
+6. result = { outcome, reason, ruleId?, target?, storeUrl: p.storeUrl, message, format }
+   message = rule.message ?? p.message (for rule outcomes); p.message for baseline outcomes;
+   format = the format of whichever entry gave the message (§10)
 ```
 
 `block` is never softened by steps 4–5: a killed build stays killed even when the store or the OS
@@ -194,10 +195,19 @@ feedback entry points show. `shake` (default `false`), `screenshot` (default `tr
 `{ "<locale>": { "title"?, "body"?, "action"? } }`. Pick: exact locale (`de-AT`), then its language
 (`de`), then `en`, then the first entry.
 
-`title` and `action` are one line of plain text. `body` may be Markdown, limited to paragraphs,
-line breaks, **bold**, *italic*, `[links](https://…)` and `-` / `1.` lists (no headings, images,
-code or HTML). Apps may render it or show it as it is: it must read fine as plain text, so keep
-markup light. Replies in a report thread (§11) follow the same rule.
+`title` and `action` are one line of plain text. How `body` reads is set by `format` next to the
+text (on a platform entry, a rule or a notice):
+
+- `plain` (default): show `body` as it is. A native alert will do.
+- `markdown`: `body` is Markdown limited to paragraphs, line breaks, **bold**, *italic*,
+  `[links](https://…)` and `-` / `1.` lists (no headings, images, code or HTML). The app renders it
+  in its own dialog. An app that cannot render it shows it as it is, so it must still read fine as
+  plain text: keep markup light.
+
+Any other `format` value reads as `plain`. The update decision carries the `format` of the message
+it picked: a rule's own message uses the rule's `format`; a rule without a message falls back to
+the platform's message and the platform's `format`. Replies in a report thread (§11) follow the
+`markdown` rule.
 
 ## 11. Report (what a feedback sink receives)
 

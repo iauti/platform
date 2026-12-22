@@ -112,6 +112,8 @@ public data class UpdateResult(
     val storeUrl: String? = null,
     val url: String? = null,
     val message: LocalizedText? = null,
+    /** How to show [message]; set whenever [message] is (spec §10). */
+    val format: TextFormat? = null,
 ) {
     public companion object {
         public val NO_MANIFEST: UpdateResult = UpdateResult(Outcome.NONE, UpdateReason.NO_MANIFEST)
@@ -143,6 +145,11 @@ public fun evaluateUpdate(
             storeUrl = storeUrl,
             url = rule.url,
             message = rule.message ?: p?.message,
+            format = when {
+                rule.message != null -> rule.format
+                p?.message != null -> p.format
+                else -> null
+            },
         )
     } else {
         if (p == null) return UpdateResult(Outcome.NONE, UpdateReason.NO_PLATFORM)
@@ -158,6 +165,7 @@ public fun evaluateUpdate(
             target = p.latest ?: p.minimum,
             storeUrl = storeUrl,
             message = if (outcome != Outcome.NONE) p.message else null,
+            format = if (outcome != Outcome.NONE && p.message != null) p.format else null,
         )
     }
 

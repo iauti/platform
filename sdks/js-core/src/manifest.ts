@@ -50,6 +50,11 @@ export interface Condition {
 }
 
 export type LocalizedText = Record<string, { title?: string; body?: string; action?: string }>;
+/**
+ * How an app shows a message's `body` (spec §10). `plain`: as it is, so a native alert will do.
+ * `markdown`: rendered, which needs the app's own dialog. Default `plain`.
+ */
+export type TextFormat = 'plain' | 'markdown';
 
 export interface PlatformEntry {
   minimum?: string;
@@ -59,6 +64,7 @@ export interface PlatformEntry {
   skip?: string[];
   exempt?: string[];
   message?: LocalizedText;
+  format?: TextFormat;
 }
 export interface Rule {
   id: string;
@@ -66,6 +72,7 @@ export interface Rule {
   outcome: Outcome;
   target?: string;
   message?: LocalizedText;
+  format?: TextFormat;
   url?: string;
 }
 export interface Notice {
@@ -75,6 +82,7 @@ export interface Notice {
   dismissible?: boolean;
   url?: string;
   text: LocalizedText;
+  format?: TextFormat;
 }
 export type FeedbackKind = 'bug' | 'idea' | 'question' | 'praise';
 export interface FeedbackSettings {

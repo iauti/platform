@@ -108,6 +108,7 @@ class ConformanceTest {
                 "target" to r.target,
                 "storeUrl" to r.storeUrl,
                 "url" to r.url,
+                "format" to r.format?.wire,
             )
             for ((key, value) in c.getValue("expect").jsonObject) {
                 require(key in actual) { "unknown expect key $key" }

@@ -99,6 +99,7 @@
         }
       }
     },
+    "textFormat": { "enum": ["plain", "markdown"], "default": "plain" },
     "outcome": { "enum": ["none", "notice", "recommended", "required", "block"] },
     "platform": {
       "type": "object",
@@ -109,7 +110,8 @@
         "storeUrl": { "type": "string" },
         "skip": { "type": "array", "items": { "$ref": "#/$defs/version" } },
         "exempt": { "type": "array", "items": { "$ref": "#/$defs/version" } },
-        "message": { "$ref": "#/$defs/text" }
+        "message": { "$ref": "#/$defs/text" },
+        "format": { "$ref": "#/$defs/textFormat" }
       }
     },
     "rule": {
@@ -121,6 +123,7 @@
         "outcome": { "$ref": "#/$defs/outcome" },
         "target": { "$ref": "#/$defs/version" },
         "message": { "$ref": "#/$defs/text" },
+        "format": { "$ref": "#/$defs/textFormat" },
         "url": { "type": "string" }
       }
     },
@@ -133,7 +136,8 @@
         "style": { "enum": ["banner", "sheet"] },
         "dismissible": { "type": "boolean" },
         "url": { "type": "string" },
-        "text": { "$ref": "#/$defs/text" }
+        "text": { "$ref": "#/$defs/text" },
+        "format": { "$ref": "#/$defs/textFormat" }
       }
     },
     "feedback": {

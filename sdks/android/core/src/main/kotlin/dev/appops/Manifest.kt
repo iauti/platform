@@ -105,6 +105,16 @@ public data class Text(val title: String? = null, val body: String? = null, val 
 /** `{ "<locale>": Text }` in manifest order (spec §10). */
 public typealias LocalizedText = Map<String, Text>
 
+/** How an app shows a message's body (spec §10): [PLAIN] as it is, [MARKDOWN] rendered. */
+public enum class TextFormat(public val wire: String) {
+    PLAIN("plain"), MARKDOWN("markdown");
+
+    public companion object {
+        /** Anything but `markdown` reads as [PLAIN]. */
+        public fun fromWire(value: String?): TextFormat = if (value == "markdown") MARKDOWN else PLAIN
+    }
+}
+
 public data class PlatformEntry(
     val minimum: String? = null,
     val latest: String? = null,
@@ -113,6 +123,7 @@ public data class PlatformEntry(
     val skip: List<String> = emptyList(),
     val exempt: List<String> = emptyList(),
     val message: LocalizedText? = null,
+    val format: TextFormat = TextFormat.PLAIN,
 )
 
 public data class Rule(
@@ -121,6 +132,7 @@ public data class Rule(
     val outcome: Outcome,
     val target: String? = null,
     val message: LocalizedText? = null,
+    val format: TextFormat = TextFormat.PLAIN,
     val url: String? = null,
 )
 
@@ -133,6 +145,7 @@ public data class Notice(
     val dismissible: Boolean = true,
     val url: String? = null,
     val text: LocalizedText,
+    val format: TextFormat = TextFormat.PLAIN,
 )
 
 public data class FeedbackSettings(

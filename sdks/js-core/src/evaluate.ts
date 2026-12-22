@@ -11,6 +11,7 @@ import {
   type Notice,
   type NumberRange,
   type Outcome,
+  type TextFormat,
   type VersionRange,
 } from './manifest';
 import { compareVersions } from './version';
@@ -132,6 +133,8 @@ export interface UpdateResult {
   storeUrl?: string;
   url?: string;
   message?: LocalizedText;
+  /** How to show `message`: set whenever `message` is (spec §10). */
+  format?: TextFormat;
 }
 
 export interface UpdateInput {
@@ -160,7 +163,10 @@ export function evaluateUpdate(
     const target = rule.target ?? p?.latest;
     if (target) result.target = target;
     const message = rule.message ?? p?.message;
-    if (message) result.message = message;
+    if (message) {
+      result.message = message;
+      result.format = formatOf(rule.message ? rule : p);
+    }
     if (rule.url) result.url = rule.url;
   } else {
     if (!p) return { outcome: 'none', reason: 'no_platform' };
@@ -171,7 +177,10 @@ export function evaluateUpdate(
     Object.assign(result, base());
     const target = p.latest ?? p.minimum;
     if (target) result.target = target;
-    if (p.message && result.outcome !== 'none') result.message = p.message;
+    if (p.message && result.outcome !== 'none') {
+      result.message = p.message;
+      result.format = formatOf(p);
+    }
   }
 
   // Floor: the minimum version is a hard line no rule can soften.
@@ -199,6 +208,11 @@ export function evaluateUpdate(
       return none('store_not_ready');
   }
   return result;
+}
+
+/** Spec §10: anything but `markdown` reads as `plain`, so an unknown future value stays safe. */
+export function formatOf(item: { format?: unknown } | undefined | null): TextFormat {
+  return item?.format === 'markdown' ? 'markdown' : 'plain';
 }
 
 /** Spec §7. */

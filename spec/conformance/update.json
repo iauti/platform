@@ -2959,6 +2959,154 @@
         "reason": "rule",
         "ruleId": "x"
       }
+    },
+    {
+      "name": "format: the platform's markdown message",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "message": {
+              "en": {
+                "title": "Update",
+                "body": "**New:** faster sync"
+              }
+            },
+            "format": "markdown"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "reason": "below_latest",
+        "format": "markdown"
+      }
+    },
+    {
+      "name": "format: a rule's own message keeps the rule's format (plain by default)",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "message": {
+              "en": {
+                "title": "Update",
+                "body": "**New:** faster sync"
+              }
+            },
+            "format": "markdown"
+          }
+        },
+        "rules": [
+          {
+            "id": "r",
+            "outcome": "recommended",
+            "message": {
+              "en": {
+                "title": "Please update"
+              }
+            }
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "ruleId": "r",
+        "format": "plain"
+      }
+    },
+    {
+      "name": "format: a rule without a message falls back to the platform's message and format",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "message": {
+              "en": {
+                "title": "Update",
+                "body": "**New:** faster sync"
+              }
+            },
+            "format": "markdown"
+          }
+        },
+        "rules": [
+          {
+            "id": "r",
+            "outcome": "required"
+          }
+        ]
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "required",
+        "ruleId": "r",
+        "format": "markdown"
+      }
+    },
+    {
+      "name": "format: an unknown value reads as plain",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "message": {
+              "en": {
+                "title": "Update"
+              }
+            },
+            "format": "html"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "format": "plain"
+      }
+    },
+    {
+      "name": "format: absent when there is no message",
+      "manifest": {
+        "schemaVersion": 1,
+        "platforms": {
+          "ios": {
+            "latest": "2.0.0",
+            "format": "markdown"
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "outcome": "recommended",
+        "format": null
+      }
     }
   ]
 }

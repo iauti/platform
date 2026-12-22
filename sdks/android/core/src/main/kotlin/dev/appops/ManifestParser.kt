@@ -60,6 +60,7 @@ internal object ManifestParser {
         skip = o.strings("skip") ?: emptyList(),
         exempt = o.strings("exempt") ?: emptyList(),
         message = (o["message"] as? JsonObject)?.let { localized(it) },
+        format = TextFormat.fromWire(o.string("format")),
     )
 
     private fun rule(e: JsonElement): Rule {
@@ -72,6 +73,7 @@ internal object ManifestParser {
             outcome = outcome,
             target = o.string("target"),
             message = (o["message"] as? JsonObject)?.let { localized(it) },
+            format = TextFormat.fromWire(o.string("format")),
             url = o.string("url"),
         )
     }
@@ -87,6 +89,7 @@ internal object ManifestParser {
             dismissible = o.bool("dismissible") ?: true,
             url = o.string("url"),
             text = localized(text),
+            format = TextFormat.fromWire(o.string("format")),
         )
     }
 
