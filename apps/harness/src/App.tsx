@@ -4,10 +4,10 @@
  */
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Linking, View, useColorScheme } from 'react-native';
+import { Linking, Platform, Settings as IosDefaults, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { scenario as findScenario } from './scenarios/catalogue';
-import { ScenarioList, ScenarioScreen, type Settings } from './ui/screens';
+import { LOCALES, ScenarioList, ScenarioScreen, type Settings } from './ui/screens';
 import { ThemeContext, themes } from './ui/theme';
 
 interface Route {
@@ -25,10 +25,36 @@ export function parseLink(url: string): Route | null {
   return { id: m[1]!, caseIndex: Number(m[2] ?? m[3] ?? 0), n: ++linkCount };
 }
 
+/**
+ * iOS launch arguments land in NSUserDefaults: `-harnessScenario <id> -harnessCase <n>` opens a
+ * scenario without the system's "Open in…" prompt that a deep link gets; `-harnessTheme dark`.
+ */
+function launchArgument(key: string): string | undefined {
+  if (Platform.OS !== 'ios') return undefined;
+  try {
+    const value: unknown = IosDefaults.get(key);
+    return value === undefined || value === null || value === '' ? undefined : String(value);
+  } catch {
+    return undefined;
+  }
+}
+function initialRoute(): Route | null {
+  const id = launchArgument('harnessScenario');
+  return id ? parseLink(`iauti-harness://scenario/${id}?case=${launchArgument('harnessCase') ?? 0}`) : null;
+}
+function initialSettings(): Settings {
+  const theme = launchArgument('harnessTheme');
+  const locale = launchArgument('harnessLocale');
+  return {
+    theme: theme === 'light' || theme === 'dark' ? theme : 'system',
+    locale: (LOCALES as readonly string[]).includes(locale ?? '') ? (locale as Settings['locale']) : 'auto',
+  };
+}
+
 export function App() {
   const system = useColorScheme();
-  const [settings, setSettings] = useState<Settings>({ locale: 'auto', theme: 'system' });
-  const [route, setRoute] = useState<Route | null>(null);
+  const [settings, setSettings] = useState<Settings>(initialSettings);
+  const [route, setRoute] = useState<Route | null>(initialRoute);
   const theme = themes[settings.theme === 'system' ? (system === 'dark' ? 'dark' : 'light') : settings.theme];
 
   useEffect(() => {

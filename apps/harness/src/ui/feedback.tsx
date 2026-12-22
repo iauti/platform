@@ -52,7 +52,7 @@ export function FeedbackPanel() {
         : 'WAITING'
     : null;
   const verdict: Verdict = configRows.some((r) => !r.ok) ? 'FAIL' : (stepVerdict ?? 'PASS');
-  useReportVerdict('feedback', configRows.some((r) => !r.ok) ? 'FAIL' : stepVerdict === 'FAIL' ? 'FAIL' : 'PASS');
+  useReportVerdict('feedback', verdict);
 
   const draft = () => ({
     kind: kind ?? config.kinds[0] ?? 'bug',

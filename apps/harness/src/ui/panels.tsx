@@ -17,7 +17,7 @@ export function NoticesPanel() {
   const ids = notices.map((n) => n.id);
   const want = session.case.expect.notices;
   // Dismissing is the user's doing: the expectation is about what the manifest selects at launch.
-  const [dismissed, setDismissed] = useState<string[]>([]);
+  const dismissed = useStore(session.dismissed$);
   const ok = !want || sameList(want.filter((id) => !dismissed.includes(id)), ids);
   const verdict: Verdict = ok ? 'PASS' : 'FAIL';
   useReportVerdict('notices', verdict);
@@ -62,7 +62,7 @@ export function NoticesPanel() {
                   testID={`notice-${n.id}-dismiss`}
                   label="Dismiss"
                   onPress={() => {
-                    setDismissed((d) => [...d, n.id]);
+                    session.dismissed$.set([...session.dismissed$.get(), n.id]);
                     void dismiss(n.id);
                   }}
                 />
@@ -85,7 +85,7 @@ export function ReviewPanel() {
   const { session, ops } = useHarness();
   const want = session.case.expect.review;
   const shown = useStore(session.review.shown$);
-  const [got, setGot] = useState<ReviewResult[]>([]);
+  const got = useStore(session.reviews$) as ReviewResult[];
   const moments = [...new Set([...(want ? [want.moment] : []), ...(session.case.manifest?.review?.moments ?? []).map((m) => m.id)])];
   const verdict: Verdict = !want
     ? 'PASS'
@@ -122,7 +122,7 @@ export function ReviewPanel() {
             label={`Moment: ${m}`}
             onPress={async () => {
               const r = await ops.review.moment(m);
-              setGot((g) => [...g, r.reason]);
+              session.reviews$.set([...session.reviews$.get(), r.reason]);
             }}
           />
         ))}

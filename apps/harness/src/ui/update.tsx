@@ -102,11 +102,15 @@ export function UpdateGate() {
   const t = useTheme();
   const update = useUpdate();
   const openLink = useOpenLink();
+  const { session, ops } = useHarness();
+  const opened = useStore(session.opened$);
+  const reviews = useStore(session.reviews$);
+  const reviewMoment = session.case.expect.review?.moment;
   if (!update.blocking || !update.visible) return null;
   const text = update.text;
   const block = update.outcome === 'block';
   return (
-    <View testID="update-gate" style={[StyleSheet.absoluteFill, styles.gate, { backgroundColor: t.gate }]}>
+    <View testID="update-gate" accessibilityViewIsModal style={[StyleSheet.absoluteFill, styles.gate, { backgroundColor: t.gate }]}>
       <Text style={{ color: t.muted, fontSize: 13, fontWeight: '600' }}>{block ? 'THIS VERSION IS BLOCKED' : 'UPDATE REQUIRED'}</Text>
       <Text testID="update-gate-title" style={{ color: t.text, fontSize: 24, fontWeight: '700' }}>
         {text?.title ?? (block ? 'This version no longer works' : 'Update required')}
@@ -120,6 +124,21 @@ export function UpdateGate() {
         {`${update.outcome} · ${update.reason}${update.ruleId ? ` · ${update.ruleId}` : ''}${update.target ? ` → ${update.target}` : ''}`}
       </Text>
       <Button testID="update-gate-store" label={text?.action ?? 'Update'} onPress={() => void update.openStore()} />
+      {reviewMoment ? (
+        <>
+          <Button
+            kind="secondary"
+            testID="gate-review-moment"
+            label={`Try review moment: ${reviewMoment}`}
+            onPress={async () => {
+              const r = await ops.review.moment(reviewMoment);
+              session.reviews$.set([...session.reviews$.get(), r.reason]);
+            }}
+          />
+          {reviews.length ? <Text testID="gate-review-result" style={{ color: t.muted, fontSize: 13 }}>{`review: ${reviews.join(', ')}`}</Text> : null}
+        </>
+      ) : null}
+      {opened.length ? <Text testID="gate-opened-url" style={{ color: t.muted, fontSize: 13 }}>{`opened ${opened[opened.length - 1]}`}</Text> : null}
     </View>
   );
 }

@@ -54,6 +54,10 @@ export interface Session {
   opened$: WritableStore<string[]>;
   /** Errors the runtime swallowed (sink failures, timeouts). */
   errors$: WritableStore<string[]>;
+  /** What each review moment returned, in order (the panel and the gate both add to it). */
+  reviews$: WritableStore<string[]>;
+  /** Notices the user dismissed on this device; kept across restarts like the storage. */
+  dismissed$: WritableStore<string[]>;
   advance(minutes: number): void;
 }
 
@@ -77,6 +81,8 @@ export function createSession(scenario: Scenario, c: Case, previous?: Session): 
     review: keep ? previous!.review : fakeStoreReview(),
     opened$: keep ? previous!.opened$ : createStore<string[]>([]),
     errors$: createStore<string[]>([]),
+    reviews$: createStore<string[]>([]),
+    dismissed$: keep ? previous!.dismissed$ : createStore<string[]>([]),
     advance(minutes: number) {
       offset$.set(offset$.get() + minutes * 60_000);
     },
