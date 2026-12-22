@@ -182,4 +182,31 @@ class ConformanceTest {
             assertEquals(c.str("expect"), pickText(text, c.str("locale"))?.title)
         }
     }
+
+    @TestFactory
+    fun markdown() = cases("markdown.json").map { c ->
+        DynamicTest.dynamicTest(c.str("name")!!) {
+            fun inline(v: JsonElement): TextInline = when {
+                v is JsonPrimitive -> TextInline.Plain(v.content)
+                "b" in v.jsonObject -> TextInline.Bold(v.jsonObject.getValue("b").jsonArray.map(::inline))
+                "i" in v.jsonObject -> TextInline.Italic(v.jsonObject.getValue("i").jsonArray.map(::inline))
+                else -> TextInline.Link(v.jsonObject.getValue("a").jsonPrimitive.content, v.jsonObject.getValue("c").jsonArray.map(::inline))
+            }
+            fun items(v: JsonElement) = v.jsonArray.map { item -> item.jsonArray.map(::inline) }
+            val expected = c.getValue("expect").jsonArray.map { b ->
+                val o = b.jsonObject
+                when {
+                    "p" in o -> TextBlock.Paragraph(o.getValue("p").jsonArray.map(::inline))
+                    "ul" in o -> TextBlock.Bullets(items(o.getValue("ul")))
+                    else -> TextBlock.Numbered(items(o.getValue("ol")), o.getValue("start").jsonPrimitive.int)
+                }
+            }
+            assertEquals(expected, parseText(c.str("input")!!))
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    fun formattedTextReadsAsPlainText() {
+        assertEquals("Hi there\n\n• a\n• b\n\n2. c", textToPlain(parseText("**Hi** [there](https://x.y)\n\n- a\n- b\n\n2. c")))
+    }
 }
