@@ -352,6 +352,22 @@ export type Database = {
         Args: { p_project: string }
         Returns: { created_at: string; email: string; role: string; user_id: string }[]
       }
+      create_app: {
+        Args: { p_manifest?: Json; p_name: string; p_slug: string }
+        Returns: {
+          created_at: string
+          id: string
+          name: string
+          public_key: string
+          slug: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "projects"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_project: {
         Args: { p_name: string; p_slug: string }
         Returns: {
@@ -387,6 +403,7 @@ export type Database = {
         }
         Returns: number
       }
+      slug_available: { Args: { p_slug: string }; Returns: boolean }
       reply: {
         Args: { p_body: string; p_project: string; p_report: string }
         Returns: undefined
