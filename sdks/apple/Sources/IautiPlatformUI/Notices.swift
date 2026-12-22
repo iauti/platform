@@ -1,7 +1,7 @@
 import SwiftUI
 
 #if SWIFT_PACKAGE
-  import AppOps
+  import IautiPlatform
 #endif
 
 extension View {
@@ -12,13 +12,13 @@ extension View {
   /// - `sheet`, formatted text or not dismissible: a sheet with the rendered message.
   ///
   /// A notice's button opens its `url`. Closing a dismissible notice hides it for good.
-  public func appOpsNotices(_ ops: AppOps, close: String = "Close") -> some View {
+  public func platformNotices(_ ops: IautiPlatform, close: String = "Close") -> some View {
     modifier(NoticesModifier(ops: ops, close: close))
   }
 }
 
 struct NoticesModifier: ViewModifier {
-  @ObservedObject var ops: AppOps
+  @ObservedObject var ops: IautiPlatform
   let close: String
 
   private var banners: [Notice] { ops.notices.active.filter { $0.style == .banner } }
@@ -80,7 +80,7 @@ struct NoticeBanner: View {
     HStack(alignment: .top, spacing: 12) {
       VStack(alignment: .leading, spacing: 4) {
         if let title = text?.title { Text(title).font(.headline) }
-        if let body = text?.body { AppOpsText(body, format: notice.format).font(.subheadline) }
+        if let body = text?.body { PlatformText(body, format: notice.format).font(.subheadline) }
         if let url = notice.url.flatMap(URL.init(string:)), let action = text?.action {
           Link(action, destination: url).font(.subheadline.weight(.semibold))
         }
@@ -108,7 +108,7 @@ struct NoticeSheet: View {
       if let title = text?.title { Text(title).font(.title2.bold()) }
       if let body = text?.body {
         ScrollView {
-          AppOpsText(body, format: notice.format).frame(maxWidth: .infinity, alignment: .leading)
+          PlatformText(body, format: notice.format).frame(maxWidth: .infinity, alignment: .leading)
         }
       }
       Spacer(minLength: 0)

@@ -30,8 +30,8 @@ enum RetryPolicy {
 
   static func isRetryable(_ error: Error) -> Bool {
     switch error {
-    case AppOpsError.permanent: false
-    case AppOpsError.retryable, AppOpsError.timeout: true
+    case PlatformError.permanent: false
+    case PlatformError.retryable, PlatformError.timeout: true
     case is URLError: true
     case is CancellationError: true
     default: true

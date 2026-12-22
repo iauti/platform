@@ -1,8 +1,8 @@
-import AppOps
+import IautiPlatform
 import Foundation
 import Testing
 
-@testable import AppOpsUI
+@testable import IautiPlatformUI
 
 @Suite("formatted text")
 struct AttributedTextTests {

@@ -1,14 +1,14 @@
 #if SWIFT_PACKAGE
-  import AppOps
+  import IautiPlatform
 #endif
 
-/// Connects AppOps to Sentry without depending on sentry-cocoa. You pass three closures that
+/// Connects IAUTI Platform to Sentry without depending on sentry-cocoa. You pass three closures that
 /// call your Sentry SDK; see docs/ios.md for the glue.
 ///
-/// - Tags every event with `appops.rule`, `appops.outcome` and `appops.manifest`.
+/// - Tags every event with `platform.rule`, `platform.outcome` and `platform.manifest`.
 /// - Adds `sentry.event` (the last event id) to the feedback report context, so the user sees it.
 /// - With `captureFeedback`, mirrors each report to Sentry User Feedback as a secondary sink.
-public struct SentryPlugin: AppOpsPlugin {
+public struct SentryPlugin: PlatformPlugin {
   public let setTag: @Sendable (String, String) -> Void
   public let lastEventId: @Sendable () -> String?
   /// `(message, email, context)`.
@@ -38,11 +38,11 @@ public struct SentryPlugin: AppOpsPlugin {
       ],
       hooks: Hooks(
         onConfig: { event in
-          setTag("appops.manifest", event.manifestVersion.map(String.init) ?? "none")
+          setTag("platform.manifest", event.manifestVersion.map(String.init) ?? "none")
         },
         onUpdateOutcome: { result in
-          setTag("appops.outcome", result.outcome.rawValue)
-          setTag("appops.rule", result.ruleId ?? "none")
+          setTag("platform.outcome", result.outcome.rawValue)
+          setTag("platform.rule", result.ruleId ?? "none")
         }))
   }
 }
@@ -59,8 +59,8 @@ public struct SentryFeedbackSink: FeedbackSink {
 
   public func submit(_ report: FeedbackReport) async throws -> SinkResult {
     var context = report.context
-    context["appops.report"] = report.id
-    context["appops.kind"] = report.kind.rawValue
+    context["platform.report"] = report.id
+    context["platform.kind"] = report.kind.rawValue
     capture(report.message, report.email, context)
     return SinkResult()
   }

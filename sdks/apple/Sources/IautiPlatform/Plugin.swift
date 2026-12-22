@@ -1,7 +1,7 @@
 import Foundation
 
 /// Errors the SDK and its plugins throw.
-public enum AppOpsError: Error, Sendable, Equatable {
+public enum PlatformError: Error, Sendable, Equatable {
   /// Try again later (offline, 5xx, rate limited). The queue retries with backoff.
   case retryable(String)
   /// Never try again (rejected, 4xx). The queue drops the delivery.
@@ -24,8 +24,8 @@ public struct SinkResult: Sendable, Hashable {
   public init(threadToken: String? = nil) { self.threadToken = threadToken }
 }
 
-/// Receives feedback reports. Throw `AppOpsError.retryable` to be retried later and
-/// `AppOpsError.permanent` to give up. Treat `report.id` as an idempotency key.
+/// Receives feedback reports. Throw `PlatformError.retryable` to be retried later and
+/// `PlatformError.permanent` to give up. Treat `report.id` as an idempotency key.
 public protocol FeedbackSink: Sendable {
   var name: String { get }
   var acceptsAttachments: Bool { get }
@@ -117,8 +117,8 @@ public struct Hooks: Sendable {
 
 // MARK: Plugin
 
-/// Anything `AppOps.use(_:)` accepts. Built-in plugins conform; so does `Plugin` itself.
-public protocol AppOpsPlugin: Sendable {
+/// Anything `IautiPlatform.use(_:)` accepts. Built-in plugins conform; so does `Plugin` itself.
+public protocol PlatformPlugin: Sendable {
   func asPlugin() -> Plugin
 }
 
@@ -126,7 +126,7 @@ public protocol AppOpsPlugin: Sendable {
 ///
 /// Single-claim ports (`config`, `storeVersion`, `reviewPresenter`, `storage`): the last `use()`
 /// wins. Feedback sinks add up: the first one is the primary, the rest are mirrors.
-public struct Plugin: AppOpsPlugin {
+public struct Plugin: PlatformPlugin {
   /// The plugin API this SDK speaks. Plugins asking for a higher version are refused.
   public static let currentAPIVersion = 1
 
@@ -183,7 +183,7 @@ func withTimeout<T: Sendable>(
     }
     let timer = Task {
       try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
-      if gate.resume(.failure(AppOpsError.timeout)) { work.cancel() }
+      if gate.resume(.failure(PlatformError.timeout)) { work.cancel() }
     }
     gate.onFinish { timer.cancel() }
   }

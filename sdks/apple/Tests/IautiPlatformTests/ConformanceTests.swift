@@ -1,13 +1,13 @@
 import Foundation
 import Testing
 
-@testable import AppOps
+@testable import IautiPlatform
 
 /// Runs every case in spec/conformance against the Swift implementation. Reads the JSON in place
 /// (no resource copying) relative to this file.
 enum Conformance {
   static let directory = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent()  // AppOpsTests
+    .deletingLastPathComponent()  // IautiPlatformTests
     .deletingLastPathComponent()  // Tests
     .deletingLastPathComponent()  // apple
     .deletingLastPathComponent()  // sdks

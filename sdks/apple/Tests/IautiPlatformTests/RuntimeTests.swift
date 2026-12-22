@@ -1,8 +1,8 @@
 import Foundation
 import Testing
 
-@testable import AppOps
-@testable import AppOpsSentry
+@testable import IautiPlatform
+@testable import IautiPlatformSentry
 
 @Suite("runtime")
 @MainActor
@@ -22,7 +22,7 @@ struct RuntimeTests {
   }
 
   @Test func startDoesNotWaitForASlowConfigAndUsesTheCache() async {
-    let storage = MemoryStorage(["appops.test.manifest": baseManifest])
+    let storage = MemoryStorage(["platform.test.manifest": baseManifest])
     let ops = makeOps(storage: storage).use(SlowConfig(seconds: 5, json: "{}"))
     let began = Date()
     await ops.start()
@@ -50,7 +50,7 @@ struct RuntimeTests {
     let first = makeOps(storage: storage).use(DataConfig(json: baseManifest))
     await first.start()
     #expect(first.state.configOrigin == .network)
-    #expect(storage.get("appops.test.manifest") != nil)
+    #expect(storage.get("platform.test.manifest") != nil)
 
     let second = makeOps(storage: storage).use(DataConfig(json: #"{"schemaVersion": 2}"#))
     await second.start()
@@ -67,7 +67,7 @@ struct RuntimeTests {
     #expect(!a.installId.isEmpty)
     #expect(a.installId == b.installId)
     #expect(b.installHash == sha256Hex(b.installId))
-    #expect(storage.get("appops.test.sessions") == "2")
+    #expect(storage.get("platform.test.sessions") == "2")
   }
 
   // MARK: plugins
@@ -121,7 +121,7 @@ struct RuntimeTests {
   }
 
   @Test func storeVersionLookupHoldsBackAnUpdateTheStoreCannotServe() async {
-    struct Store: StoreVersionSource, AppOpsPlugin {
+    struct Store: StoreVersionSource, PlatformPlugin {
       func latestVersion(info: AppInfo) async throws -> String? { "1.1.0" }
       func asPlugin() -> Plugin { Plugin(name: "store", storeVersion: self) }
     }
@@ -239,7 +239,7 @@ struct RuntimeTests {
 
   @Test func retryableFailureIsQueuedAndRetriedWithTheSameId() async {
     let clock = TestClock()
-    let sink = ScriptedSink(name: "primary", script: [AppOpsError.retryable("offline")])
+    let sink = ScriptedSink(name: "primary", script: [PlatformError.retryable("offline")])
     let failures = Recorder<ReportEvent>()
     let ops = makeOps(clock: clock)
       .use(sink)
@@ -270,7 +270,7 @@ struct RuntimeTests {
 
   @Test func concurrentFlushesDeliverOnce() async {
     let clock = TestClock()
-    let sink = ScriptedSink(name: "primary", script: [AppOpsError.retryable("offline")])
+    let sink = ScriptedSink(name: "primary", script: [PlatformError.retryable("offline")])
     let ops = makeOps(clock: clock).use(sink)
     await ops.start()
     _ = await ops.feedback.submit(FeedbackDraft(message: "hello"))
@@ -302,7 +302,7 @@ struct RuntimeTests {
   }
 
   @Test func permanentFailureIsDropped() async {
-    let sink = ScriptedSink(name: "primary", script: [AppOpsError.permanent("HTTP 400")])
+    let sink = ScriptedSink(name: "primary", script: [PlatformError.permanent("HTTP 400")])
     let failures = Recorder<ReportEvent>()
     let ops = makeOps().use(sink).use(Plugin(name: "spy", hooks: Hooks(onReportFailed: { failures.append($0) })))
     await ops.start()
@@ -315,7 +315,7 @@ struct RuntimeTests {
   @Test func primaryDecidesSentAndMirrorsAreBestEffort() async {
     let clock = TestClock()
     let primary = ScriptedSink(name: "primary")
-    let mirror = ScriptedSink(name: "mirror", acceptsAttachments: false, script: [AppOpsError.retryable("down")])
+    let mirror = ScriptedSink(name: "mirror", acceptsAttachments: false, script: [PlatformError.retryable("down")])
     let sent = Recorder<ReportEvent>()
     let ops = makeOps(clock: clock)
       .use(primary)
@@ -354,9 +354,9 @@ struct RuntimeTests {
           lastEventId: { "abc123" },
           captureFeedback: { message, _, context in captured.append("\(message)|\(context["sentry.event"] ?? "")") }))
     await ops.start()
-    #expect(tags.all.contains("appops.manifest=7"))
-    #expect(tags.all.contains("appops.outcome=recommended"))
-    #expect(tags.all.contains("appops.rule=none"))
+    #expect(tags.all.contains("platform.manifest=7"))
+    #expect(tags.all.contains("platform.outcome=recommended"))
+    #expect(tags.all.contains("platform.rule=none"))
     let report = await ops.feedback.preview(FeedbackDraft(message: "x"))
     #expect(report.context["sentry.event"] == "abc123")
     _ = await ops.feedback.submit(FeedbackDraft(message: "crashed"))
@@ -371,7 +371,7 @@ struct RuntimeTests {
     let result = await withTimeout(0.1) { await stubbornSleep(2); return 1 }
     #expect(Date().timeIntervalSince(began) < 1)
     if case .failure(let error) = result {
-      #expect(error as? AppOpsError == .timeout)
+      #expect(error as? PlatformError == .timeout)
     } else {
       Issue.record("expected timeout")
     }

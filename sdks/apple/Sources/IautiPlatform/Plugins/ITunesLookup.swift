@@ -2,7 +2,7 @@ import Foundation
 
 /// Reads the live App Store version from the public iTunes lookup API, so the SDK never asks
 /// for an update the store does not serve yet. Sends only the bundle id and country.
-public struct ITunesLookup: StoreVersionSource, AppOpsPlugin {
+public struct ITunesLookup: StoreVersionSource, PlatformPlugin {
   public let bundleId: String?
   public let country: String?
   private let session: URLSession
@@ -26,7 +26,7 @@ public struct ITunesLookup: StoreVersionSource, AppOpsPlugin {
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     let (data, response) = try await session.data(for: request)
     if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-      throw AppOpsError.retryable("lookup HTTP \(http.statusCode)")
+      throw PlatformError.retryable("lookup HTTP \(http.statusCode)")
     }
     return JSONValue.parse(data)?["results"]?.arrayValue?.first?["version"]?.stringValue
   }

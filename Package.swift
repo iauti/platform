@@ -1,47 +1,47 @@
 // swift-tools-version: 6.0
-// The AppOps Swift SDK. Sources live in sdks/apple; this file sits at the repo root so the
+// The IAUTI Platform Swift SDK. Sources live in sdks/apple; this file sits at the repo root so the
 // repository can be added as a Swift package straight from git.
 import PackageDescription
 
 let package = Package(
-  name: "AppOps",
+  name: "IautiPlatform",
   platforms: [.iOS(.v15), .macOS(.v12), .tvOS(.v15)],
   products: [
-    .library(name: "AppOps", targets: ["AppOps"]),
-    .library(name: "AppOpsReview", targets: ["AppOpsReview"]),
-    .library(name: "AppOpsSentry", targets: ["AppOpsSentry"]),
-    .library(name: "AppOpsUI", targets: ["AppOpsUI"]),
+    .library(name: "IautiPlatform", targets: ["IautiPlatform"]),
+    .library(name: "IautiPlatformReview", targets: ["IautiPlatformReview"]),
+    .library(name: "IautiPlatformSentry", targets: ["IautiPlatformSentry"]),
+    .library(name: "IautiPlatformUI", targets: ["IautiPlatformUI"]),
   ],
   targets: [
     .target(
-      name: "AppOps",
-      path: "sdks/apple/Sources/AppOps",
+      name: "IautiPlatform",
+      path: "sdks/apple/Sources/IautiPlatform",
       resources: [.copy("PrivacyInfo.xcprivacy")]
     ),
     .target(
-      name: "AppOpsReview",
-      dependencies: ["AppOps"],
-      path: "sdks/apple/Sources/AppOpsReview"
+      name: "IautiPlatformReview",
+      dependencies: ["IautiPlatform"],
+      path: "sdks/apple/Sources/IautiPlatformReview"
     ),
     .target(
-      name: "AppOpsSentry",
-      dependencies: ["AppOps"],
-      path: "sdks/apple/Sources/AppOpsSentry"
+      name: "IautiPlatformSentry",
+      dependencies: ["IautiPlatform"],
+      path: "sdks/apple/Sources/IautiPlatformSentry"
     ),
     .target(
-      name: "AppOpsUI",
-      dependencies: ["AppOps"],
-      path: "sdks/apple/Sources/AppOpsUI"
+      name: "IautiPlatformUI",
+      dependencies: ["IautiPlatform"],
+      path: "sdks/apple/Sources/IautiPlatformUI"
     ),
     .testTarget(
-      name: "AppOpsUITests",
-      dependencies: ["AppOps", "AppOpsUI"],
-      path: "sdks/apple/Tests/AppOpsUITests"
+      name: "IautiPlatformUITests",
+      dependencies: ["IautiPlatform", "IautiPlatformUI"],
+      path: "sdks/apple/Tests/IautiPlatformUITests"
     ),
     .testTarget(
-      name: "AppOpsTests",
-      dependencies: ["AppOps", "AppOpsSentry"],
-      path: "sdks/apple/Tests/AppOpsTests"
+      name: "IautiPlatformTests",
+      dependencies: ["IautiPlatform", "IautiPlatformSentry"],
+      path: "sdks/apple/Tests/IautiPlatformTests"
     ),
   ],
   swiftLanguageModes: [.v6]

@@ -5,7 +5,7 @@ import Foundation
 #endif
 
 /// Everything the UI needs, readable synchronously on the main actor.
-public struct AppOpsState: Sendable, Hashable {
+public struct PlatformState: Sendable, Hashable {
   /// `start()` finished.
   public var started = false
   public var configOrigin: ConfigOrigin = .none
@@ -19,16 +19,16 @@ public struct AppOpsState: Sendable, Hashable {
   public var pendingReports = 0
 }
 
-/// The AppOps runtime: update rules, notices, feedback and review moments.
+/// The IAUTI Platform runtime: update rules, notices, feedback and review moments.
 ///
 /// ```swift
-/// let ops = AppOps(app: "suitcase")
+/// let ops = IautiPlatform(app: "suitcase")
 ///   .use(StaticConfig(url: URL(string: "https://cdn.example.com/suitcase.json")!))
 ///   .use(WebhookSink(url: URL(string: "https://example.com/feedback")!))
 /// await ops.start()
 /// ```
 @MainActor
-public final class AppOps {
+public final class IautiPlatform {
   public static let configTimeout: Double = 1.5
   public static let factsTimeout: Double = 0.3
   public static let storeTimeout: Double = 1.5
@@ -36,7 +36,7 @@ public final class AppOps {
 
   public let app: String
   public private(set) var info: AppInfo
-  public private(set) var state = AppOpsState() {
+  public private(set) var state = PlatformState() {
     willSet {
       #if canImport(Combine)
         if newValue != state { objectWillChange.send() }
@@ -78,11 +78,11 @@ public final class AppOps {
   private var retryTask: Task<Void, Never>?
   private var lastOutcomeKey: String?
   private var startTask: Task<Void, Never>?
-  private var continuations: [UUID: AsyncStream<AppOpsState>.Continuation] = [:]
-  private var changeHandlers: [UUID: @MainActor (AppOpsState) -> Void] = [:]
+  private var continuations: [UUID: AsyncStream<PlatformState>.Continuation] = [:]
+  private var changeHandlers: [UUID: @MainActor (PlatformState) -> Void] = [:]
 
   /// - Parameters:
-  ///   - app: the AppOps app id.
+  ///   - app: the IAUTI Platform app id.
   ///   - info: what the app knows about itself; defaults to `AppInfo.current(app:)`.
   ///   - now: the clock (tests pass a fake one).
   public init(app: String, info: AppInfo? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
@@ -95,7 +95,7 @@ public final class AppOps {
 
   /// Installs a plugin. Single-claim ports: the last one wins. Feedback sinks add up.
   @discardableResult
-  public func use(_ plugin: some AppOpsPlugin) -> AppOps {
+  public func use(_ plugin: some PlatformPlugin) -> IautiPlatform {
     let p = plugin.asPlugin()
     guard p.apiVersion <= Plugin.currentAPIVersion else {
       refusedPlugins.append(p.name)
@@ -251,7 +251,7 @@ public final class AppOps {
 
   // MARK: Persistence
 
-  private func key(_ name: String) -> String { "appops.\(app).\(name)" }
+  private func key(_ name: String) -> String { "platform.\(app).\(name)" }
 
   private func loadPersisted() {
     if let id = storage.get(key("installId")), !id.isEmpty {
@@ -297,7 +297,7 @@ public final class AppOps {
   // MARK: Observation
 
   /// A stream of state changes; starts with the current state.
-  public func states() -> AsyncStream<AppOpsState> {
+  public func states() -> AsyncStream<PlatformState> {
     let id = UUID()
     return AsyncStream { continuation in
       continuation.yield(state)
@@ -310,10 +310,10 @@ public final class AppOps {
 
   /// Calls `handler` on every state change until the returned token is cancelled.
   @discardableResult
-  public func onChange(_ handler: @escaping @MainActor (AppOpsState) -> Void) -> AppOpsSubscription {
+  public func onChange(_ handler: @escaping @MainActor (PlatformState) -> Void) -> PlatformSubscription {
     let id = UUID()
     changeHandlers[id] = handler
-    return AppOpsSubscription { [weak self] in
+    return PlatformSubscription { [weak self] in
       Task { @MainActor in self?.changeHandlers[id] = nil }
     }
   }
@@ -332,8 +332,8 @@ public final class AppOps {
 
   private func describe(_ error: Error) -> String {
     switch error {
-    case AppOpsError.timeout: "timed out"
-    case AppOpsError.retryable(let m), AppOpsError.permanent(let m): m
+    case PlatformError.timeout: "timed out"
+    case PlatformError.retryable(let m), PlatformError.permanent(let m): m
     case let e as URLError: "network error \(e.code.rawValue)"
     default: String(describing: type(of: error))
     }
@@ -344,7 +344,7 @@ public final class AppOps {
   public var updates: Updates { Updates(ops: self) }
 
   @MainActor public struct Updates {
-    let ops: AppOps
+    let ops: IautiPlatform
 
     /// The current outcome. Show a blocking screen for `.required` and `.block`.
     public var current: UpdateResult { ops.state.update }
@@ -379,7 +379,7 @@ public final class AppOps {
   public var notices: Notices { Notices(ops: self) }
 
   @MainActor public struct Notices {
-    let ops: AppOps
+    let ops: IautiPlatform
 
     public var active: [Notice] { ops.state.notices }
 
@@ -399,7 +399,7 @@ public final class AppOps {
   public var review: Review { Review(ops: self) }
 
   @MainActor public struct Review {
-    let ops: AppOps
+    let ops: IautiPlatform
 
     /// Call when the user finished something worth celebrating. Shows the store prompt only
     /// when the manifest's moment allows it (spec §8).
@@ -432,7 +432,7 @@ public final class AppOps {
   public var feedback: Feedback { Feedback(ops: self) }
 
   @MainActor public struct Feedback {
-    let ops: AppOps
+    let ops: IautiPlatform
 
     public var config: FeedbackConfig { ops.state.feedback }
     /// Reports whose primary sink has not accepted them yet.
@@ -596,12 +596,12 @@ public final class AppOps {
 }
 
 /// Cancels an `onChange` registration.
-public final class AppOpsSubscription: Sendable {
+public final class PlatformSubscription: Sendable {
   private let cancelAction: @Sendable () -> Void
   init(_ cancel: @escaping @Sendable () -> Void) { cancelAction = cancel }
   public func cancel() { cancelAction() }
 }
 
 #if canImport(Combine)
-  extension AppOps: ObservableObject {}
+  extension IautiPlatform: ObservableObject {}
 #endif

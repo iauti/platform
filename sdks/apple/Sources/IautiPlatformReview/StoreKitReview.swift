@@ -1,7 +1,7 @@
 import StoreKit
 
 #if SWIFT_PACKAGE
-  import AppOps
+  import IautiPlatform
 #endif
 
 #if canImport(UIKit)
@@ -17,7 +17,7 @@ import StoreKit
 /// `SKStoreReviewController.requestReview(in:)` and macOS 12 `SKStoreReviewController.requestReview()`.
 /// tvOS has no review prompt, so this is a no-op there. The system decides whether the prompt
 /// actually appears (at most three times a year per app).
-public struct StoreKitReview: ReviewPresenter, AppOpsPlugin {
+public struct StoreKitReview: ReviewPresenter, PlatformPlugin {
   public init() {}
 
   public func requestReview() async {

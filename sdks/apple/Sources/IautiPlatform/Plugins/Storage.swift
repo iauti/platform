@@ -1,7 +1,7 @@
 import Foundation
 
 /// Stores SDK state in `UserDefaults` (the standard suite, or an app group suite).
-public final class UserDefaultsStorage: KeyValueStorage, AppOpsPlugin, @unchecked Sendable {
+public final class UserDefaultsStorage: KeyValueStorage, PlatformPlugin, @unchecked Sendable {
   // UserDefaults is thread-safe; it is not marked Sendable on every SDK we support.
   private let defaults: UserDefaults
 
@@ -17,7 +17,7 @@ public final class UserDefaultsStorage: KeyValueStorage, AppOpsPlugin, @unchecke
 }
 
 /// Keeps SDK state in memory only. For tests and previews.
-public final class MemoryStorage: KeyValueStorage, AppOpsPlugin, @unchecked Sendable {
+public final class MemoryStorage: KeyValueStorage, PlatformPlugin, @unchecked Sendable {
   private let lock = NSLock()
   private var values: [String: String]
 

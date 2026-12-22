@@ -1,6 +1,6 @@
 import Foundation
 
-@testable import AppOps
+@testable import IautiPlatform
 
 final class TestClock: @unchecked Sendable {
   private let lock = NSLock()
@@ -34,19 +34,19 @@ final class Recorder<T: Sendable>: @unchecked Sendable {
   }
 }
 
-struct DataConfig: ConfigSource, AppOpsPlugin {
+struct DataConfig: ConfigSource, PlatformPlugin {
   let json: String
   func load(info: AppInfo) async throws -> Data? { Data(json.utf8) }
   func asPlugin() -> Plugin { Plugin(name: "data-config", config: self) }
 }
 
-struct ThrowingConfig: ConfigSource, AppOpsPlugin {
+struct ThrowingConfig: ConfigSource, PlatformPlugin {
   func load(info: AppInfo) async throws -> Data? { throw URLError(.notConnectedToInternet) }
   func asPlugin() -> Plugin { Plugin(name: "throwing-config", config: self) }
 }
 
 /// Waits `seconds` and ignores cancellation, like a badly written plugin.
-struct SlowConfig: ConfigSource, AppOpsPlugin {
+struct SlowConfig: ConfigSource, PlatformPlugin {
   let seconds: Double
   let json: String
   func load(info: AppInfo) async throws -> Data? {
@@ -63,7 +63,7 @@ func stubbornSleep(_ seconds: Double) async {
 }
 
 /// A sink that follows a script of results, then succeeds.
-final class ScriptedSink: FeedbackSink, AppOpsPlugin, @unchecked Sendable {
+final class ScriptedSink: FeedbackSink, PlatformPlugin, @unchecked Sendable {
   let name: String
   let acceptsAttachments: Bool
   private let lock = NSLock()
@@ -103,7 +103,7 @@ final class ScriptedSink: FeedbackSink, AppOpsPlugin, @unchecked Sendable {
   func asPlugin() -> Plugin { Plugin(name: name, feedbackSinks: [self]) }
 }
 
-final class CountingPresenter: ReviewPresenter, AppOpsPlugin, @unchecked Sendable {
+final class CountingPresenter: ReviewPresenter, PlatformPlugin, @unchecked Sendable {
   private let lock = NSLock()
   private var value = 0
   var count: Int {
@@ -124,9 +124,9 @@ let testInfo = AppInfo(
 @MainActor
 func makeOps(
   storage: MemoryStorage = MemoryStorage(), clock: TestClock = TestClock(), info: AppInfo = testInfo
-) -> AppOps {
+) -> IautiPlatform {
   let now: @Sendable () -> Date = { clock.now }
-  return AppOps(app: "test", info: info, now: now).use(storage)
+  return IautiPlatform(app: "test", info: info, now: now).use(storage)
 }
 
 let baseManifest = """

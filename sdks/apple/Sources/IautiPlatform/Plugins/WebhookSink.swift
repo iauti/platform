@@ -5,7 +5,7 @@ import Foundation
 /// Sends `Idempotency-Key: <report id>`; the queue may deliver a report twice, so the endpoint
 /// should ignore repeats. 2xx is success (an optional `{"threadToken": "…"}` body is read),
 /// 408, 429 and 5xx are retried, other statuses give up.
-public struct WebhookSink: FeedbackSink, AppOpsPlugin {
+public struct WebhookSink: FeedbackSink, PlatformPlugin {
   public let name: String
   public let acceptsAttachments: Bool
   public let url: URL
@@ -38,9 +38,9 @@ public struct WebhookSink: FeedbackSink, AppOpsPlugin {
       let token = JSONValue.parse(data)?["threadToken"]?.stringValue
       return SinkResult(threadToken: token)
     case 408, 429, 500...:
-      throw AppOpsError.retryable("webhook HTTP \(status)")
+      throw PlatformError.retryable("webhook HTTP \(status)")
     default:
-      throw AppOpsError.permanent("webhook HTTP \(status)")
+      throw PlatformError.permanent("webhook HTTP \(status)")
     }
   }
 

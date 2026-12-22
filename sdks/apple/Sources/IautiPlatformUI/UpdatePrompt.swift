@@ -1,7 +1,7 @@
 import SwiftUI
 
 #if SWIFT_PACKAGE
-  import AppOps
+  import IautiPlatform
 #endif
 
 /// The words the update prompt uses when the manifest gives none. Pass your own translations.
@@ -23,13 +23,13 @@ extension View {
   /// - `required` and `block`: a screen that cannot be dismissed, whatever the format.
   ///
   /// Later (or swiping the sheet away) calls `ops.updates.dismiss()`.
-  public func appOpsUpdatePrompt(_ ops: AppOps, strings: UpdatePromptStrings = .init()) -> some View {
+  public func platformUpdatePrompt(_ ops: IautiPlatform, strings: UpdatePromptStrings = .init()) -> some View {
     modifier(UpdatePromptModifier(ops: ops, strings: strings))
   }
 }
 
 struct UpdatePromptModifier: ViewModifier {
-  @ObservedObject var ops: AppOps
+  @ObservedObject var ops: IautiPlatform
   let strings: UpdatePromptStrings
   @Environment(\.openURL) private var openURL
   /// Update was tapped: do not ask again until the app is launched again.
@@ -108,7 +108,7 @@ struct UpdateSheet: View {
       Text(content.title).font(.title2.bold())
       if let body = content.body {
         ScrollView {
-          AppOpsText(body, format: content.format)
+          PlatformText(body, format: content.format)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
       }

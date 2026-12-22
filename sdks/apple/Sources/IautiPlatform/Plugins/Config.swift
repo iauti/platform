@@ -1,10 +1,10 @@
 import Foundation
 
-/// Reads the manifest from any HTTPS URL (the AppOps CDN, S3, a GitHub Pages file).
+/// Reads the manifest from any HTTPS URL (the IAUTI Platform CDN, S3, a GitHub Pages file).
 ///
 /// Sends `If-None-Match` with the last ETag it saw in this process; a `304` keeps the cached
 /// manifest. Nothing about the user is sent.
-public actor StaticConfig: ConfigSource, AppOpsPlugin {
+public actor StaticConfig: ConfigSource, PlatformPlugin {
   public nonisolated let url: URL
   private let session: URLSession
   private var etag: String?
@@ -27,7 +27,7 @@ public actor StaticConfig: ConfigSource, AppOpsPlugin {
       etag = http.value(forHTTPHeaderField: "ETag")
       return data
     default:
-      throw AppOpsError.retryable("config HTTP \(http.statusCode)")
+      throw PlatformError.retryable("config HTTP \(http.statusCode)")
     }
   }
 
@@ -35,7 +35,7 @@ public actor StaticConfig: ConfigSource, AppOpsPlugin {
 }
 
 /// A manifest shipped inside the app, for offline-first apps, previews and tests.
-public struct BundledConfig: ConfigSource, AppOpsPlugin {
+public struct BundledConfig: ConfigSource, PlatformPlugin {
   public let data: Data
 
   public init(data: Data) { self.data = data }

@@ -3,7 +3,7 @@ import Foundation
 /// What the app knows about itself. Built from the bundle and the device by `AppInfo.current(app:)`;
 /// every field can be overridden.
 public struct AppInfo: Sendable, Hashable {
-  /// The AppOps app id (`suitcase`).
+  /// The IAUTI Platform app id (`suitcase`).
   public var app: String
   public var bundleId: String?
   /// `ios`, `macos`, `tvos`, …
