@@ -11,4 +11,5 @@ export * from './store.ts';
 export * from './webhook.ts';
 export * from './rpc-store.ts';
 export * from './http.ts';
+export * from './usage-alerts.ts';
 export * from './fake.ts';

@@ -10,4 +10,5 @@ export * from './store';
 export * from './webhook';
 export * from './rpc-store';
 export * from './http';
+export * from './usage-alerts';
 export * from './fake';
