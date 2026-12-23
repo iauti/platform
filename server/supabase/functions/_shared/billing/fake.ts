@@ -8,6 +8,8 @@ import type { AccountRef, BillingStore } from './store.ts';
 export interface MemoryBillingStore extends BillingStore {
   accounts: Map<string, BillingAccount>;
   processed: Map<string, string>;
+  /** Unknown-account deliveries per event id. */
+  unknown: Map<string, { type: string; attempts: number }>;
 }
 
 export function newAccount(id: string, ownerId: string, over: Partial<BillingAccount> = {}): BillingAccount {
@@ -29,11 +31,13 @@ export function newAccount(id: string, ownerId: string, over: Partial<BillingAcc
 export function memoryBillingStore(seed: BillingAccount[] = []): MemoryBillingStore {
   const accounts = new Map(seed.map((a) => [a.id, { ...a }]));
   const processed = new Map<string, string>();
+  const unknown = new Map<string, { type: string; attempts: number }>();
   let next = accounts.size + 1;
   const find = (pred: (a: BillingAccount) => boolean) => [...accounts.values()].find(pred) ?? null;
   return {
     accounts,
     processed,
+    unknown,
     async findAccount(ref: AccountRef) {
       const byId = ref.accountId ? accounts.get(ref.accountId) : undefined;
       if (byId) return byId;
@@ -58,6 +62,11 @@ export function memoryBillingStore(seed: BillingAccount[] = []): MemoryBillingSt
     },
     async markProcessed(eventId: string, type: string) {
       processed.set(eventId, type);
+      unknown.delete(eventId);
+    },
+    async recordUnknown(eventId: string, type: string) {
+      if (processed.has(eventId)) return;
+      unknown.set(eventId, { type, attempts: (unknown.get(eventId)?.attempts ?? 0) + 1 });
     },
   };
 }

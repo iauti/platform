@@ -9,7 +9,9 @@
  *
  * Checkout and portal act on the caller's own account (the one that owns their apps). Webhook
  * answers 400 to a bad signature and 500 when applying failed, so Stripe retries; 200 for
- * everything else (duplicates, events we do not handle, accounts we do not know).
+ * duplicates and events we do not handle. An event for an account we do not know is logged
+ * (store.recordUnknown) and answered 503 while a retry can still find the account (a young event
+ * racing the checkout that links it, see retryUnknownAccount), 200 otherwise.
  */
 import { PLANS, resolveLookupKey, type BillingInterval, type LookupKeyOverrides } from './plans.ts';
 import type { PaymentProvider } from './provider.ts';
@@ -36,6 +38,8 @@ export interface BillingHandlerDeps {
   /** Where Checkout and the portal send people back to, e.g. https://platform.iautilabs.com. */
   dashboardUrl: string;
   lookupKeyOverrides?: LookupKeyOverrides;
+  /** The clock (tests). */
+  now?: () => number;
   /** After an event was applied: emit notifications. Must not throw; it is not awaited for the response. */
   onOutcome?(outcome: BillingOutcome): Promise<void> | void;
   /** Keeps background work alive after the response (EdgeRuntime.waitUntil). */
@@ -121,8 +125,14 @@ export function createBillingHandler(deps: BillingHandlerDeps): (req: Request) =
       }
       throw err;
     }
-    const outcome = await applyStripeEvent(event, deps.store, { lookupKeyOverrides: deps.lookupKeyOverrides });
+    const outcome = await applyStripeEvent(event, deps.store, { lookupKeyOverrides: deps.lookupKeyOverrides, now: deps.now });
     log.info('billing.webhook', { type: outcome.type, status: outcome.status });
+    if (outcome.status === 'unknown_account') {
+      // Logging must not decide the answer: a failed log write still answers as below.
+      await deps.store.recordUnknown(outcome.eventId, outcome.type).catch((err) => log.error('billing.webhook.log', { error: (err as { code?: string }).code ?? 'error' }));
+      if (outcome.retry) return json(503, { error: 'unknown_account', retry: true });
+      return json(200, { received: true, status: outcome.status });
+    }
     if (outcome.status === 'applied' && deps.onOutcome) {
       const work = Promise.resolve()
         .then(() => deps.onOutcome!(outcome))

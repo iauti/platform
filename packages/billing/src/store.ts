@@ -16,4 +16,9 @@ export interface BillingStore {
   /** Whether this webhook event id was applied already. */
   hasProcessed(eventId: string): Promise<boolean>;
   markProcessed(eventId: string, type: string): Promise<void>;
+  /**
+   * Log an event that names no account we know (ops.billing_events, status unknown_account, with
+   * a delivery count). It does not count as processed: a later delivery can still apply it.
+   */
+  recordUnknown(eventId: string, type: string): Promise<void>;
 }

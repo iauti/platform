@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyStripeEvent, memoryBillingStore, newAccount, type ProviderEvent } from '../src';
+import { UNKNOWN_ACCOUNT_RETRY_SECONDS, applyStripeEvent, memoryBillingStore, newAccount, retryUnknownAccount, type ProviderEvent } from '../src';
 import { ACCOUNT, checkoutCompleted, paymentFailed, subscriptionEvent } from './fixtures/events';
 
 const setup = () => memoryBillingStore([newAccount(ACCOUNT, 'user-1')]);
@@ -121,6 +121,25 @@ describe('applyStripeEvent', () => {
     expect((await applyStripeEvent(ev({ id: 'e', type: 'charge.succeeded', created: 1, data: { object: {} } }), store)).status).toBe('ignored');
     expect((await applyStripeEvent(ev(checkoutCompleted), store)).status).toBe('unknown_account');
     expect(store.processed.size).toBe(0);
+  });
+
+  it('an unknown account asks for a retry only while the event is young and names something', async () => {
+    const store = memoryBillingStore();
+    const created = checkoutCompleted.created;
+    const at = (seconds: number) => () => (created + seconds) * 1000;
+    expect(await applyStripeEvent(ev(checkoutCompleted), store, { now: at(60) })).toMatchObject({ status: 'unknown_account', retry: true });
+    expect(await applyStripeEvent(ev(checkoutCompleted), store, { now: at(UNKNOWN_ACCOUNT_RETRY_SECONDS + 1) })).toMatchObject({ retry: false });
+    const anonymous = { id: 'evt_x', type: 'invoice.payment_failed', created, data: { object: { id: 'in_1' } } };
+    expect(await applyStripeEvent(ev(anonymous), store, { now: at(60) })).toMatchObject({ status: 'unknown_account', retry: false });
+  });
+
+  it('retryUnknownAccount', () => {
+    const now = 1_000_000 * 1000;
+    expect(retryUnknownAccount({ customerId: 'cus' }, 1_000_000 - 10, now)).toBe(true);
+    expect(retryUnknownAccount({ accountId: 'a' }, 1_000_000 - 3599, now)).toBe(true);
+    expect(retryUnknownAccount({ subscriptionId: 's' }, 1_000_000 - 3600, now)).toBe(false);
+    expect(retryUnknownAccount({}, 1_000_000, now)).toBe(false);
+    expect(retryUnknownAccount({ customerId: 'cus' }, 0, now)).toBe(false);
   });
 
   it('maps a renamed lookup key back to the catalogue', async () => {

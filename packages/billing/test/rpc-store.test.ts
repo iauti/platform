@@ -19,12 +19,14 @@ describe('rpc billing store', () => {
     await store.updateAccount('a1', { plan: 'free', stripeSubscriptionId: null, cancelAtPeriodEnd: true });
     expect(await store.hasProcessed('evt')).toBe(true);
     await store.markProcessed('evt', 'invoice.payment_failed');
+    await store.recordUnknown('evt2', 'customer.subscription.updated');
     expect(calls).toEqual([
       ['billing_find_account', { p_account: null, p_subscription: null, p_customer: 'cus' }],
       ['billing_account_for_user', { p_user: 'u1' }],
       ['billing_update_account', { p_account: 'a1', p_patch: { plan: 'free', stripe_subscription_id: null, cancel_at_period_end: true } }],
       ['billing_event_seen', { p_event: 'evt' }],
       ['billing_mark_event', { p_event: 'evt', p_type: 'invoice.payment_failed' }],
+      ['billing_log_unknown', { p_event: 'evt2', p_type: 'customer.subscription.updated' }],
     ]);
   });
 

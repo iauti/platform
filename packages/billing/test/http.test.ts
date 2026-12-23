@@ -76,6 +76,44 @@ describe('billing handler', () => {
     ]);
   });
 
+  it('webhook: an unknown account is logged; 503 while a retry can find it, 200 after', async () => {
+    const store = memoryBillingStore();
+    const outcomes: BillingOutcome[] = [];
+    let now = checkoutCompleted.created * 1000 + 60_000;
+    const handler = createBillingHandler({
+      provider: fakePaymentProvider({ webhookSecret: 'w' }),
+      store,
+      authenticate: async () => null,
+      dashboardUrl: 'https://d',
+      now: () => now,
+      onOutcome: (o) => void outcomes.push(o),
+    });
+    const body = JSON.stringify(checkoutCompleted);
+    // Signatures are checked against the real clock; the event's age against `now`.
+    const send = async () => handler(post('/webhook', body, { 'stripe-signature': await signStripePayload(body, 'w') }));
+    const young = await send();
+    expect(young.status).toBe(503);
+    expect(await young.json()).toEqual({ error: 'unknown_account', retry: true });
+    now += 2 * 3600_000;
+    const old = await send();
+    expect(old.status).toBe(200);
+    expect(await old.json()).toEqual({ received: true, status: 'unknown_account' });
+    expect(store.unknown.get(checkoutCompleted.id)).toEqual({ type: 'checkout.session.completed', attempts: 2 });
+    expect(store.processed.size).toBe(0);
+    expect(outcomes).toEqual([]);
+  });
+
+  it('webhook: a failing unknown-account log still answers', async () => {
+    const store = memoryBillingStore();
+    store.recordUnknown = async () => {
+      throw Object.assign(new Error('db down'), { code: '08006' });
+    };
+    const handler = createBillingHandler({ provider: fakePaymentProvider({ webhookSecret: 'w' }), store, authenticate: async () => null, dashboardUrl: 'https://d' });
+    const body = JSON.stringify(checkoutCompleted);
+    const res = await handler(post('/webhook', body, { 'stripe-signature': await signStripePayload(body, 'w') }));
+    expect(res.status).toBe(200);
+  });
+
   it('webhook: a bad signature is 400 and changes nothing', async () => {
     const { handler, store } = setup();
     const res = await handler(post('/webhook', JSON.stringify(checkoutCompleted), { 'stripe-signature': 't=1,v1=00' }));

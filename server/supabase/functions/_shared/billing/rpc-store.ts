@@ -79,5 +79,8 @@ export function rpcBillingStore(client: RpcClient): BillingStore {
     async markProcessed(eventId: string, type: string) {
       await call('billing_mark_event', { p_event: eventId, p_type: type });
     },
+    async recordUnknown(eventId: string, type: string) {
+      await call('billing_log_unknown', { p_event: eventId, p_type: type });
+    },
   };
 }

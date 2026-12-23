@@ -12,7 +12,8 @@
  * Idempotency: an event id that was applied is skipped (`duplicate`). Ordering: subscription
  * events older than the newest applied one (`stripeEventAt`) change nothing, so a late delivery
  * never rolls the plan back. An event for an account we cannot find is not marked processed, so
- * Stripe's retry (or a manual resend) can apply it later.
+ * Stripe's retry (or a manual resend) can apply it later; `retry` says whether asking Stripe to
+ * retry can help (retryUnknownAccount).
  */
 import { PAID_STATUSES, isSubscriptionStatus, planForSubscription, type AccountPatch, type BillingAccount } from './account';
 import { catalogueKeyFor, priceFor, type LookupKeyOverrides, type PlanId } from './plans';
@@ -29,7 +30,7 @@ export const HANDLED_EVENTS = [
 
 export type BillingOutcome =
   | { status: 'duplicate' | 'ignored'; eventId: string; type: string }
-  | { status: 'unknown_account'; eventId: string; type: string }
+  | { status: 'unknown_account'; eventId: string; type: string; retry: boolean }
   | {
       status: 'applied';
       eventId: string;
@@ -93,6 +94,31 @@ function refFor(type: string, o: Obj): AccountRef {
   return { accountId: str(obj(obj(obj(o.parent).subscription_details).metadata).account_id), subscriptionId: sub, customerId: idOf(o.customer) };
 }
 
+/**
+ * How long after an event's `created` an unknown account is answered with a retryable error.
+ * Stripe retries a failed delivery within minutes at first, then hours apart for three days, and
+ * disables an endpoint that keeps failing; an hour covers the races below and then stops failing.
+ */
+export const UNKNOWN_ACCOUNT_RETRY_SECONDS = 3600;
+
+/**
+ * Whether a retry can help an event whose account we cannot find. Accounts are created before
+ * Checkout opens (the checkout route calls accountForUser), so a missing account is either a race
+ * or for good:
+ *   - race: a subscription or invoice event names only the customer or subscription, and arrives
+ *     before checkout.session.completed has linked those ids to the account. The next delivery
+ *     finds it. Same for a checkout naming our account id while that row is not visible yet.
+ *   - for good: the account was deleted (its owner deleted their user), or the event belongs to
+ *     another deployment sharing the Stripe account, or names nothing we could ever match.
+ * So: retry while the event is young and names something we could match; otherwise answer 200
+ * (logged in ops.billing_events), because a 5xx forever only gets the endpoint disabled.
+ */
+export function retryUnknownAccount(ref: AccountRef, eventCreated: number, nowMs: number): boolean {
+  const named = Boolean(ref.accountId || ref.customerId || ref.subscriptionId);
+  const age = nowMs / 1000 - eventCreated;
+  return named && eventCreated > 0 && age < UNKNOWN_ACCOUNT_RETRY_SECONDS;
+}
+
 const isPaying = (status: unknown) => typeof status === 'string' && (PAID_STATUSES as readonly string[]).includes(status);
 const otherSubscription = (account: BillingAccount, sub: Obj) =>
   Boolean(account.stripeSubscriptionId) && account.stripeSubscriptionId !== str(sub.id);
@@ -114,15 +140,16 @@ const isStale = (account: BillingAccount, event: ProviderEvent) => {
 export async function applyStripeEvent(
   event: ProviderEvent,
   store: BillingStore,
-  { lookupKeyOverrides = {} }: { lookupKeyOverrides?: LookupKeyOverrides } = {},
+  { lookupKeyOverrides = {}, now = Date.now }: { lookupKeyOverrides?: LookupKeyOverrides; now?: () => number } = {},
 ): Promise<BillingOutcome> {
   const base = { eventId: event.id, type: event.type };
   if (!(HANDLED_EVENTS as readonly string[]).includes(event.type)) return { status: 'ignored', ...base };
   if (await store.hasProcessed(event.id)) return { status: 'duplicate', ...base };
 
   const o = obj(event.data.object);
-  const account = await store.findAccount(refFor(event.type, o));
-  if (!account) return { status: 'unknown_account', ...base };
+  const ref = refFor(event.type, o);
+  const account = await store.findAccount(ref);
+  if (!account) return { status: 'unknown_account', ...base, retry: retryUnknownAccount(ref, event.created, now()) };
 
   let patch: AccountPatch = {};
   let paymentFailed = false;
