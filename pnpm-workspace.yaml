@@ -4,6 +4,7 @@ packages:
   - plugins/*
   - packages/*
   - apps/*
+  - server
   - e2e
 
 catalog:

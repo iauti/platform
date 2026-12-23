@@ -1,0 +1,19 @@
+{
+  "name": "@iauti/platform-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "IAUTI Platform server: Supabase migrations and edge functions. Tests run the migrations in PGlite.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@iauti/platform-billing": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
