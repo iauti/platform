@@ -100,8 +100,8 @@ export const templates = {
 
   'usage-near-limit': (p: UsageNearLimitParams) =>
     render(
-      p.level === 'over' ? `Your apps passed the ${p.planName} install limit` : `Your apps are close to the ${p.planName} install limit`,
-      p.level === 'over' ? 'Over the install limit' : 'Close to the install limit',
+      p.level === 'over' ? `Your apps reached the ${p.planName} install limit` : `Your apps are close to the ${p.planName} install limit`,
+      p.level === 'over' ? 'At the install limit' : 'Close to the install limit',
       {
         paragraphs: [
           `Your apps had ${num(p.used)} monthly active installs; ${p.planName} includes ${num(p.limit)}.`,

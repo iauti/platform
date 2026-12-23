@@ -48,7 +48,7 @@ describe('templates', () => {
 
   it('usage mail says nothing stops', () => {
     const over = renderTemplate('usage-near-limit', { ...SAMPLE['usage-near-limit'], used: 1200, level: 'over' });
-    expect(over.subject).toBe('Your apps passed the Free install limit');
+    expect(over.subject).toBe('Your apps reached the Free install limit');
     expect(over.text).toContain('1,200 monthly active installs');
     expect(over.text).toContain('Nothing stops');
   });
