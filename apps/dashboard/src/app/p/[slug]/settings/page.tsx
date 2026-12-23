@@ -20,7 +20,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
   const { supabase, project, user } = await projectBySlug(slug);
   const [{ data: members, error }, { data: saved }, { data: isOwner }, { account, entitlements }] = await Promise.all([
     supabase.rpc('project_members', { p_project: project.id }),
-    supabase.from('notification_preferences').select('feedback, replies').eq('project_id', project.id).eq('user_id', user.id).maybeSingle(),
+    supabase.from('notification_preferences').select('feedback, replies, usage').eq('project_id', project.id).eq('user_id', user.id).maybeSingle(),
     supabase.rpc('is_owner', { p_project: project.id }),
     accountFor(supabase, project.account_id),
   ]);
@@ -54,7 +54,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
           <div id="notifications" className="scroll-mt-6" />
           <CardBody className="space-y-4">
             <p className={hintClass}>Mail to {user.email ?? 'you'} about this app. Billing mail always goes to the account owner.</p>
-            <NotificationsForm project={project.id} slug={slug} options={preferenceOptions()} values={{ ...preferences }} />
+            <NotificationsForm project={project.id} slug={slug} options={preferenceOptions(owner)} values={{ ...preferences }} />
           </CardBody>
         </Card>
         <Card title={`Members (${members?.length ?? 0})`} as="section">

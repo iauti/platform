@@ -57,6 +57,7 @@ export type Database = {
           project_id: string
           replies: boolean
           updated_at: string
+          usage: boolean
           user_id: string
         }
         ComputedFields: never
@@ -65,12 +66,14 @@ export type Database = {
           project_id: string
           replies?: boolean
           updated_at?: string
+          usage?: boolean
           user_id: string
         }
         Update: {
           feedback?: boolean
           replies?: boolean
           updated_at?: string
+          usage?: boolean
         }
         Relationships: []
       }

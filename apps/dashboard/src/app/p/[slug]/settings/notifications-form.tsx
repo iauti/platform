@@ -15,6 +15,7 @@ export function NotificationsForm({ project, slug, options, values }: { project:
     <form action={action} className="space-y-4">
       <input type="hidden" name="project" value={project} />
       <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="topics" value={options.map((o) => o.id).join(',')} />
       {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
       {options.map((o) => (
         <label key={o.id} className="flex cursor-pointer items-start gap-3">

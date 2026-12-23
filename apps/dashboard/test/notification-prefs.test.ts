@@ -7,11 +7,21 @@ describe('notification preferences', () => {
     form.set('replies', 'on');
     expect(preferencesFromForm(form)).toEqual({ feedback: false, replies: true });
   });
-  it('no saved row means everything on', () => {
-    expect(preferencesOf(null)).toEqual({ feedback: true, replies: true });
+  it('only the topics the form showed are saved', () => {
+    const owner = new FormData();
+    owner.set('topics', 'feedback,replies,usage');
+    owner.set('feedback', 'on');
+    expect(preferencesFromForm(owner)).toEqual({ feedback: true, replies: false, usage: false });
+    const member = new FormData();
+    member.set('topics', 'feedback,replies,bogus');
+    expect(preferencesFromForm(member)).toEqual({ feedback: false, replies: false });
   });
-  it('lists the toggles with labels', () => {
+  it('no saved row means everything on', () => {
+    expect(preferencesOf(null)).toEqual({ feedback: true, replies: true, usage: true });
+  });
+  it('lists the toggles with labels; install-limit warnings for the owner only', () => {
     expect(preferenceOptions().map((o) => o.id)).toEqual(['feedback', 'replies']);
+    expect(preferenceOptions(true).map((o) => o.id)).toEqual(['feedback', 'replies', 'usage']);
     expect(preferenceOptions()[0]!.label).toBe('New feedback');
   });
 
