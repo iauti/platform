@@ -99,8 +99,8 @@ export default function Terms() {
 
       <h2>9. Law and court</h2>
       <p>
-        Austrian law applies, excluding its conflict-of-law rules and the UN Convention on Contracts for the International Sale of Goods. Courts
-        in <Todo>place of jurisdiction (e.g. Vienna)</Todo> have jurisdiction. <Todo>confirm Austrian law fits the contracting entity ({COMPANY.name}, Moldova)</Todo>
+        The law of the Republic of Moldova applies, excluding its conflict-of-law rules and the UN Convention on Contracts for the International
+        Sale of Goods. The courts of Chișinău have jurisdiction.
       </p>
 
       <h2>10. Contact</h2>

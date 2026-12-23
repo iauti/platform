@@ -9,6 +9,6 @@ describe('legal pages', () => {
   it('uses the published imprint facts; unpublished ones stay null (shown as TODO)', () => {
     expect(COMPANY).toMatchObject({ name: 'IAUTI-LABS SRL', email: 'hello@iautilabs.com', idno: '1022600011641' });
     const missing = Object.entries(COMPANY).filter(([, v]) => v === null).map(([k]) => k);
-    expect(missing).toEqual(['phone', 'vatId', 'register', 'businessPurpose', 'supervisoryAuthority']);
+    expect(missing).toEqual(['phone', 'vatId']);
   });
 });

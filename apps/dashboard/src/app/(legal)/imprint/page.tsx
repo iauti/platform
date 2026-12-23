@@ -26,10 +26,8 @@ export default function Imprint() {
       <h2>Registration</h2>
       <ul>
         <li>ID / fiscal number (IDNO): {COMPANY.idno}</li>
-        <li>Register and register court: <Fact value={COMPANY.register} missing="company register entry" /></li>
+        <li>Register: {COMPANY.register}</li>
         <li>VAT ID: <Fact value={COMPANY.vatId} missing="VAT identification number (needed when prices include VAT)" /></li>
-        <li>Business purpose: <Fact value={COMPANY.businessPurpose} missing="business purpose / trade" /></li>
-        <li>Supervisory authority, chamber: <Fact value={COMPANY.supervisoryAuthority} missing="supervisory authority and chamber membership, if any" /></li>
       </ul>
       <h2>Responsible for the content</h2>
       <p>{COMPANY.representedBy}, address as above.</p>

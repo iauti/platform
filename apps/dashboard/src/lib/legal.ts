@@ -1,6 +1,7 @@
 /**
  * Business facts for the legal pages, from the published imprint at https://iautilabs.com/en/imprint
- * (read 2026-12-23). `null` = not published there: the pages show a visible TODO until it is filled.
+ * (read 2026-12-23), confirmed by the owner
+ * on 2026-12-23 as the seller of IAUTI Platform Pro. `null` = not published there: the pages show a visible TODO until it is filled.
  */
 export const COMPANY = {
   name: 'IAUTI-LABS SRL',
@@ -12,9 +13,7 @@ export const COMPANY = {
   /** Not on the imprint (the homepage lists +43 665 65750958 as a contact number). */
   phone: null as string | null,
   vatId: null as string | null,
-  register: null as string | null,
-  businessPurpose: null as string | null,
-  supervisoryAuthority: null as string | null,
+  register: 'State Register of Legal Entities of the Republic of Moldova (Public Services Agency)',
 } as const;
 
 export const LEGAL_UPDATED = '23 December 2026';
