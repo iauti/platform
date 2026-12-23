@@ -58,9 +58,9 @@ runs in Deno, Node and tests.
 |---|---|---|---|
 | Apps per account | 1 | unlimited | the database: `ops.create_app` / `ops.create_project` raise `PT402` (HTTP 402) via `ops.check_app_limit`; the wizard shows the same gate first. Existing apps over the limit keep working (only creating a new one is refused). Platform admins are not limited. |
 | Screenshots with feedback | dropped | stored | `platform-api` `POST /v1/reports`: on Free the report is **stored without its attachments** and answered `201 { threadToken, attachmentsDropped: n }`. Not a 403: the SDK would drop or retry the whole report, and the text is what matters. |
-| History | 30 days | 365 days | dashboard queries (feedback inbox and counts `created_at >= since`, report page, version range clamped). Data is kept; only what is shown is limited. |
-| Monthly active installs | ~1,000 | ~25,000 | **soft**: a warning on every project page from 80 %, and on the Billing page. Check-ins and reports are always accepted. |
-| Team members | owner only | yes | `canAddMember` is ready; the dashboard has no invite flow yet, so nothing calls it. |
+| History | 30 days | 365 days | the database: RLS on reports, messages, installs and install days reads `ops.history_since(project)` (from `ops.plan_history_days`), and `daily_active` / `version_breakdown` clamp their range; the dashboard queries use the same window. Data is kept; only what is readable is limited. Platform admins see everything. |
+| Monthly active installs | ~1,000 | ~25,000 | **soft**: a warning on every project page from 80 %, and on the Billing page; on Free the owner gets a mail at 80 % and at 100 %, once per step and month (the `jobs` function, daily via pg_cron, switchable in settings). Check-ins and reports are always accepted. |
+| Team members | owner only | yes | the database: `ops_api.team_create_invite` and `ops.accept_invite` raise `PT402` via `ops.check_team_members` (the accept re-checks the owner's plan); the settings page shows the same gate (`canInvite`). Owners invite by email (the `team` function mails a 7-day link; only a hash of the token is stored), withdraw invites and remove members; members can leave. |
 
 Plan state: one `ops.accounts` row per owner (the user who creates apps); `ops.projects.account_id`
 points at it. Members of the account's projects can read it; only `service_role` (the webhook)
