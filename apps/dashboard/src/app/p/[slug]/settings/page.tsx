@@ -1,23 +1,38 @@
 import type { Metadata } from 'next';
-import { Card, CardBody, CardFoot, Code, PageHeader, Pill, Table, hintClass, labelClass } from '@/components/ui';
+import Link from 'next/link';
+import { Card, CardBody, CardFoot, Code, ErrorNote, PageHeader, Pill, Table, dangerAction, hintClass, labelClass, textLink } from '@/components/ui';
 import { CopyButton } from '@/components/copy-button';
+import { accountFor } from '@/lib/account';
 import { dateTime } from '@/lib/format';
+import { canInvite } from '@/lib/team';
 import { preferenceOptions, preferencesOf } from '@/lib/notification-prefs';
 import { projectBySlug } from '@/lib/projects';
+import { removeMember, revokeInvite } from './actions';
+import { InviteForm } from './invite-form';
 import { NotificationsForm } from './notifications-form';
 import { RenameForm } from './rename-form';
 
 export const metadata: Metadata = { title: 'Settings' };
 
-export default async function Settings({ params }: { params: Promise<{ slug: string }> }) {
+export default async function Settings({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ team_error?: string }> }) {
   const { slug } = await params;
+  const { team_error: teamError } = await searchParams;
   const { supabase, project, user } = await projectBySlug(slug);
-  const [{ data: members, error }, { data: saved }] = await Promise.all([
-    supabase.from('members').select('user_id, role, created_at').eq('project_id', project.id).order('created_at'),
+  const [{ data: members, error }, { data: saved }, { data: isOwner }, { account, entitlements }] = await Promise.all([
+    supabase.rpc('project_members', { p_project: project.id }),
     supabase.from('notification_preferences').select('feedback, replies').eq('project_id', project.id).eq('user_id', user.id).maybeSingle(),
+    supabase.rpc('is_owner', { p_project: project.id }),
+    accountFor(supabase, project.account_id),
   ]);
   if (error) throw new Error(error.message);
   const preferences = preferencesOf(saved);
+  const owner = isOwner === true;
+  // RLS returns pending invites to owners only; everyone else gets none.
+  const { data: invites } = owner
+    ? await supabase.from('invites').select('id, email, created_at, expires_at').eq('project_id', project.id).is('accepted_at', null).is('revoked_at', null).gt('expires_at', new Date().toISOString()).order('created_at')
+    : { data: [] };
+  const gate = canInvite(entitlements);
+  const ownerId = account?.owner_id ?? null;
 
   return (
     <>
@@ -42,21 +57,68 @@ export default async function Settings({ params }: { params: Promise<{ slug: str
             <NotificationsForm project={project.id} slug={slug} options={preferenceOptions()} values={{ ...preferences }} />
           </CardBody>
         </Card>
-        <Card title={`Members (${members?.length ?? 0})`}>
-          <Table head={['User', 'Role', 'Since']}>
-            {(members ?? []).map((m) => (
-              <tr key={m.user_id}>
-                <td className="font-mono text-label break-all">
-                  {m.user_id === user.id ? <span className="font-sans text-control">{user.email} <Pill>you</Pill></span> : m.user_id}
-                </td>
-                <td className="capitalize">{m.role}</td>
-                <td className="whitespace-nowrap text-muted">{dateTime(m.created_at)}</td>
-              </tr>
-            ))}
+        <Card title={`Members (${members?.length ?? 0})`} as="section">
+          <div id="members" className="scroll-mt-6" />
+          {teamError ? <CardBody><ErrorNote>{teamError}</ErrorNote></CardBody> : null}
+          <Table head={['Member', 'Role', 'Since', '']}>
+            {(members ?? []).map((m) => {
+              const isProjectOwner = m.user_id === ownerId || m.role === 'owner';
+              const self = m.user_id === user.id;
+              return (
+                <tr key={m.user_id}>
+                  <td className="break-all">
+                    {m.email} {self ? <Pill>you</Pill> : null}
+                  </td>
+                  <td className="capitalize">{m.role}</td>
+                  <td className="whitespace-nowrap text-muted">{dateTime(m.created_at)}</td>
+                  <td className="text-right">
+                    {!isProjectOwner && (owner || self) ? (
+                      <form action={removeMember}>
+                        <input type="hidden" name="project" value={project.id} />
+                        <input type="hidden" name="slug" value={slug} />
+                        <input type="hidden" name="user" value={m.user_id} />
+                        <button type="submit" className={dangerAction}>{self ? 'Leave' : 'Remove'}</button>
+                      </form>
+                    ) : null}
+                  </td>
+                </tr>
+              );
+            })}
           </Table>
-          <CardFoot>
-            Inviting members is not in the dashboard yet; other members show by user id until the server exposes their emails.
-          </CardFoot>
+          {owner && (invites ?? []).length > 0 ? (
+            <Table head={['Invited', 'Sent', 'Expires', '']}>
+              {(invites ?? []).map((i) => (
+                <tr key={i.id}>
+                  <td className="break-all">{i.email} <Pill>pending</Pill></td>
+                  <td className="whitespace-nowrap text-muted">{dateTime(i.created_at)}</td>
+                  <td className="whitespace-nowrap text-muted">{dateTime(i.expires_at)}</td>
+                  <td className="text-right">
+                    <form action={revokeInvite}>
+                      <input type="hidden" name="slug" value={slug} />
+                      <input type="hidden" name="invite" value={i.id} />
+                      <button type="submit" className={dangerAction}>Withdraw</button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          ) : null}
+          {owner ? (
+            gate.allowed ? (
+              <CardBody className="space-y-2">
+                <div className={labelClass}>Invite by email</div>
+                <InviteForm project={project.id} slug={slug} />
+                <p className={hintClass}>They get a link that works for 7 days, only for that address. Members see the app's reports, installs and rules, not billing.</p>
+              </CardBody>
+            ) : (
+              <CardFoot>
+                {gate.message}{' '}
+                <Link href={`/p/${slug}/billing`} className={textLink}>See Pro</Link>
+              </CardFoot>
+            )
+          ) : (
+            <CardFoot>Only the account owner invites and removes members.</CardFoot>
+          )}
         </Card>
       </div>
     </>

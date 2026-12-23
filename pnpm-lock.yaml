@@ -101,6 +101,9 @@ importers:
       '@iauti/platform-notifications':
         specifier: workspace:*
         version: link:../../packages/notifications
+      '@iauti/platform-team':
+        specifier: workspace:*
+        version: link:../../packages/team
       '@iauti/platform-theme':
         specifier: workspace:*
         version: link:../../packages/theme

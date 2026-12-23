@@ -34,6 +34,23 @@ export type Database = {
         Update: { plan?: string }
         Relationships: []
       }
+      invites: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string | null
+          project_id: string
+          revoked_at: string | null
+        }
+        ComputedFields: never
+        // Created by the team edge function (service role); owners read, never write.
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       notification_preferences: {
         Row: {
           feedback: boolean
@@ -402,6 +419,14 @@ export type Database = {
         }[]
       }
       is_admin: { Args: never; Returns: boolean }
+      is_owner: { Args: { p_project: string }; Returns: boolean }
+      invite_preview: {
+        Args: { p_token: string }
+        Returns: { email: string; email_matches: boolean; expires_at: string; project_name: string; project_slug: string; state: string }[]
+      }
+      accept_invite: { Args: { p_token: string }; Returns: string }
+      revoke_invite: { Args: { p_invite: string }; Returns: undefined }
+      remove_member: { Args: { p_project: string; p_user: string }; Returns: undefined }
       project_members: {
         Args: { p_project: string }
         Returns: { created_at: string; email: string; role: string; user_id: string }[]
