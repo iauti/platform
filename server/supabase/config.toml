@@ -429,6 +429,10 @@ verify_jwt = false
 # Stripe calls the webhook without a JWT; checkout and portal verify the user's JWT themselves.
 verify_jwt = false
 
+[functions.team]
+# Invites: the function verifies the owner's JWT itself, like billing.
+verify_jwt = false
+
 [functions.appops-api]
 # Legacy name of platform-api (same code), kept for SDK builds from before the rename.
 verify_jwt = false

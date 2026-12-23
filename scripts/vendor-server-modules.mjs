@@ -5,6 +5,7 @@
  *   packages/billing/src        → server/supabase/functions/_shared/billing/
  *   packages/mail/src           → server/supabase/functions/_shared/mail/
  *   packages/notifications/src  → server/supabase/functions/_shared/notifications/
+ *   packages/team/src           → server/supabase/functions/_shared/team/
  *
  * `supabase functions deploy` bundles only what sits under supabase/functions, and Deno wants
  * explicit `.ts` extensions, so the copy adds them to relative imports and turns the workspace
@@ -24,6 +25,7 @@ export const MODULES = [
   { name: 'billing', pkg: '@iauti/platform-billing' },
   { name: 'mail', pkg: '@iauti/platform-mail' },
   { name: 'notifications', pkg: '@iauti/platform-notifications' },
+  { name: 'team', pkg: '@iauti/platform-team' },
 ];
 
 const header = (from) =>

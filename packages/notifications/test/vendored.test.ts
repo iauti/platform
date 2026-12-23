@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { rewrite, stale } from '../../../scripts/vendor-server-modules.mjs';
 
 describe('edge function copies (server/supabase/functions/_shared)', () => {
-  it('billing, mail and notifications are current: run `pnpm vendor:server` after changing a package', () => {
+  it('billing, mail, notifications and team are current: run `pnpm vendor:server` after changing a package', () => {
     expect(stale()).toEqual([]);
   });
   it('adds .ts to relative imports and maps workspace packages', () => {
