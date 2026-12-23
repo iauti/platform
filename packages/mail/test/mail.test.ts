@@ -8,6 +8,7 @@ const SAMPLE: { [T in TemplateId]: Parameters<(typeof templates)[T]>[0] } = {
   'plan-changed': { fromPlan: 'Free', toPlan: 'Pro', billingUrl: 'https://platform.iautilabs.com/p/suitcase/billing' },
   'payment-failed': { billingUrl: 'https://platform.iautilabs.com/p/suitcase/billing' },
   'usage-near-limit': { used: 912, limit: 1000, level: 'near', planName: 'Free', billingUrl: 'https://platform.iautilabs.com/p/suitcase/billing' },
+  'team-invite': { projectName: 'Suitcase', inviterEmail: 'ann@example.com', acceptUrl: 'https://platform.iautilabs.com/invite/abc', expiresInDays: 7 },
 };
 
 describe('templates', () => {
@@ -19,6 +20,15 @@ describe('templates', () => {
     expect(r.html).toContain('color-scheme" content="light"');
     expect(r.text).not.toMatch(/<[a-z]/i);
     expect(r.text.endsWith('\n')).toBe(true);
+  });
+
+  it('team invite names the app and who invited, and links to the accept page', () => {
+    const r = renderTemplate('team-invite', SAMPLE['team-invite']);
+    expect(r.subject).toBe('You are invited to Suitcase on IAUTI Platform');
+    expect(r.html).toContain('href="https://platform.iautilabs.com/invite/abc"');
+    expect(r.text).toContain('ann@example.com invited you');
+    expect(r.text).toContain('expires in 7 days');
+    expect(renderTemplate('team-invite', { ...SAMPLE['team-invite'], inviterEmail: null, projectName: '<b>x</b>' }).html).toContain('&lt;b&gt;x&lt;/b&gt;');
   });
 
   it('feedback mail names the kind and links to the report, with an opt-out link', () => {

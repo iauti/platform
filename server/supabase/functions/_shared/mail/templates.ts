@@ -58,6 +58,15 @@ export interface UsageNearLimitParams {
   billingUrl: string;
 }
 
+export interface TeamInviteParams {
+  projectName: string;
+  /** Who invited, when known. */
+  inviterEmail: string | null;
+  acceptUrl: string;
+  /** Days until the link expires. */
+  expiresInDays: number;
+}
+
 export const templates = {
   'feedback-received': (p: FeedbackReceivedParams) =>
     render(`New ${kindLabel(p.kind)} for ${p.projectName}`, `New ${kindLabel(p.kind)} for ${p.projectName}`, {
@@ -102,6 +111,16 @@ export const templates = {
         action: { label: 'See usage and plans', url: p.billingUrl },
       },
     ),
+
+  'team-invite': (p: TeamInviteParams) =>
+    render(`You are invited to ${p.projectName} on IAUTI Platform`, `Join ${p.projectName}`, {
+      paragraphs: [
+        `${p.inviterEmail ?? 'An owner'} invited you to the app ${p.projectName} on IAUTI Platform: versions in use, update rules and feedback from its users.`,
+        `Accept with this address: you sign in with a link we mail you, no password. The invite expires in ${p.expiresInDays} day${p.expiresInDays === 1 ? '' : 's'}.`,
+      ],
+      action: { label: 'Accept the invite', url: p.acceptUrl },
+      footer: 'If you did not expect this, ignore this mail: nothing happens without the link. Questions: support@iautilabs.com.',
+    }),
 } satisfies Record<string, (params: never) => Rendered>;
 
 export type Templates = typeof templates;
