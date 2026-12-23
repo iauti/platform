@@ -7,6 +7,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PGlite, type Transaction } from '@electric-sql/pglite';
+import { pageinspect } from '@electric-sql/pglite/contrib/pageinspect';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const MIGRATIONS = fileURLToPath(new URL('../../supabase/migrations/', import.meta.url));
@@ -44,8 +45,9 @@ export const migrations = () =>
     .map((f) => ({ file: f, sql: readFileSync(MIGRATIONS + f, 'utf8') }));
 
 export async function migratedDb() {
-  const db = await PGlite.create({ extensions: { pgcrypto } });
+  const db = await PGlite.create({ extensions: { pgcrypto, pageinspect } });
   await db.exec(SUPABASE);
+  await db.exec(`create extension pageinspect`);
   for (const m of migrations()) {
     try {
       await db.exec(m.sql);
