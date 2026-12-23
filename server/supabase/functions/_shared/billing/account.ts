@@ -53,5 +53,16 @@ export function planForSubscription(status: SubscriptionStatus | null, plan: Pla
   return status && PAID_STATUSES.includes(status) ? plan : 'free';
 }
 
+/**
+ * Statuses of a subscription that still exists and wants something from the customer: a failed
+ * or missing payment (`past_due`, `unpaid`, `incomplete`) or a pause. A second Checkout would start
+ * a second subscription next to it (and charge twice once the first recovers), so the owner goes
+ * to the customer portal to settle this one instead. `incomplete_expired` and `canceled` are over.
+ */
+export const ATTENTION_STATUSES: readonly SubscriptionStatus[] = ['past_due', 'unpaid', 'incomplete', 'paused'];
+
+export const needsAttention = (a: Pick<BillingAccount, 'stripeSubscriptionId' | 'subscriptionStatus'>): boolean =>
+  Boolean(a.stripeSubscriptionId) && a.subscriptionStatus !== null && ATTENTION_STATUSES.includes(a.subscriptionStatus);
+
 export const isSubscriptionStatus = (v: unknown): v is SubscriptionStatus =>
   typeof v === 'string' && (SUBSCRIPTION_STATUSES as readonly string[]).includes(v);

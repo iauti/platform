@@ -2,7 +2,7 @@ import { PLANS, PLAN_IDS, type PlanLimits } from '@iauti/platform-billing';
 import type { Metadata } from 'next';
 import { Button, Card, CardBody, CardFoot, Notice, PageHeader, Pill, Table, hintClass, toneDot } from '@/components/ui';
 import { accountFor } from '@/lib/account';
-import { statusLine, usageRows } from '@/lib/billing';
+import { needsAttention, statusLine, usageRows } from '@/lib/billing';
 import { num } from '@/lib/format';
 import { projectBySlug } from '@/lib/projects';
 import { manageBilling, upgrade } from './actions';
@@ -17,6 +17,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
   const { supabase, project, user } = await projectBySlug(slug);
   const { account, entitlements, usage } = await accountFor(supabase, project.account_id);
   const isOwner = account?.owner_id === user.id;
+  const attention = needsAttention(account);
   const rows = usageRows(entitlements, usage);
   const error = typeof search.error === 'string' ? search.error.slice(0, 200) : null;
 
@@ -33,7 +34,12 @@ export default async function Billing({ params, searchParams }: { params: Promis
             <p className="text-body text-ink">{statusLine(account)}</p>
             {isOwner ? (
               <div className="flex flex-wrap items-center gap-2.5">
-                {entitlements.plan === 'free' ? (
+                {attention ? (
+                  <form action={manageBilling}>
+                    <input type="hidden" name="slug" value={slug} />
+                    <Button type="submit">Fix the payment</Button>
+                  </form>
+                ) : entitlements.plan === 'free' ? (
                   <>
                     <form action={upgrade}>
                       <input type="hidden" name="slug" value={slug} />
@@ -47,7 +53,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
                     </form>
                   </>
                 ) : null}
-                {account?.has_billing ? (
+                {account?.has_billing && !attention ? (
                   <form action={manageBilling}>
                     <input type="hidden" name="slug" value={slug} />
                     <Button type="submit" variant="secondary">Manage billing</Button>

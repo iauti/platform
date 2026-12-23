@@ -4,6 +4,7 @@
  * a few lines of wiring and the routes are tested in Node with fakes.
  *
  *   POST /checkout   { interval: 'month' | 'year', returnPath? }   signed-in user → { url }
+ *                    (a subscription that needs attention → { url: <portal>, portal: true })
  *   POST /portal     { returnPath? }                                signed-in user → { url }
  *   POST /webhook    Stripe event, `Stripe-Signature` verified      → 200 { received, status }
  *
@@ -13,6 +14,7 @@
  * (store.recordUnknown) and answered 503 while a retry can still find the account (a young event
  * racing the checkout that links it, see retryUnknownAccount), 200 otherwise.
  */
+import { needsAttention } from './account.ts';
 import { PLANS, resolveLookupKey, type BillingInterval, type LookupKeyOverrides } from './plans.ts';
 import type { PaymentProvider } from './provider.ts';
 import { ProviderError } from './provider.ts';
@@ -85,8 +87,16 @@ export function createBillingHandler(deps: BillingHandlerDeps): (req: Request) =
     const interval: BillingInterval = b.interval === 'year' ? 'year' : 'month';
     const price = PLANS.pro.prices.find((p) => p.interval === interval)!;
     const account = await deps.store.accountForUser(caller.userId);
-    if (account.plan === 'pro' && account.stripeSubscriptionId) return json(409, { error: 'already on Pro: manage the subscription in the portal' });
     const path = safeReturnPath(b.returnPath, '/');
+    // An unpaid, past-due, incomplete or paused subscription is settled in the portal, never by a
+    // second Checkout next to it (see ATTENTION_STATUSES).
+    if (needsAttention(account)) {
+      if (!account.stripeCustomerId) return json(409, { error: 'subscription_needs_attention' });
+      const session = await deps.provider.createPortal({ customerId: account.stripeCustomerId, returnUrl: new URL(path, deps.dashboardUrl).toString() });
+      log.info('billing.checkout.portal', { status: account.subscriptionStatus });
+      return json(200, { url: session.url, portal: true });
+    }
+    if (account.plan === 'pro' && account.stripeSubscriptionId) return json(409, { error: 'already on Pro: manage the subscription in the portal' });
     const session = await deps.provider.createCheckout({
       accountId: account.id,
       customerId: account.stripeCustomerId,

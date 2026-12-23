@@ -1,6 +1,6 @@
 import { entitlements } from '@iauti/platform-billing';
 import { describe, expect, it } from 'vitest';
-import { appLimitMessage, callBilling, installWarning, statusLine, usageFrom, usageRows, type AccountRow } from '../src/lib/billing';
+import { appLimitMessage, callBilling, installWarning, needsAttention, statusLine, usageFrom, usageRows, type AccountRow } from '../src/lib/billing';
 
 const free = entitlements('free');
 const pro = entitlements('pro');
@@ -36,6 +36,14 @@ describe('billing view', () => {
     expect(statusLine(account({ cancel_at_period_end: true }))).toBe('Pro until 22 Jan 2027, then Free.');
     expect(statusLine(account({ subscription_status: 'past_due' }))).toMatch(/payment failed/);
     expect(statusLine(account({ plan: 'free', subscription_status: 'canceled', current_period_end: null }))).toBe('Free plan.');
+    expect(statusLine(account({ plan: 'free', subscription_status: 'unpaid' }))).toMatch(/unpaid.*Manage billing/);
+    expect(statusLine(account({ plan: 'free', subscription_status: 'incomplete' }))).toMatch(/not complete/);
+    expect(statusLine(account({ plan: 'free', subscription_status: 'paused' }))).toMatch(/paused/);
+  });
+  it('a subscription that needs attention goes to the portal, not checkout', () => {
+    for (const s of ['past_due', 'unpaid', 'incomplete', 'paused']) expect(needsAttention(account({ subscription_status: s }))).toBe(true);
+    for (const s of ['active', 'trialing', 'canceled', 'incomplete_expired', null]) expect(needsAttention(account({ subscription_status: s }))).toBe(false);
+    expect(needsAttention(null)).toBe(false);
   });
   it('maps the database’s app limit error', () => {
     expect(appLimitMessage({ code: 'PT402', message: 'x' })).toMatch(/Upgrade to Pro/);

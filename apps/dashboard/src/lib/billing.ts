@@ -3,7 +3,7 @@
  * @iauti/platform-billing (the same functions the API enforces with); this file turns them into
  * rows and messages, and talks to the billing edge function.
  */
-import { PLANS, entitlements, installUsage, type Entitlements, type PlanId, type UsageLevel } from '@iauti/platform-billing';
+import { ATTENTION_STATUSES, PLANS, entitlements, installUsage, type Entitlements, type PlanId, type SubscriptionStatus, type UsageLevel } from '@iauti/platform-billing';
 import { num } from './format';
 
 export interface AccountRow {
@@ -67,11 +67,21 @@ export function installWarning(e: Entitlements, activeInstalls: number): { tone:
     : { tone: 'warn', text: `Your apps had ${num(u.used)} of ${num(u.limit)} monthly active installs included in ${e.planName}.` };
 }
 
+/**
+ * The subscription waits for the owner (failed or missing payment, paused): the billing page
+ * offers the customer portal, not a second checkout (the billing function refuses one anyway).
+ */
+export const needsAttention = (a: Pick<AccountRow, 'subscription_status'> | null | undefined): boolean =>
+  Boolean(a?.subscription_status && ATTENTION_STATUSES.includes(a.subscription_status as SubscriptionStatus));
+
 export function statusLine(a: AccountRow | null): string {
   if (!a) return 'Free plan.';
   const plan = PLANS[a.plan as PlanId]?.name ?? 'Free';
   const end = a.current_period_end ? new Date(a.current_period_end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null;
   if (a.subscription_status === 'past_due') return `${plan}: the last payment failed. Stripe retries; update the card to keep ${plan}.`;
+  if (a.subscription_status === 'unpaid') return 'Free for now: the Pro subscription is unpaid. Pay the open invoice in Manage billing to turn Pro back on.';
+  if (a.subscription_status === 'incomplete') return 'Free for now: the first Pro payment is not complete. Finish it in Manage billing.';
+  if (a.subscription_status === 'paused') return 'Free for now: the Pro subscription is paused. Resume it in Manage billing.';
   if (a.cancel_at_period_end && end) return `${plan} until ${end}, then Free.`;
   if (a.subscription_status === 'trialing' && end) return `${plan} trial until ${end}.`;
   if (a.plan === 'pro' && end) return `${plan}, renews ${end}.`;
@@ -94,6 +104,7 @@ const ERRORS: Record<string, string> = {
   'sign in first': 'Sign in again.',
   'already on Pro: manage the subscription in the portal': 'You are on Pro already: use Manage billing.',
   'no subscription yet: upgrade first': 'There is no subscription to manage yet.',
+  subscription_needs_attention: 'Your subscription has an open payment. Contact support@iautilabs.com to sort it out.',
   price_not_found: 'Billing is not set up yet (no Stripe price). Try again later.',
   not_configured: 'Billing is not set up yet. Try again later.',
 };

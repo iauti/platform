@@ -37,6 +37,34 @@ describe('billing handler', () => {
     });
   });
 
+  it.each(['past_due', 'unpaid', 'incomplete', 'paused'] as const)('checkout with a %s subscription opens the portal instead', async (status) => {
+    const { handler, store, provider } = setup();
+    await store.updateAccount(ACCOUNT, { plan: status === 'past_due' ? 'pro' : 'free', stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', subscriptionStatus: status });
+    const res = await handler(post('/checkout', { interval: 'month', returnPath: '/p/suitcase/billing' }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ url: 'https://billing.stripe.test/p/1', portal: true });
+    expect(provider.checkouts).toEqual([]);
+    expect(provider.portals[0]).toEqual({ customerId: 'cus_1', returnUrl: 'https://platform.example.com/p/suitcase/billing' });
+  });
+
+  it('checkout after an expired or cancelled subscription starts a new one', async () => {
+    const { handler, store, provider } = setup();
+    for (const status of ['incomplete_expired', 'canceled'] as const) {
+      await store.updateAccount(ACCOUNT, { plan: 'free', stripeCustomerId: 'cus_1', stripeSubscriptionId: status === 'canceled' ? null : 'sub_old', subscriptionStatus: status });
+      expect((await handler(post('/checkout', {}))).status).toBe(200);
+    }
+    expect(provider.checkouts.map((c) => c.customerId)).toEqual(['cus_1', 'cus_1']);
+    expect(provider.portals).toEqual([]);
+  });
+
+  it('a subscription needing attention without a customer is refused', async () => {
+    const { handler, store } = setup();
+    await store.updateAccount(ACCOUNT, { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'unpaid' });
+    const res = await handler(post('/checkout', {}));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'subscription_needs_attention' });
+  });
+
   it('checkout and portal need a signed-in caller', async () => {
     const { handler } = setup(null);
     expect((await handler(post('/checkout', {}))).status).toBe(401);
