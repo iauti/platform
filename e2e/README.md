@@ -12,7 +12,16 @@ pnpm --filter @iauti/platform-e2e e2e:install-browser   # once: Chromium headles
 pnpm --filter @iauti/platform-e2e test:e2e              # whole suite against production
 pnpm --filter @iauti/platform-e2e test:e2e --tag api    # one group (public, onboarding, manifest,
                                                         # feedback, settings, api, billing, stripe, agent)
+E2E_STRIPE=test E2E_DASHBOARD_URL=… E2E_SUPABASE_URL=… \
+  pnpm --filter @iauti/platform-e2e test:e2e --tag stripe   # the test-card round trip, test-mode deployments only
 ```
+
+**Stripe.** Production bills in Stripe **live** mode, so the test-card Checkout + portal round trip
+(`stripe` tag) cannot run against it and is skipped unless `E2E_STRIPE=test`. Set it only with
+`E2E_DASHBOARD_URL` / `E2E_SUPABASE_URL` pointing at a deployment whose billing function uses a Stripe
+test key, plus `STRIPE_SECRET_KEY` (test mode) for the cleanup. The cleanup refuses any key that is not
+`sk_test_` / `rk_test_`. The `billing` tag still runs against production: it reaches Stripe Checkout
+and leaves it without paying (an unpaid Checkout Session expires by itself).
 
 `scripts/run.mjs` reads three keys from the environment, or from the macOS keychain when unset, into
 the e2e process only. It prints set/missing, never the values:
@@ -20,7 +29,7 @@ the e2e process only. It prints set/missing, never the values:
 | Env var                     | Keychain (`security find-generic-password -s … -a <ENV> -w`) | Needed for                     |
 | --------------------------- | ------------------------------------------------------------- | ------------------------------ |
 | `SUPABASE_SERVICE_ROLE_KEY` | `iauti-platform-service-role`                                 | everything (setup, teardown)   |
-| `STRIPE_SECRET_KEY`         | `iauti-platform-stripe-test`                                  | `stripe` tests (test mode only) |
+| `STRIPE_SECRET_KEY`         | `iauti-platform-stripe-test`                                  | `stripe` tests (test mode only, with `E2E_STRIPE=test`) |
 | `AI_GATEWAY_API_KEY`        | `iauti-platform-ai-gateway`                                   | `agent` tests                  |
 
 All three are registered as e2e `secrets`, so reports and traces redact them. The service key and the
@@ -52,8 +61,9 @@ A trace holds the one-time magic-link token of the sign-in; it is single-use and
   the inbox, read it and answer through the thread API.
 - **settings**: notification toggles save and persist.
 - **api**: 413 long message / too many attachments, 415 bad type, 401 unknown and malformed key.
-- **billing / stripe**: Free usage table; Upgrade reaches Stripe Checkout; test card 4242 checkout; Pro
-  via the webhook; Pro keeps screenshots and sniffs bytes; cancel in the portal → "Pro until …".
+- **billing / stripe**: Free usage table; Upgrade reaches Stripe Checkout. With `E2E_STRIPE=test` on a
+  test-mode deployment: test card 4242 checkout; Pro via the webhook; Pro keeps screenshots and sniffs
+  bytes; cancel in the portal → "Pro until …".
 - **agent**: model-driven navigation and an assertion on the billing page.
 
 ## Mobile: the Platform Harness on an iOS simulator

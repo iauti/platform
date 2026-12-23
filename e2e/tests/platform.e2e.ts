@@ -4,7 +4,7 @@
  * app from the run's slug (`services.platform.slug('app')`), so no state lives in this module.
  */
 import { FAKE_KEY, api, keyHeader, report } from '../support/api.ts';
-import { HAS_MODEL, HAS_STRIPE } from '../support/env.ts';
+import { HAS_MODEL, STRIPE_SKIP } from '../support/env.ts';
 import { describe, expect, test } from '../support/test.ts';
 
 const APP = 'app';
@@ -248,9 +248,9 @@ describe('billing', { session: 'owner', tags: ['billing'] }, () => {
     expect(await services.platform.account()).toMatchObject({ plan: 'free' });
   });
 
-  test.skipIf(!HAS_STRIPE)(
+  test(
     'test card checkout turns on Pro after the webhook; screenshots are kept; cancel in the portal',
-    { tags: ['stripe'], timeout: 240_000 },
+    { tags: ['stripe'], timeout: 240_000, skip: STRIPE_SKIP },
     async ({ app, browser, request, screen, services }) => {
       const slug = await services.platform.slug(APP);
       const runId = await services.platform.runId;
