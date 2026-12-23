@@ -97,8 +97,24 @@ function UpdateBanner() {
   );
 }
 
-/** Required or block: covers the scenario until the user updates. */
-export function UpdateGate() {
+/** Whether the full-screen gate is up (the header verdict then moves into it). */
+export function useGateShown(): boolean {
+  const update = useUpdate();
+  return update.blocking && update.visible;
+}
+
+/** The scenario verdict in the header; hidden while the gate is up, which shows it instead. */
+export function HeaderVerdict({ verdict, gated }: { verdict: Verdict; gated: boolean }) {
+  const shown = useGateShown();
+  return gated && shown ? null : <VerdictText testID="verdict" verdict={verdict} />;
+}
+
+/**
+ * Required or block: covers the scenario until the user updates. The gate is modal for
+ * accessibility (VoiceOver and a real iPhone's XCTest tree skip what it covers), so it carries
+ * the scenario verdict itself.
+ */
+export function UpdateGate({ verdict }: { verdict: Verdict }) {
   const t = useTheme();
   const update = useUpdate();
   const openLink = useOpenLink();
@@ -111,6 +127,7 @@ export function UpdateGate() {
   const block = update.outcome === 'block';
   return (
     <View testID="update-gate" accessibilityViewIsModal style={[StyleSheet.absoluteFill, styles.gate, { backgroundColor: t.gate }]}>
+      <VerdictText testID="verdict" verdict={verdict} />
       <Text style={{ color: t.muted, fontSize: 13, fontWeight: '600' }}>{block ? 'THIS VERSION IS BLOCKED' : 'UPDATE REQUIRED'}</Text>
       <Text testID="update-gate-title" style={{ color: t.text, fontSize: 24, fontWeight: '700' }}>
         {text?.title ?? (block ? 'This version no longer works' : 'Update required')}

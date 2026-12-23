@@ -5,6 +5,8 @@
 //   pnpm --filter @iauti/platform-harness build:ios            # build
 //   pnpm --filter @iauti/platform-harness build:ios --clean    # delete ios/, build/DerivedData, Pods (keeps the .app)
 //   pnpm --filter @iauti/platform-harness build:ios --clean-all  # also the .app
+//   pnpm --filter @iauti/platform-harness build:ios --device     # signed iPhone build → build/PlatformHarness-device.app
+//     (APPLE_TEAM_ID, default 8VM589TX92; Xcode signs automatically and registers the phone)
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, readdirSync, rmSync, statfsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -13,8 +15,9 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const build = join(root, 'build');
 const derived = join(build, 'DerivedData');
-const app = join(build, 'PlatformHarness.app');
 const args = new Set(process.argv.slice(2));
+const device = args.has('--device');
+const app = join(build, device ? 'PlatformHarness-device.app' : 'PlatformHarness.app');
 const run = (cmd, argv, opts = {}) => execFileSync(cmd, argv, { cwd: root, stdio: 'inherit', ...opts });
 const freeGb = () => {
   const s = statfsSync(root);
@@ -53,16 +56,18 @@ const watch = setInterval(() => {
   }
 }, 5000);
 try {
+  const target = device
+    ? ['-sdk', 'iphoneos', '-destination', 'generic/platform=iOS', '-allowProvisioningUpdates',
+       `DEVELOPMENT_TEAM=${process.env.APPLE_TEAM_ID ?? '8VM589TX92'}`, 'CODE_SIGN_STYLE=Automatic']
+    : ['-sdk', 'iphonesimulator', '-destination', 'generic/platform=iOS Simulator', 'CODE_SIGNING_ALLOWED=NO'];
   run('xcodebuild', [
     '-workspace', 'ios/PlatformHarness.xcworkspace',
     '-scheme', 'PlatformHarness',
     '-configuration', 'Release',
-    '-sdk', 'iphonesimulator',
-    '-destination', 'generic/platform=iOS Simulator',
+    ...target,
     '-derivedDataPath', derived,
     'ARCHS=arm64',
     'ONLY_ACTIVE_ARCH=YES',
-    'CODE_SIGNING_ALLOWED=NO',
     'COMPILER_INDEX_STORE_ENABLE=NO',
     'DEBUG_INFORMATION_FORMAT=dwarf',
     'build',
@@ -71,5 +76,5 @@ try {
   clearInterval(watch);
 }
 rmSync(app, { recursive: true, force: true });
-cpSync(join(derived, 'Build', 'Products', 'Release-iphonesimulator', 'PlatformHarness.app'), app, { recursive: true });
+cpSync(join(derived, 'Build', 'Products', device ? 'Release-iphoneos' : 'Release-iphonesimulator', 'PlatformHarness.app'), app, { recursive: true });
 console.log(`[harness] ${app} (${freeGb().toFixed(1)} GB free)`);

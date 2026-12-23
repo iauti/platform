@@ -45,7 +45,7 @@ You can open a scenario directly, without the list:
 For development: `pnpm --filter @iauti/platform-harness prebuild && … ios`. A dev client is
 needed because of `react-native-view-shot`; Expo Go is not enough.
 
-The mobile e2e suite in [`e2e/mobile`](../../e2e/mobile) drives this build on an iOS simulator
+The mobile e2e suite in [`e2e/mobile`](../../e2e/mobile) drives this build on an iOS simulator or a real iPhone (`build:ios --device`)
 (`pnpm --filter @iauti/platform-e2e test:mobile`).
 
 ## Layout

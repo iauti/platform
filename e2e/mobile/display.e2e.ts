@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, openScenario, reveal, test } from './harness.ts';
+import { PHYSICAL, afterEach, describe, expect, openScenario, reveal, test } from './harness.ts';
 
 const TITLES = ['Update available', 'Update verfügbar', 'Update verfügbar', 'Доступно обновление', 'Actualizare disponibilă', 'Update available'];
 
@@ -33,7 +33,8 @@ describe('locale and appearance', { tags: ['display'] }, () => {
     restoreTextSize = undefined;
   });
 
-  test('largest accessibility text size', async ({ device, screen }) => {
+  // agent-device sets text size on simulators only.
+  test.skipIf(PHYSICAL)('largest accessibility text size', async ({ device, screen }) => {
     const { client, selection } = device.unstable_raw;
     const settings = (client as unknown as { settings: { update(o: object): Promise<unknown> } }).settings;
     restoreTextSize = async () => {

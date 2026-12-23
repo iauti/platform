@@ -1,6 +1,6 @@
 /** Opening harness scenarios and finding their elements, with exact locators (testIDs). */
 import { test as base, type Device } from '@e2e-dev/mobile';
-import type { Screen } from 'e2e';
+import { expect, type Screen } from 'e2e';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,6 +30,26 @@ export async function openScenario(device: Device, id: string, caseIndex = 0, ex
     relaunch: true,
     launchArguments: ['-harnessScenario', id, '-harnessCase', String(caseIndex), ...extra],
   });
+  // On a real iPhone openApp returns before the relaunched process is up; the first read would
+  // fail with "app is not running". Wait for it (the simulator is up at once).
+  if (PHYSICAL) await waitUntilRunning(device);
+}
+
+/** The run targets a real iPhone (E2E_HARNESS_PHYSICAL=1), not a simulator. */
+export const PHYSICAL = process.env.E2E_HARNESS_PHYSICAL === '1';
+
+async function waitUntilRunning(device: Device, timeoutMs = 20_000) {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      // Every scenario screen has exactly one verdict (in the header, or in the update gate).
+      await expect(device.locator('id=verdict')).toBeVisible();
+      return;
+    } catch (error) {
+      if (Date.now() > until || !/not running/i.test(String(error))) throw error;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
 }
 
 

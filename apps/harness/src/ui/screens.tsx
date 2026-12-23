@@ -8,10 +8,10 @@ import { SCENARIOS } from '../scenarios/catalogue';
 import { describeDevice } from '../scenarios/expected';
 import { GROUPS, type Scenario } from '../scenarios/types';
 import { FeedbackPanel, ThreadsPanel } from './feedback';
-import { Button, Card, Chip, Label, VerdictContext, VerdictText, styles as kit, type Verdict } from './kit';
+import { Button, Card, Chip, Label, VerdictContext, styles as kit, type Verdict } from './kit';
 import { LocalePanel, MarkdownPanel, NoticesPanel, ReviewPanel } from './panels';
 import { useTheme, type ThemeMode } from './theme';
-import { HarnessContext, UpdateGate, UpdatePanel } from './update';
+import { HarnessContext, HeaderVerdict, UpdateGate, UpdatePanel } from './update';
 
 /** reactNativePlatform with every device fact injected and only the screenshot module live. */
 const env: Env = {
@@ -147,7 +147,7 @@ export function ScenarioScreen({
               <Button kind="secondary" testID="harness-back" label="‹ Scenarios" onPress={onBack} />
               <Button kind="secondary" testID="harness-restart" label="Restart app" onPress={() => setLaunch((n) => n + 1)} />
               <Button kind="secondary" testID="harness-reset" label="Reset device" onPress={resetDevice} />
-              <VerdictText testID="verdict" verdict={overall} />
+              <HeaderVerdict verdict={overall} gated={started && scenario.surfaces.includes('update')} />
             </View>
             <View style={{ flex: 1 }}>
               <ScrollView testID="scenario-scroll" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: height / 2 }}>
@@ -197,7 +197,7 @@ export function ScenarioScreen({
                   </Card>
                 ) : null}
               </ScrollView>
-              {started && scenario.surfaces.includes('update') ? <UpdateGate /> : null}
+              {started && scenario.surfaces.includes('update') ? <UpdateGate verdict={overall} /> : null}
             </View>
           </View>
         </VerdictContext.Provider>

@@ -77,6 +77,24 @@ evaluator, so the screen's `verdict` must read PASS. The `display` group sets th
 text size to the largest accessibility size and puts it back to `large` afterwards. Reports go
 to `e2e/.e2e/mobile/`.
 
+### On a real iPhone
+
+Build a signed copy (Xcode signs it for team `APPLE_TEAM_ID`, default `8VM589TX92`, and adds the
+phone to the profile), then run against the phone **by name** (the engine reads a UDID as a
+simulator). Keep the phone unlocked: the XCTest runner stops once it locks.
+
+```sh
+pnpm --filter @iauti/platform-harness build:ios --device     # → apps/harness/build/PlatformHarness-device.app
+AGENT_DEVICE_IOS_TEAM_ID=8VM589TX92 AGENT_DEVICE_IOS_BUNDLE_ID=com.whisperbrain.agentdevice.runner \
+E2E_HARNESS_PHYSICAL=1 E2E_HARNESS_DEVICE="iPhone 17 Pro Max" \
+E2E_HARNESS_APP=$PWD/apps/harness/build/PlatformHarness-device.app \
+pnpm --filter @iauti/platform-e2e test:mobile
+```
+
+`E2E_HARNESS_PHYSICAL=1` waits for each relaunch (the phone returns before the app is up) and
+skips the text-size test (agent-device sets it on simulators only). The update gate is modal for
+accessibility, so a real iPhone hides what it covers; the gate shows the `verdict` itself.
+
 ## Data hygiene
 
 Everything runs as `e2e@iautilabs.com` (created confirmed through the admin API if missing, refused

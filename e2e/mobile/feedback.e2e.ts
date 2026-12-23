@@ -66,6 +66,9 @@ describe('feedback', { tags: ['feedback'] }, () => {
 describe('reply threads', { tags: ['threads'] }, () => {
   test('send a question, read the team reply, answer, mark read', async ({ device, screen }) => {
     await openScenario(device, 'threads');
+    // Start from empty storage: thread ids and the clock are fixed, so a "seen" mark left by an
+    // earlier run (kept on a real iPhone, where reinstalling keeps app data) hides the reply.
+    await screen.getByTestId('harness-reset').tap();
     await (await reveal(screen, 'feedback-kind-question')).tap();
     await screen.getByTestId('feedback-message').fill('Can I export to PDF?');
     await device.dismissKeyboard();
