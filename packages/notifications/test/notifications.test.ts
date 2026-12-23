@@ -15,7 +15,7 @@ import {
 
 const DASH = 'https://platform.iautilabs.com';
 const member = (id: string, prefs = DEFAULT_PREFERENCES) => ({ userId: id, email: `${id}@example.com`, preferences: prefs });
-const project = { name: 'Suitcase', slug: 'suitcase', members: [member('ann'), member('bob', { feedback: false, replies: true })] };
+const project = { name: 'Suitcase', slug: 'suitcase', members: [member('ann'), member('bob', { feedback: false, replies: true, usage: true })] };
 const account = { owner: member('ann'), projectSlug: 'suitcase' };
 
 function recordingLog() {
