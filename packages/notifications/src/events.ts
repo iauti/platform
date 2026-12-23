@@ -5,7 +5,7 @@
 
 export type DomainEvent =
   | { type: 'feedback.received'; projectId: string; reportId: string; kind: string }
-  | { type: 'thread.replied'; projectId: string; reportId: string }
+  | { type: 'thread.replied'; projectId: string; reportId: string; /** The reply's id: one mail per reply (dedupe). */ messageId?: string }
   | { type: 'billing.plan_changed'; accountId: string; fromPlan: string; toPlan: string }
   | { type: 'billing.payment_failed'; accountId: string }
   | { type: 'usage.near_limit'; accountId: string; used: number; limit: number; level: 'near' | 'over'; planName: string };

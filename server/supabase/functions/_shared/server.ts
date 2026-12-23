@@ -3,7 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import type { RpcClient } from './billing/index.ts';
 import { brevoTransport, createMailer } from './mail/index.ts';
-import { createNotifier, emailChannel, rpcDirectory, type Notifier } from './notifications/index.ts';
+import { createNotifier, emailChannel, rpcDirectory, rpcMailLedger, type Notifier } from './notifications/index.ts';
 
 export const env = (name: string): string => Deno.env.get(name) ?? '';
 
@@ -15,7 +15,8 @@ export const DASHBOARD_URL = env('DASHBOARD_URL') || 'https://platform.iautilabs
 
 /**
  * The notifier over Brevo. Without BREVO_API_KEY (local runs, self-hosting without mail) it has
- * no email channel: events are decided and counted, nothing is sent.
+ * no email channel: events are decided and counted, nothing is sent. Every mail claims its key in
+ * ops.mail_log first (ops_api.mail_claim), so racing triggers send it once.
  */
 export function notifierFor(api: RpcClient): Notifier {
   const apiKey = env('BREVO_API_KEY');
@@ -23,6 +24,7 @@ export function notifierFor(api: RpcClient): Notifier {
     directory: rpcDirectory(api),
     channels: apiKey ? [emailChannel(createMailer({ transport: brevoTransport({ apiKey }) }))] : [],
     dashboardUrl: DASHBOARD_URL,
+    ledger: rpcMailLedger(api),
   });
 }
 

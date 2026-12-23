@@ -2,11 +2,15 @@
  * The notifier: look up the audience, decide, deliver. It never throws and never blocks the
  * caller's work: API routes call `dispatch` after their write succeeded and answer at once.
  * Logs carry the event type, channel and counts only: no addresses, no content, no keys.
+ * With a ledger, each delivery claims its key first (ledger.ts): a mail already sent (or being
+ * sent by a racing trigger) is skipped, a failed send is released for the next try. If the ledger
+ * itself fails the mail is sent anyway: a duplicate is better than a missed billing mail.
  */
 import type { Mailer } from '@iauti/platform-mail';
 import { decide, type ChannelId, type Delivery } from './decide';
 import type { Directory } from './directory';
 import type { DomainEvent } from './events';
+import { deliveryKey, type MailLedger } from './ledger';
 
 export interface Channel {
   id: ChannelId;
@@ -50,11 +54,15 @@ export function createNotifier({
   channels,
   dashboardUrl,
   log = consoleLog,
+  ledger,
+  now = () => new Date(),
 }: {
   directory: Directory;
   channels: Channel[];
   dashboardUrl: string;
   log?: NotifyLog;
+  ledger?: MailLedger;
+  now?: () => Date;
 }): Notifier {
   const byId = new Map(channels.map((c) => [c.id, c]));
   return {
@@ -77,12 +85,26 @@ export function createNotifier({
             result.skipped++;
             return;
           }
+          const key = ledger ? deliveryKey(event, d, now()) : null;
+          let claimed = false;
+          if (ledger && key) {
+            try {
+              if (!(await ledger.claim(key, d.message.template))) {
+                result.skipped++;
+                return;
+              }
+              claimed = true;
+            } catch (err) {
+              log.error('notify.ledger', { type: event.type, error: (err as { code?: string }).code ?? (err as Error)?.name ?? 'error' });
+            }
+          }
           try {
             await channel.deliver(d);
             result.delivered++;
           } catch (err) {
             result.failed++;
             log.error('notify.deliver', { type: event.type, channel: d.channel, error: (err as { code?: string }).code ?? (err as Error)?.name ?? 'error' });
+            if (claimed && key) await ledger!.release(key).catch(() => undefined);
           }
         }),
       );

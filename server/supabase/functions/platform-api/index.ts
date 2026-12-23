@@ -228,8 +228,8 @@ async function route(req: Request): Promise<Response> {
       if (typeof body.body !== 'string' || !body.body.trim()) return fail(400, 'body');
       if (body.body.length > MAX_MESSAGE) return fail(413, `body is longer than ${MAX_MESSAGE} characters`);
       await rateLimit(req, 'reply', key, { token });
-      const on = await rpc<{ project_id: string; report_id: string }>('thread_reply_v2', { p_key: key, p_token: token, p_body: body.body });
-      dispatch(notifier, { type: 'thread.replied', projectId: on.project_id, reportId: on.report_id }, waitUntil);
+      const on = await rpc<{ project_id: string; report_id: string; message_id?: string }>('thread_reply_v2', { p_key: key, p_token: token, p_body: body.body });
+      dispatch(notifier, { type: 'thread.replied', projectId: on.project_id, reportId: on.report_id, messageId: on.message_id }, waitUntil);
       return empty(204);
     }
   }
