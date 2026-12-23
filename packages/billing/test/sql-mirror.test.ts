@@ -56,3 +56,16 @@ describe('ops.plan_history_days mirrors the catalogue', () => {
     expect(Number(history.match(/else (\d+)/)?.[1])).toBe(PLANS[DEFAULT_PLAN].limits.historyDays);
   });
 });
+
+describe('ops.plan_team_members mirrors the catalogue', () => {
+  const team = sqlBody('ops.plan_team_members');
+  it.each(PLAN_IDS)('%s', (id) => {
+    const explicit = team.match(new RegExp(`when '${id}' then (true|false)`));
+    const fallback = team.match(/else (true|false)/);
+    const value = explicit?.[1] ?? (id === DEFAULT_PLAN ? fallback?.[1] : undefined);
+    expect(value === 'true').toBe(PLANS[id].limits.teamMembers);
+  });
+  it('anything unknown is the default plan’s', () => {
+    expect(team.match(/else (true|false)/)?.[1] === 'true').toBe(PLANS[DEFAULT_PLAN].limits.teamMembers);
+  });
+});
