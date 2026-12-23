@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Button, ButtonLink, Card, CardBody, ErrorNote, Logo, Notice, hintClass } from '@/components/ui';
+import { LegalLinks } from '@/components/legal-links';
 import { dateTime } from '@/lib/format';
 import { supabaseServer } from '@/lib/supabase/server';
 import { maskEmail } from '@/lib/team';
@@ -72,6 +73,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
           )}
         </CardBody>
       </Card>
+      <LegalLinks />
     </div>
   );
 }

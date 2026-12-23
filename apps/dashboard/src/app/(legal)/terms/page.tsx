@@ -1,0 +1,112 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Todo } from '@/components/legal-todo';
+import { COMPANY, LEGAL_UPDATED } from '@/lib/legal';
+
+export const metadata: Metadata = { title: 'Terms', robots: { index: true } };
+
+export default function Terms() {
+  return (
+    <>
+      <h1>Terms of service</h1>
+      <p>Last updated {LEGAL_UPDATED}.</p>
+      <p>
+        These terms are the agreement between you and {COMPANY.name} (&quot;we&quot;, see the <Link href="/imprint">imprint</Link>) for using IAUTI
+        Platform: the dashboard at platform.iautilabs.com, its API and the SDKs your apps use with it. By signing in you accept them. If you use
+        the platform for a company, you accept them for that company.
+      </p>
+
+      <h2>1. The service</h2>
+      <p>
+        IAUTI Platform is software as a service for app developers: update rules your apps read on launch, version and install statistics, and an
+        inbox for feedback from your users. We may improve and change it; we tell you in advance by email about changes that take features away
+        from a paid plan.
+      </p>
+
+      <h2>2. Your account</h2>
+      <ul>
+        <li>You sign in with a link sent to your email address. Keep access to that address safe: whoever can read it can sign in.</li>
+        <li>You are responsible for what happens in your account and in the projects you own, including the members you invite.</li>
+        <li>
+          You must be at least 18 and use the platform for your business or profession, not as a consumer.{' '}
+          <Todo>confirm business customers only; if consumers may buy Pro, add the 14-day right of withdrawal</Todo>
+        </li>
+      </ul>
+
+      <h2>3. Plans and prices</h2>
+      <ul>
+        <li>
+          <b>Free</b>: one app, 1,000 monthly active installs, 30 days of history, no team members, no screenshots with feedback. No payment.
+        </li>
+        <li>
+          <b>Pro</b>: €19 per month or €190 per year, VAT included. Unlimited apps, 25,000 monthly active installs, 365 days of history, team
+          members and screenshots with feedback.
+        </li>
+        <li>
+          Install limits are soft: we keep accepting your apps&apos; data above them and tell you by email when you reach 80% and 100% of your
+          plan&apos;s limit. If you stay well above the limit for several months, we may ask you to move to a larger plan.
+        </li>
+      </ul>
+
+      <h2>4. Payment, renewal and cancellation</h2>
+      <ul>
+        <li>Pro is paid in advance through Stripe, our payment provider, for each month or year, and renews automatically until you cancel.</li>
+        <li>
+          You can cancel at any time in the dashboard (Billing → Manage billing). Pro stays on until the end of the period you paid for, then the
+          account moves to Free. Paid periods are not refunded, unless the law requires it.
+        </li>
+        <li>If a payment fails, Stripe retries for some days. If it keeps failing, the subscription ends and the account moves to Free.</li>
+        <li>Price changes apply from your next period, and we tell you at least 30 days before by email; you can cancel before they apply.</li>
+        <li>Moving to Free deletes no data; the Free limits apply again, for example 30 days of history and no team members.</li>
+      </ul>
+
+      <h2>5. Your data and your users&apos; data</h2>
+      <ul>
+        <li>What your apps and team send to the platform stays yours. We use it only to run the service for you.</li>
+        <li>
+          For data about your app&apos;s users (installs, feedback, replies), you are the controller and we process it on your behalf, as described
+          in our <Link href="/privacy">privacy policy</Link>. You make sure you may send it to us and tell your users about it.{' '}
+          <Todo>link a data processing agreement (Art. 28 GDPR) for customers who need one signed</Todo>
+        </li>
+      </ul>
+
+      <h2>6. Fair use</h2>
+      <p>
+        Do not use the platform for anything unlawful, to send content you have no right to, or in a way that harms the service or other
+        customers (for example load far above your plan, or probing other accounts). We may suspend an account that does, after a warning
+        where that is reasonable.
+      </p>
+
+      <h2>7. Availability and liability</h2>
+      <ul>
+        <li>
+          We work to keep the platform available but do not promise uninterrupted service. Apps using the SDK keep working when the platform
+          cannot be reached: they use the last manifest they cached.
+        </li>
+        <li>
+          We are liable without limit for intent and gross negligence and for injury to life, body or health. For slight negligence we are liable
+          only for breach of an essential obligation, limited to the damage typical and foreseeable for this kind of contract, and at most the
+          fees you paid in the 12 months before the damage. Otherwise our liability is excluded.
+        </li>
+      </ul>
+
+      <h2>8. Ending the agreement</h2>
+      <p>
+        You can stop using the platform at any time; to have your account and its data deleted, write to{' '}
+        <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>. We can end a Free account with 30 days&apos; notice, and a Pro subscription at the
+        end of a paid period with 30 days&apos; notice, or at once for a serious breach of these terms.
+      </p>
+
+      <h2>9. Law and court</h2>
+      <p>
+        Austrian law applies, excluding its conflict-of-law rules and the UN Convention on Contracts for the International Sale of Goods. Courts
+        in <Todo>place of jurisdiction (e.g. Vienna)</Todo> have jurisdiction. <Todo>confirm Austrian law fits the contracting entity ({COMPANY.name}, Moldova)</Todo>
+      </p>
+
+      <h2>10. Contact</h2>
+      <p>
+        Questions about these terms: <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>.
+      </p>
+    </>
+  );
+}

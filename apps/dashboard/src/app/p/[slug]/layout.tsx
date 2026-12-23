@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LegalLinks } from '@/components/legal-links';
 import { Sidebar } from '@/components/sidebar';
 import { Notice, textLink } from '@/components/ui';
 import { accountFor } from '@/lib/account';
@@ -25,6 +26,7 @@ export default async function ProjectLayout({ children, params }: { children: Re
             </Notice>
           ) : null}
           {children}
+          <LegalLinks className="mt-12 border-t border-line pt-5" />
         </div>
       </main>
     </div>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { LegalLinks } from '@/components/legal-links';
 import { Logo } from '@/components/ui';
 import { LoginForm } from './login-form';
 
@@ -25,6 +26,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             {next?.startsWith('/invite/') ? 'Sign in with the address the invite was sent to. We email you a link, then you can accept.' : 'We email you a link. No password.'}
           </p>
           <LoginForm next={next ?? '/'} error={error ?? null} />
+          <p className="text-label text-muted">
+            By signing in you accept the <a href="/terms" className="underline underline-offset-2 hover:text-ink">terms</a> and the{' '}
+            <a href="/privacy" className="underline underline-offset-2 hover:text-ink">privacy policy</a>.
+          </p>
+          <LegalLinks className="mt-4" />
         </div>
       </main>
     </div>

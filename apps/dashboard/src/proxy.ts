@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { PUBLIC_LEGAL_PATHS } from '@/lib/legal';
 
 /** Refreshes the Supabase session cookie on every request and sends signed-out visitors to /login. */
 export async function proxy(request: NextRequest) {
@@ -20,7 +21,7 @@ export async function proxy(request: NextRequest) {
   );
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  const isPublic = path === '/login' || path.startsWith('/auth/');
+  const isPublic = path === '/login' || path.startsWith('/auth/') || PUBLIC_LEGAL_PATHS.includes(path);
   if (!data?.claims && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
