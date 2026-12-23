@@ -19,18 +19,17 @@ export type Database = {
           cancel_at_period_end: boolean
           created_at: string
           current_period_end: string | null
+          has_billing: boolean
           id: string
           owner_id: string
           plan: string
           price_lookup_key: string | null
-          stripe_customer_id: string | null
-          stripe_event_at: string | null
-          stripe_subscription_id: string | null
           subscription_status: string | null
           updated_at: string
         }
         ComputedFields: never
-        // Written by service_role only (the billing webhook); members read.
+        // Written by service_role only (the billing webhook); members read these columns (Stripe ids are
+        // not granted to authenticated; the owner's own come from my_account).
         Insert: { owner_id: string }
         Update: { plan?: string }
         Relationships: []

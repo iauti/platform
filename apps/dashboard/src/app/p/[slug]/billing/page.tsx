@@ -47,7 +47,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
                     </form>
                   </>
                 ) : null}
-                {account?.stripe_customer_id ? (
+                {account?.has_billing ? (
                   <form action={manageBilling}>
                     <input type="hidden" name="slug" value={slug} />
                     <Button type="submit" variant="secondary">Manage billing</Button>

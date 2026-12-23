@@ -3,9 +3,12 @@ import { cache } from 'react';
 import { entitlementsOf, usageFrom, type AccountRow } from './billing';
 import type { PlatformClient } from './supabase/server';
 
-const COLUMNS = 'id, owner_id, plan, subscription_status, current_period_end, cancel_at_period_end, stripe_customer_id, price_lookup_key';
+const COLUMNS = 'id, owner_id, plan, subscription_status, current_period_end, cancel_at_period_end, has_billing, price_lookup_key';
 
-/** The billing account that owns a project (RLS: members can read it), its entitlements and usage. */
+/**
+ * The billing account that owns a project (RLS: members can read it), its entitlements and usage.
+ * Members read the plan columns only; Stripe ids stay with the owner (`has_billing` says whether there is a customer).
+ */
 export const accountFor = cache(async (supabase: PlatformClient, accountId: string | null) => {
   if (!accountId) return { account: null, entitlements: entitlementsOf(null), usage: usageFrom(null) };
   const [accountRes, usageRes] = await Promise.all([

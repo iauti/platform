@@ -13,7 +13,8 @@ export interface AccountRow {
   subscription_status: string | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
-  stripe_customer_id: string | null;
+  /** The account has a Stripe customer: the owner can open the customer portal. */
+  has_billing: boolean;
   price_lookup_key: string | null;
 }
 
