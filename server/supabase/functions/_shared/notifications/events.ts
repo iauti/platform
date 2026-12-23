@@ -13,7 +13,7 @@ export type DomainEvent =
 
 export type EventType = DomainEvent['type'];
 
-/** What a member can switch on or off. Billing and usage mails always go to the account owner. */
+/** What a mail is about. Members switch feedback and replies; owners also usage. Billing always goes. */
 export type Topic = 'feedback' | 'replies' | 'billing' | 'usage';
 
 export const TOPIC_OF: Record<EventType, Topic> = {
@@ -29,10 +29,12 @@ export interface Preferences {
   feedback: boolean;
   /** An app user replied in a feedback thread. */
   replies: boolean;
+  /** The account's apps neared or reached the plan's monthly install limit (owners only). */
+  usage: boolean;
 }
 
-/** New members, and members without a saved row, get both. */
-export const DEFAULT_PREFERENCES: Preferences = { feedback: true, replies: true };
+/** New members, and members without a saved row, get everything. */
+export const DEFAULT_PREFERENCES: Preferences = { feedback: true, replies: true, usage: true };
 
 export const PREFERENCE_TOPICS = Object.keys(DEFAULT_PREFERENCES) as (keyof Preferences)[];
 
@@ -40,7 +42,11 @@ export const PREFERENCE_TOPICS = Object.keys(DEFAULT_PREFERENCES) as (keyof Pref
 export const PREFERENCE_LABELS: Record<keyof Preferences, { label: string; hint: string }> = {
   feedback: { label: 'New feedback', hint: 'A bug report, idea, question or praise arrives from the app.' },
   replies: { label: 'Replies from users', hint: 'Someone answers in a feedback thread.' },
+  usage: { label: 'Install limit warnings', hint: 'Your apps reach 80% or 100% of the plan\'s monthly active installs. At most one mail per step a month.' },
 };
+
+/** Topics only the account owner gets (the settings page shows them to owners only). */
+export const OWNER_TOPICS: readonly (keyof Preferences)[] = ['usage'];
 
 export function preferencesOf(saved: Partial<Record<keyof Preferences, unknown>> | null | undefined): Preferences {
   const out = { ...DEFAULT_PREFERENCES };

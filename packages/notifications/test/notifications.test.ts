@@ -41,8 +41,15 @@ describe('decide', () => {
     const changed = decide({ type: 'billing.plan_changed', accountId: 'a1', fromPlan: 'Free', toPlan: 'Pro' }, { account }, { dashboardUrl: DASH });
     expect(changed).toHaveLength(1);
     expect(changed[0]!.message.params).toEqual({ fromPlan: 'Free', toPlan: 'Pro', billingUrl: `${DASH}/p/suitcase/billing` });
-    const failed = decide({ type: 'billing.payment_failed', accountId: 'a1' }, { account: { owner: member('ann', { feedback: false, replies: false }), projectSlug: null } }, { dashboardUrl: DASH });
+    const failed = decide({ type: 'billing.payment_failed', accountId: 'a1' }, { account: { owner: member('ann', { feedback: false, replies: false, usage: false }), projectSlug: null } }, { dashboardUrl: DASH });
     expect(failed[0]!.message).toEqual({ template: 'payment-failed', params: { billingUrl: `${DASH}/` } });
+  });
+  it('usage warnings go to the owner unless they switched them off', () => {
+    const event = { type: 'usage.near_limit', accountId: 'a1', used: 1000, limit: 1000, level: 'over', planName: 'Free' } as const;
+    const on = decide(event, { account }, { dashboardUrl: DASH });
+    expect(on.map((x) => [x.topic, x.message.template])).toEqual([['usage', 'usage-near-limit']]);
+    const off = decide(event, { account: { owner: member('ann', { ...DEFAULT_PREFERENCES, usage: false }), projectSlug: 'suitcase' } }, { dashboardUrl: DASH });
+    expect(off).toEqual([]);
   });
   it('nobody to tell is no delivery', () => {
     expect(decide({ type: 'feedback.received', projectId: 'p', reportId: 'r', kind: 'bug' }, { project: null }, { dashboardUrl: DASH })).toEqual([]);
@@ -119,18 +126,18 @@ describe('billing outcomes → events', () => {
 
 describe('preferences and the rpc directory', () => {
   it('defaults on; saved values win', () => {
-    expect(preferencesOf(null)).toEqual({ feedback: true, replies: true });
-    expect(preferencesOf({ feedback: false, replies: null })).toEqual({ feedback: false, replies: true });
+    expect(preferencesOf(null)).toEqual({ feedback: true, replies: true, usage: true });
+    expect(preferencesOf({ feedback: false, replies: null })).toEqual({ feedback: false, replies: true, usage: true });
   });
   it('reads members and the account owner from ops_api', async () => {
     const dir = rpcDirectory({
       rpc: async (fn) =>
         fn === 'notification_project'
           ? { data: [{ project_name: 'Suitcase', project_slug: 'suitcase', user_id: 'u1', email: 'a@x.io', feedback: null, replies: false }, { project_name: 'Suitcase', project_slug: 'suitcase', user_id: 'u2', email: null }], error: null }
-          : { data: [{ owner_id: 'u1', email: 'a@x.io', project_slug: 'suitcase' }], error: null },
+          : { data: [{ owner_id: 'u1', email: 'a@x.io', project_slug: 'suitcase', usage: false }], error: null },
     });
-    expect(await dir.project('p')).toEqual({ name: 'Suitcase', slug: 'suitcase', members: [{ userId: 'u1', email: 'a@x.io', preferences: { feedback: true, replies: false } }] });
-    expect(await dir.account('a')).toMatchObject({ owner: { userId: 'u1' }, projectSlug: 'suitcase' });
+    expect(await dir.project('p')).toEqual({ name: 'Suitcase', slug: 'suitcase', members: [{ userId: 'u1', email: 'a@x.io', preferences: { feedback: true, replies: false, usage: true } }] });
+    expect(await dir.account('a')).toMatchObject({ owner: { userId: 'u1', preferences: { usage: false } }, projectSlug: 'suitcase' });
     const empty = rpcDirectory({ rpc: async () => ({ data: [], error: null }) });
     expect(await empty.project('p')).toBeNull();
     expect(await empty.account('a')).toBeNull();

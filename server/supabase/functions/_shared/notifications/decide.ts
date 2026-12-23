@@ -23,11 +23,10 @@ export interface Audience {
   account?: AccountAudience | null;
 }
 
-/** Channels a recipient gets a topic on. Member topics follow preferences; billing and usage always go. */
+/** Channels a recipient gets a topic on. Feedback, replies and usage follow preferences; billing always goes. */
 export function channelsFor(topic: Topic, recipient: Recipient): ChannelId[] {
-  if (topic === 'feedback') return recipient.preferences.feedback ? ['email'] : [];
-  if (topic === 'replies') return recipient.preferences.replies ? ['email'] : [];
-  return ['email'];
+  if (topic === 'billing') return ['email'];
+  return recipient.preferences[topic] ? ['email'] : [];
 }
 
 const link = (base: string, path: string) => new URL(path, base.endsWith('/') ? base : `${base}/`).toString();

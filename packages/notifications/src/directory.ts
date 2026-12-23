@@ -34,7 +34,7 @@ const rows = (data: unknown): Row[] => (Array.isArray(data) ? (data as Row[]) : 
 /**
  * `ops_api.notification_project(p_project)` → one row per member with an email:
  *   project_name, project_slug, user_id, email, feedback, replies (nullable: no saved row)
- * `ops_api.notification_account(p_account)` → owner_id, email, project_slug
+ * `ops_api.notification_account(p_account)` → owner_id, email, project_slug, usage (null: no row says off)
  */
 export function rpcDirectory(client: RpcClient): Directory {
   async function call(fn: string, args: Record<string, unknown>) {
@@ -59,7 +59,7 @@ export function rpcDirectory(client: RpcClient): Directory {
       const r = (await call('notification_account', { p_account: accountId }))[0];
       if (!r) return null;
       return {
-        owner: typeof r.email === 'string' && r.owner_id ? { userId: String(r.owner_id), email: r.email, preferences: preferencesOf(null) } : null,
+        owner: typeof r.email === 'string' && r.owner_id ? { userId: String(r.owner_id), email: r.email, preferences: preferencesOf({ usage: r.usage }) } : null,
         projectSlug: typeof r.project_slug === 'string' ? r.project_slug : null,
       };
     },
