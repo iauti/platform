@@ -16,6 +16,12 @@ export interface StripeConfig {
   apiBase?: string;
   /** Pins the API version of requests (events follow the endpoint's version). */
   apiVersion?: string;
+  /**
+   * The customer portal configuration (`bpc_…`) for portal sessions. Optional: without it Stripe
+   * uses the account's default configuration. Set it when the Stripe account serves other products
+   * too and this product's portal settings are a separate, non-default configuration.
+   */
+  portalConfiguration?: string;
 }
 
 type Params = Record<string, string | number | boolean | null | undefined>;
@@ -88,6 +94,7 @@ export function stripeProvider(config: StripeConfig): PaymentProvider {
       const session = await call<{ url?: string }>('POST', '/v1/billing_portal/sessions', {
         customer: r.customerId,
         return_url: r.returnUrl,
+        configuration: config.portalConfiguration || undefined,
       });
       if (!session.url) throw new ProviderError(502, 'no_url', 'Stripe returned a portal session without a url');
       return { url: session.url };

@@ -57,11 +57,27 @@ describe('stripe adapter', () => {
     await expect(stripe.createCheckout({ accountId: 'a', customerId: null, email: null, lookupKey: 'pro_yearly_eur', successUrl: 's', cancelUrl: 'c' })).rejects.toMatchObject({ code: 'price_not_found' });
   });
 
+  it('passes the portal configuration when one is set', async () => {
+    const calls: Call[] = [];
+    const stripe = stripeProvider({
+      secretKey: 'sk',
+      webhookSecret: 'w',
+      portalConfiguration: 'bpc_platform',
+      fetch: fakeFetch({ '/v1/billing_portal/sessions': { url: 'https://billing.stripe.com/p/2' } }, calls),
+    });
+    await stripe.createPortal({ customerId: 'cus_1', returnUrl: 'https://d/b' });
+    expect(Object.fromEntries(new URLSearchParams(calls[0]!.body))).toEqual({ customer: 'cus_1', return_url: 'https://d/b', configuration: 'bpc_platform' });
+    const blank = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', portalConfiguration: '', fetch: fakeFetch({ '/v1/billing_portal/sessions': { url: 'u' } }, calls) });
+    await blank.createPortal({ customerId: 'cus_1', returnUrl: 'https://d/b' });
+    expect(new URLSearchParams(calls[1]!.body).has('configuration')).toBe(false);
+  });
+
   it('creates a portal session; Stripe errors become ProviderError', async () => {
     const calls: Call[] = [];
     const stripe = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: fakeFetch({ '/v1/billing_portal/sessions': { url: 'https://billing.stripe.com/p/1' } }, calls) });
     expect(await stripe.createPortal({ customerId: 'cus_1', returnUrl: 'https://d/b' })).toEqual({ url: 'https://billing.stripe.com/p/1' });
     expect(new URLSearchParams(calls[0]!.body).get('customer')).toBe('cus_1');
+    expect(new URLSearchParams(calls[0]!.body).has('configuration')).toBe(false);
     const broken = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: fakeFetch({}, []) });
     await expect(broken.createPortal({ customerId: 'c', returnUrl: 'r' })).rejects.toBeInstanceOf(ProviderError);
     await expect(stripeProvider({ secretKey: '', webhookSecret: 'w' }).createPortal({ customerId: 'c', returnUrl: 'r' })).rejects.toMatchObject({ code: 'not_configured' });

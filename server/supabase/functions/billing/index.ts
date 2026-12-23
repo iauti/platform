@@ -10,7 +10,9 @@
 // All logic is in packages/billing (createBillingHandler), tested with fakes.
 //
 // Env: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, optional STRIPE_PRICE_PRO_MONTHLY /
-// STRIPE_PRICE_PRO_YEARLY (lookup keys, default pro_monthly_eur / pro_yearly_eur), DASHBOARD_URL,
+// STRIPE_PRICE_PRO_YEARLY (lookup keys, default pro_monthly_eur / pro_yearly_eur), optional
+// STRIPE_PORTAL_CONFIGURATION (`bpc_…`, the customer portal configuration; unset = the Stripe
+// account's default, set it when the account is shared with other products), DASHBOARD_URL,
 // BREVO_API_KEY (plan-changed and payment-failed mail). Never logs keys, emails or payloads.
 import { createBillingHandler, planOf, rpcBillingStore, stripeProvider, type RpcClient } from '../_shared/billing/index.ts';
 import { billingEvents } from '../_shared/notifications/index.ts';
@@ -21,7 +23,11 @@ const api = supabase.schema('ops_api') as unknown as RpcClient;
 const notifier = notifierFor(api);
 
 const handler = createBillingHandler({
-  provider: stripeProvider({ secretKey: env('STRIPE_SECRET_KEY'), webhookSecret: env('STRIPE_WEBHOOK_SECRET') }),
+  provider: stripeProvider({
+    secretKey: env('STRIPE_SECRET_KEY'),
+    webhookSecret: env('STRIPE_WEBHOOK_SECRET'),
+    portalConfiguration: env('STRIPE_PORTAL_CONFIGURATION') || undefined,
+  }),
   store: rpcBillingStore(api),
   dashboardUrl: DASHBOARD_URL,
   lookupKeyOverrides: {

@@ -33,6 +33,7 @@ Set with `supabase secrets set NAME=value --project-ref <ref>` (never committed)
 | `STRIPE_WEBHOOK_SECRET` | billing | the webhook endpoint's signing secret, `whsec_…` |
 | `STRIPE_PRICE_PRO_MONTHLY` | billing | optional: lookup key of the monthly Pro price (default `pro_monthly_eur`) |
 | `STRIPE_PRICE_PRO_YEARLY` | billing | optional: lookup key of the yearly Pro price (default `pro_yearly_eur`) |
+| `STRIPE_PORTAL_CONFIGURATION` | billing | optional: customer portal configuration id (`bpc_…`); unset uses the Stripe account's default |
 | `BREVO_API_KEY` | platform-api, billing | Brevo API key (`xkeysib-…`) for notification mail; without it nothing is sent |
 | `DASHBOARD_URL` | platform-api, billing | links in mail and Stripe return URLs (default `https://platform.iautilabs.com`) |
 | `RATE_LIMIT_SALT` | platform-api | optional salt for hashed client IPs (defaults to the service role key) |
