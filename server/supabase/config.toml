@@ -433,6 +433,10 @@ verify_jwt = false
 # Invites: the function verifies the owner's JWT itself, like billing.
 verify_jwt = false
 
+[functions.jobs]
+# Scheduled jobs: pg_cron calls it with a shared secret (x-cron-secret), not a JWT.
+verify_jwt = false
+
 [functions.appops-api]
 # Legacy name of platform-api (same code), kept for SDK builds from before the rename.
 verify_jwt = false
