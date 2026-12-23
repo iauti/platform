@@ -21,7 +21,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <main className="flex min-w-0 flex-1 items-start justify-center px-6 py-10 sm:px-10 lg:items-center lg:p-14">
         <div className="flex w-full max-w-[380px] flex-col gap-4">
           <h2 className="text-[28px] font-extrabold tracking-title text-ink">Sign in</h2>
-          <p className="text-body text-muted">We email you a link. No password.</p>
+          <p className="text-body text-muted">
+            {next?.startsWith('/invite/') ? 'Sign in with the address the invite was sent to. We email you a link, then you can accept.' : 'We email you a link. No password.'}
+          </p>
           <LoginForm next={next ?? '/'} error={error ?? null} />
         </div>
       </main>
