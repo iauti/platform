@@ -32,3 +32,27 @@ describe('ops.plan_app_limit mirrors the catalogue', () => {
     expect(check?.[2]?.split(',').map((s) => s.trim().replace(/'/g, '')).sort()).toEqual([...PLAN_IDS].sort());
   });
 });
+
+/** The newest migration body of `fn` (between its first pair of `$$`). */
+function sqlBody(fn: string): string {
+  const sql = readdirSync(dir)
+    .sort()
+    .map((f) => readFileSync(dir + f, 'utf8'))
+    .filter((s) => s.includes(`function ${fn}(`))
+    .at(-1);
+  if (!sql) throw new Error(`no migration defines ${fn}`);
+  return sql.slice(sql.indexOf(`function ${fn}(`)).split('$$')[1]!;
+}
+
+describe('ops.plan_history_days mirrors the catalogue', () => {
+  const history = sqlBody('ops.plan_history_days');
+  it.each(PLAN_IDS)('%s', (id) => {
+    const explicit = history.match(new RegExp(`when '${id}' then (\\d+)`));
+    const fallback = history.match(/else (\d+)/);
+    const value = explicit?.[1] ?? (id === DEFAULT_PLAN ? fallback?.[1] : undefined);
+    expect(Number(value)).toBe(PLANS[id].limits.historyDays);
+  });
+  it('anything unknown is the default plan’s window', () => {
+    expect(Number(history.match(/else (\d+)/)?.[1])).toBe(PLANS[DEFAULT_PLAN].limits.historyDays);
+  });
+});
