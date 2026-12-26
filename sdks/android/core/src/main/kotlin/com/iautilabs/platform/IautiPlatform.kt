@@ -112,11 +112,18 @@ public class IautiPlatform private constructor(
      * Tells the presence sink who this install is (after sign-in, when a push token arrives).
      * [userId] and [pushToken] replace the stored values when given; [traits] merge. Kept on the
      * device and sent with every check-in. Without a presence plugin it is only stored.
+     * [pushTokenType] says which service issued the token ([PushTokenType.FCM] for Firebase
+     * Messaging); left out, the server infers it.
      */
-    public suspend fun identify(userId: String? = null, traits: Map<String, Any?>? = null, pushToken: String? = null) {
+    public suspend fun identify(
+        userId: String? = null,
+        traits: Map<String, Any?>? = null,
+        pushToken: String? = null,
+        pushTokenType: PushTokenType? = null,
+    ) {
         presenceMutex.withLock {
             ensureIdentity()
-            val next = (identity ?: Identity()).merged(Identity(userId, traits, pushToken))
+            val next = (identity ?: Identity()).merged(Identity(userId, traits, pushToken, pushTokenType))
             identity = next
             guard("storage") { storage.set(key + "identity", next.toJsonObject().toString()) }
         }

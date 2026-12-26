@@ -23,20 +23,27 @@ import java.time.Instant
 public data class Identity(
     val userId: String? = null,
     val traits: Map<String, Any?>? = null,
-    /** The FCM / APNs token, so the dashboard can tell outdated installs to update. */
+    /** The FCM / APNs / Expo token, so the dashboard can remind outdated installs to update. */
     val pushToken: String? = null,
+    /** Which service issued [pushToken]. Left out, the server infers it (spec §13.1). */
+    val pushTokenType: PushTokenType? = null,
 ) {
-    /** [userId] and [pushToken] replace when given; [traits] merge. */
+    /**
+     * [userId] and [pushToken] replace when given; [traits] merge. A new [pushToken] brings its own
+     * type (none when not given): the old type described the old token.
+     */
     public fun merged(next: Identity): Identity = Identity(
         userId = next.userId ?: userId,
         traits = if (next.traits == null) traits else (traits ?: emptyMap()) + next.traits,
         pushToken = next.pushToken ?: pushToken,
+        pushTokenType = if (next.pushToken != null) next.pushTokenType else next.pushTokenType ?: pushTokenType,
     )
 
     internal fun toJsonObject(): JsonObject = buildJsonObject {
         userId?.let { put("userId", it) }
         traits?.let { t -> put("traits", JsonObject(t.mapValues { jsonOf(it.value) })) }
         pushToken?.let { put("pushToken", it) }
+        pushTokenType?.let { put("pushTokenType", it.wire) }
     }
 
     internal companion object {
@@ -44,6 +51,7 @@ public data class Identity(
             userId = (o["userId"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
             traits = (o["traits"] as? JsonObject)?.mapValues { valueOf(it.value) },
             pushToken = (o["pushToken"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
+            pushTokenType = PushTokenType.of((o["pushTokenType"] as? JsonPrimitive)?.takeIf { it.isString }?.content),
         )
 
         private fun valueOf(e: JsonElement): Any? = when {

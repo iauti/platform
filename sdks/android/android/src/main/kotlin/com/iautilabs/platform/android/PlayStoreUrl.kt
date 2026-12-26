@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.iautilabs.platform.UpdateNotification
 
 /** Links to an app's Google Play page, and a helper that opens the Play app when it is there. */
 public object PlayStoreUrl {
@@ -37,5 +38,16 @@ public object PlayStoreUrl {
             }
         }
         return false
+    }
+
+    /**
+     * For a tapped update reminder (spec §13): opens the store link it carries, or this app's Play
+     * page. [data] is the FCM message's data (or the launch intent's extras as strings). Returns
+     * false for any other notification, so your own handling can take it.
+     */
+    public fun openUpdateReminder(context: Context, data: Map<String, String?>): Boolean {
+        val update = UpdateNotification.fromData(data) ?: return false
+        open(context, update.storeUrl?.takeIf { it.startsWith("https:") || it.startsWith("market:") })
+        return true
     }
 }

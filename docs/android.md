@@ -123,7 +123,7 @@ start with `aop_` and still work). It ships inside the app like a Sentry DSN.
 // after sign-in
 platform.identify(userId = user.id, traits = mapOf("plan" to "pro"))
 // when the FCM token arrives
-platform.identify(pushToken = token)
+platform.identify(pushToken = token, pushTokenType = PushTokenType.FCM)
 // on sign-out: the install stays counted, anonymously
 platform.resetIdentity()
 ```
@@ -132,6 +132,18 @@ platform.resetIdentity()
 stored on the device and sent with every check-in. `platform.presenceSnapshot()` returns what
 the next check-in would send. In tests, `platform.awaitBackgroundCheckIn()` waits for the one
 `start()` sent.
+
+With a push token the dashboard can remind outdated installs to update (Push reminders). On a
+tap, `PlayStoreUrl.openUpdateReminder(context, data)` (`:android`) opens the store link the
+reminder carries and returns `false` for your own notifications; `UpdateNotification.fromData(data)`
+(`:core`) only reads it:
+
+```kotlin
+override fun onCreate(savedInstanceState: Bundle?) {
+    val extras = intent.extras?.let { b -> b.keySet().associateWith { b.getString(it) } } ?: emptyMap()
+    if (PlayStoreUrl.openUpdateReminder(this, extras)) return finish()
+}
+```
 
 Leave pieces out with `PlatformCloud(key, config = false)` (keep Firebase Remote Config for the
 manifest) or `presence = false`. Self-hosted: `PlatformCloud(key, host = "https://…/functions/v1/platform-api")`.

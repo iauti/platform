@@ -272,6 +272,33 @@ class ConformanceTest {
         }
     }
 
+    @TestFactory
+    fun pushNotification() = load("push.json").getValue("notification").jsonArray.map { it.jsonObject }.map { c ->
+        DynamicTest.dynamicTest(c.str("name")!!) {
+            val e = c["expect"] as? JsonObject
+            val expected = e?.let { UpdateNotification(target = it.str("target"), storeUrl = it.str("storeUrl")) }
+            assertEquals(expected, UpdateNotification.parse(c.getValue("payload").toString()))
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    fun updateReminderFromFcmData() {
+        val data = mapOf("iauti" to """{"type":"update","target":"2.0.0","storeUrl":"market://details?id=a.b"}""", "other" to "x")
+        assertEquals(UpdateNotification("2.0.0", "market://details?id=a.b"), UpdateNotification.fromData(data))
+        assertNull(UpdateNotification.fromData(mapOf("screen" to "inbox")))
+        assertEquals(PushTokenType.EXPO, PushTokenType.of("expo"))
+        assertNull(PushTokenType.of("hms"))
+    }
+
+    @org.junit.jupiter.api.Test
+    fun aNewPushTokenBringsItsOwnType() {
+        val a = Identity(pushToken = "ExponentPushToken[a]", pushTokenType = PushTokenType.EXPO)
+        assertEquals(PushTokenType.EXPO, a.merged(Identity(userId = "u1")).pushTokenType)
+        val b = a.merged(Identity(pushToken = "f0"))
+        assertEquals("f0", b.pushToken)
+        assertNull(b.pushTokenType)
+    }
+
     @org.junit.jupiter.api.Test
     fun formattedTextReadsAsPlainText() {
         assertEquals("Hi there\n\n• a\n• b\n\n2. c", textToPlain(parseText("**Hi** [there](https://x.y)\n\n- a\n- b\n\n2. c")))

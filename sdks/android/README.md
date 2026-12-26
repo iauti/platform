@@ -11,3 +11,6 @@ Docs: [docs/android.md](../../docs/android.md). Contract: [spec/README.md](../..
 ```
 
 Needs JDK 17 and, for the Android modules, an Android SDK (`local.properties` with `sdk.dir`).
+
+Update reminders by push: `identify(pushToken = token, pushTokenType = PushTokenType.FCM)`, and
+`PlayStoreUrl.openUpdateReminder(context, data)` on a tap (see [docs/android.md](../../docs/android.md)).
