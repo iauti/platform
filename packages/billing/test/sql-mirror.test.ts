@@ -69,3 +69,16 @@ describe('ops.plan_team_members mirrors the catalogue', () => {
     expect(team.match(/else (true|false)/)?.[1] === 'true').toBe(PLANS[DEFAULT_PLAN].limits.teamMembers);
   });
 });
+
+describe('ops.plan_cloud_push mirrors the catalogue', () => {
+  const push = sqlBody('ops.plan_cloud_push');
+  it.each(PLAN_IDS)('%s', (id) => {
+    const explicit = push.match(new RegExp(`when '${id}' then (true|false)`));
+    const fallback = push.match(/else (true|false)/);
+    const value = explicit?.[1] ?? (id === DEFAULT_PLAN ? fallback?.[1] : undefined);
+    expect(value === 'true').toBe(PLANS[id].limits.cloudPush);
+  });
+  it('anything unknown is the default plan’s', () => {
+    expect(push.match(/else (true|false)/)?.[1] === 'true').toBe(PLANS[DEFAULT_PLAN].limits.cloudPush);
+  });
+});
