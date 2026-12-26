@@ -141,9 +141,14 @@ export interface Identity {
   userId?: string;
   /** Short, flat values: plan, cohort, email if your privacy policy covers it. */
   traits?: Record<string, string | number | boolean | null>;
-  /** APNs / FCM token, so the dashboard can tell outdated installs to update. */
+  /** APNs / FCM / Expo token, so the dashboard can remind outdated installs to update. */
   pushToken?: string;
+  /** Which service issued `pushToken`. Optional: the server infers it (spec §13.1). */
+  pushTokenType?: PushTokenType;
 }
+
+/** The push service a token belongs to (spec §13.1). */
+export type PushTokenType = 'apns' | 'fcm' | 'expo';
 
 /** A check-in: what this install runs, so the dashboard can count installs per version. */
 export interface PresenceSnapshot {

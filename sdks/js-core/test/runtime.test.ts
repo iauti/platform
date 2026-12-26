@@ -474,6 +474,18 @@ describe('presence', () => {
     expect(p.sent.at(-1)?.identity).toBeUndefined();
   });
 
+  it('identify keeps the push token type with its token, and drops it with a new token', async () => {
+    const p = presence();
+    const ops = base().use(p.plugin);
+    await ops.start();
+    await ops.identify({ pushToken: 'ExponentPushToken[a]', pushTokenType: 'expo' });
+    expect(p.sent.at(-1)?.identity).toEqual({ pushToken: 'ExponentPushToken[a]', pushTokenType: 'expo' });
+    await ops.identify({ userId: 'u1' });
+    expect(p.sent.at(-1)?.identity).toEqual({ userId: 'u1', pushToken: 'ExponentPushToken[a]', pushTokenType: 'expo' });
+    await ops.identify({ pushToken: 'f0' });
+    expect(p.sent.at(-1)?.identity).toEqual({ userId: 'u1', pushToken: 'f0' });
+  });
+
   it('a failed check-in is retried next time and never throws', async () => {
     const p = presence();
     p.setFail(true);

@@ -30,6 +30,20 @@ await ops.start();         // never blocks longer than 1.5 s, never throws on ne
 ops.updates.get();         // { outcome: 'none' | 'notice' | 'recommended' | 'required' | 'block', … }
 ```
 
+## Update reminders by push
+
+Send the device's push token with its type, so the dashboard can remind outdated installs to
+update (spec §13). A tap on the reminder carries the store link:
+
+```ts
+import { openUpdateFromNotification, updateFromNotification } from '@iauti/platform';
+
+await ops.identify({ pushToken, pushTokenType: 'fcm' }); // 'apns' | 'fcm' | 'expo'; inferred when left out
+
+updateFromNotification(payload);                          // { target?, storeUrl? } or null
+await openUpdateFromNotification(payload, (url) => window.open(url), myStorePage);
+```
+
 ## Docs
 
 - [Concepts](https://github.com/iauti/platform/blob/main/docs/concepts.md): manifest, modules, plugins, outcomes, privacy

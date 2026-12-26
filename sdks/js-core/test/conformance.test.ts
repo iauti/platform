@@ -19,6 +19,8 @@ import {
   presenceSnapshot,
   presenceKey,
   checkInDue,
+  updateFromNotification,
+  openUpdateFromNotification,
 } from '../src';
 
 const dir = join(import.meta.dirname, '../../../spec/conformance');
@@ -131,4 +133,18 @@ describe('presence due', () => {
       const last = c.previous ? { key: presenceKey(c.previous), at: now - c.elapsedSeconds * 1000 } : null;
       expect(checkInDue(last, presenceKey(c.current), now, c.intervalSeconds * 1000, c.force)).toBe(c.expect);
     });
+});
+
+describe('push notifications', () => {
+  for (const c of load('push.json').notification)
+    it(c.name, () => expect(updateFromNotification(c.payload)).toEqual(c.expect));
+  it('a tap opens the store link, or the fallback', async () => {
+    const opened: string[] = [];
+    const open = (url: string) => void opened.push(url);
+    expect(await openUpdateFromNotification({ iauti: { type: 'update', storeUrl: 'https://s/1' } }, open)).toBe(true);
+    expect(await openUpdateFromNotification({ iauti: { type: 'update' } }, open, 'https://s/fallback')).toBe(true);
+    expect(await openUpdateFromNotification({ iauti: { type: 'update' } }, open)).toBe(true);
+    expect(await openUpdateFromNotification({ other: 1 }, open, 'https://s/fallback')).toBe(false);
+    expect(opened).toEqual(['https://s/1', 'https://s/fallback']);
+  });
 });

@@ -46,6 +46,25 @@ Backends are plugins: [`@iauti/platform-cloud`](https://www.npmjs.com/package/@i
 [`@iauti/platform-firebase`](https://www.npmjs.com/package/@iauti/platform-firebase),
 [`@iauti/platform-sentry`](https://www.npmjs.com/package/@iauti/platform-sentry).
 
+## Update reminders by push
+
+Pass the push token (and, when you know it, its type) to `identify`. The dashboard can then remind
+outdated installs to update; on a tap, hand the payload to `openStoreFromNotification`:
+
+```ts
+import { openStoreFromNotification } from '@iauti/platform-react-native';
+
+await ops.identify({ pushToken, pushTokenType: 'expo' }); // or 'apns' / 'fcm'
+
+// expo-notifications
+Notifications.addNotificationResponseReceivedListener((r) =>
+  openStoreFromNotification(r.notification.request.content.data, myStorePage));
+// React Native Firebase
+messaging().onNotificationOpenedApp((m) => openStoreFromNotification(m, myStorePage));
+```
+
+It returns `false` for any other notification, so your own handler can take it.
+
 ## Docs
 
 [React Native and Expo guide](https://github.com/iauti/platform/blob/main/docs/react-native.md) · [Concepts](https://github.com/iauti/platform/blob/main/docs/concepts.md) ·

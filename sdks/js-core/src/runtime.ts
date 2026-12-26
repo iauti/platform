@@ -522,6 +522,8 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
         ...next,
         ...(identity?.traits || next.traits ? { traits: { ...identity?.traits, ...next.traits } } : {}),
       };
+      // A new token without its type: the old type described the old token.
+      if (next.pushToken !== undefined && next.pushTokenType === undefined) delete merged.pushTokenType;
       identity = merged;
       await storage.set('identity', merged);
       if (info) await checkIn({ force: true });
