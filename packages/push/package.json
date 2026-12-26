@@ -5,6 +5,7 @@
   "description": "IAUTI Platform update reminders by push: token types, messages and payload (pure), credential encryption and JWT signing over WebCrypto, the APNs, FCM, Expo, webhook and OneSignal senders over fetch, the send loop, the HTTP handler the `push` edge function runs, and fakes.",
   "license": "MIT",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json"

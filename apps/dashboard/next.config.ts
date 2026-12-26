@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   // Types are checked by `pnpm typecheck` (tsc) instead.
   typescript: { ignoreBuildErrors: true },
   // The theme and the server modules ship TypeScript source (no build step).
-  transpilePackages: ['@iauti/platform-theme', '@iauti/platform-billing', '@iauti/platform-notifications', '@iauti/platform-mail', '@iauti/platform-team'],
+  transpilePackages: ['@iauti/platform-theme', '@iauti/platform-billing', '@iauti/platform-notifications', '@iauti/platform-mail', '@iauti/platform-team', '@iauti/platform-push'],
 };
 
 export default nextConfig;

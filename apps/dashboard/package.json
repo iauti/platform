@@ -16,6 +16,7 @@
     "@iauti/platform-billing": "workspace:*",
     "@iauti/platform-editor": "workspace:*",
     "@iauti/platform-notifications": "workspace:*",
+    "@iauti/platform-push": "workspace:*",
     "@iauti/platform-team": "workspace:*",
     "@iauti/platform-theme": "workspace:*",
     "@supabase/ssr": "catalog:",

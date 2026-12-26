@@ -90,6 +90,7 @@ export type Database = {
           platform: string
           project_id: string
           push_token: string | null
+          push_token_type: string | null
           region: string | null
           sessions: number
           traits: NonNullable<Json>
@@ -111,6 +112,7 @@ export type Database = {
           platform: string
           project_id: string
           push_token?: string | null
+          push_token_type?: string | null
           region?: string | null
           sessions?: number
           traits?: NonNullable<Json>
@@ -131,6 +133,7 @@ export type Database = {
           platform?: string
           project_id?: string
           push_token?: string | null
+          push_token_type?: string | null
           region?: string | null
           sessions?: number
           traits?: NonNullable<Json>
@@ -315,6 +318,45 @@ export type Database = {
         }
         Relationships: []
       }
+      push_sends: {
+        Row: {
+          audience: Json
+          capped: number
+          claimed: number
+          created_at: string
+          created_by: string | null
+          error: string | null
+          failed: number
+          finished_at: string | null
+          id: string
+          invalid: number
+          kind: string
+          matched: number
+          message: Json
+          platform: string
+          project_id: string
+          sent: number
+          status: string
+          via: string
+        }
+        ComputedFields: never
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      push_settings: {
+        Row: {
+          auto_below_minimum_days: number | null
+          auto_new_version_days: number | null
+          project_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       reports: {
         Row: {
           attachments: NonNullable<Json>
@@ -422,6 +464,10 @@ export type Database = {
         }[]
       }
       is_admin: { Args: never; Returns: boolean }
+      push_overview: { Args: { p_project: string }; Returns: Json }
+      push_audience_count: { Args: { p_project: string; p_audience: Json; p_via?: string }; Returns: Json }
+      push_save_settings: { Args: { p_project: string; p_new_version_days: number | null; p_below_minimum_days: number | null }; Returns: undefined }
+      push_remove_provider: { Args: { p_project: string; p_provider: string }; Returns: undefined }
       is_owner: { Args: { p_project: string }; Returns: boolean }
       invite_preview: {
         Args: { p_token: string }
