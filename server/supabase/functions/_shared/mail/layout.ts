@@ -14,6 +14,8 @@ export interface Block {
   /** Paragraphs of plain text (escaped). */
   paragraphs: string[];
   action?: { label: string; url: string };
+  /** A one-time code shown large above the action (sign-in mail). */
+  code?: string;
   /** A highlighted note (warnings). */
   note?: string;
   /** Why this mail came and how to stop it. */
@@ -25,6 +27,9 @@ export function renderHtml(title: string, b: Block): string {
   const p = (t: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:${c['body-2']}">${escapeHtml(t)}</p>`;
   const action = b.action
     ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 24px"><tr><td style="border-radius:999px;background:${c.accent}"><a href="${escapeHtml(safeUrl(b.action.url))}" style="display:inline-block;padding:12px 24px;font-size:15px;font-weight:700;color:${c['on-accent']};text-decoration:none;border-radius:999px">${escapeHtml(b.action.label)}</a></td></tr></table>`
+    : '';
+  const code = b.code
+    ? `<p style="margin:0 0 24px;padding:16px;border-radius:12px;background:${c.ground};border:1px solid ${c.line};text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;line-height:40px;font-weight:800;letter-spacing:8px;color:${c.ink}">${escapeHtml(b.code)}</p>`
     : '';
   const note = b.note ? `<p style="margin:0 0 16px;padding:12px 16px;border-radius:12px;background:${c['warn-bg']};color:${c['warn-fg']};font-size:14px;line-height:22px">${escapeHtml(b.note)}</p>` : '';
   const footerLink = b.footerLink ? ` <a href="${escapeHtml(safeUrl(b.footerLink.url))}" style="color:${c['accent-text']}">${escapeHtml(b.footerLink.label)}</a>` : '';
@@ -38,7 +43,7 @@ export function renderHtml(title: string, b: Block): string {
 <tr><td style="background:${c.surface};border:1px solid ${c.line};border-radius:20px;padding:32px">
 <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:800;color:${c.ink}">${escapeHtml(title)}</h1>
 ${b.paragraphs.map(p).join('\n')}
-${note}${action}${footer}
+${code}${note}${action}${footer}
 </td></tr>
 <tr><td style="padding:16px 4px 0;font-size:12px;color:${c.muted}">${escapeHtml(brand.product)} · iautilabs.com</td></tr>
 </table></td></tr></table>
@@ -47,6 +52,7 @@ ${note}${action}${footer}
 
 export function renderText(title: string, b: Block): string {
   const lines = [title, '', ...b.paragraphs.flatMap((t) => [t, ''])];
+  if (b.code) lines.push(b.code, '');
   if (b.note) lines.push(b.note, '');
   if (b.action) lines.push(`${b.action.label}: ${safeUrl(b.action.url)}`, '');
   if (b.footer) lines.push('--', b.footerLink ? `${b.footer} ${b.footerLink.label}: ${safeUrl(b.footerLink.url)}` : b.footer);

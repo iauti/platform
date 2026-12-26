@@ -249,7 +249,7 @@ sender_name = "IAUTI Platform"
 
 # Branded auth mail, generated from packages/mail (src/auth.ts): `pnpm --filter @iauti/platform-mail generate`.
 [auth.email.template.magic_link]
-subject = "Your IAUTI Platform sign-in link"
+subject = "{{ .Token }} is your IAUTI Platform sign-in code"
 content_path = "./supabase/templates/magic-link.html"
 
 [auth.email.template.invite]

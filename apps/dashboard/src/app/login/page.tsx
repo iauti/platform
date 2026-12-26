@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="flex w-full max-w-[380px] flex-col gap-4">
           <h2 className="text-[28px] font-extrabold tracking-title text-ink">Sign in</h2>
           <p className="text-body text-muted">
-            {next?.startsWith('/invite/') ? 'Sign in with the address the invite was sent to. We email you a link, then you can accept.' : 'We email you a link. No password.'}
+            {next?.startsWith('/invite/') ? 'Sign in with the address the invite was sent to. We email you a code, then you can accept.' : 'We email you a code. No password.'}
           </p>
           <LoginForm next={next ?? '/'} error={error ?? null} />
           <p className="text-label text-muted">

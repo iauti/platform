@@ -10,8 +10,16 @@ describe('Supabase Auth mail templates (server/supabase/templates)', () => {
 
   it.each(authTemplates.map((t) => [t.file, t] as const))('%s is current (pnpm --filter @iauti/platform-mail generate)', (_, t) => {
     expect(readFileSync(new URL(t.file, dir), 'utf8')).toBe(t.html);
-    expect(t.html).toContain('href="{{ .ConfirmationURL }}"');
+    expect(t.html).toContain(`href="${t.link}"`);
     expect(t.html).not.toContain('confirmation.invalid');
+  });
+
+  it('the sign-in mail shows the code and links to /auth/confirm with the hashed token', () => {
+    const t = authTemplates.find((x) => x.file === 'magic-link.html')!;
+    expect(t.subject).toContain('{{ .Token }}');
+    expect(t.html).toContain('>{{ .Token }}</p>');
+    expect(t.html).toContain('href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email"');
+    expect(t.html).not.toContain('ConfirmationURL');
   });
 
   it('config.toml points at them with the same subjects', () => {

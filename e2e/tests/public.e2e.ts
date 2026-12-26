@@ -6,7 +6,7 @@ describe('signed out', { tags: ['public'] }, () => {
     await expect(browser).toHaveTitle(/Sign in/);
     await expect(screen.getByRole('heading', 'Sign in')).toBeVisible();
     await expect(screen.getByLabel('Email')).toBeVisible();
-    await expect(screen.getByRole('button', 'Email me a sign-in link')).toBeEnabled();
+    await expect(screen.getByRole('button', 'Email me a sign-in code')).toBeEnabled();
   });
 
   test('a project page redirects to /login with next', async ({ app, browser, screen }) => {
@@ -18,6 +18,6 @@ describe('signed out', { tags: ['public'] }, () => {
   test('a bad magic link lands on /login with the error', async ({ app, browser, screen }) => {
     await app.open('/auth/callback?token_hash=0000000000000000000000000000000000000000000000000000000000&type=magiclink');
     await expect(browser).toHaveURL(/\/login\?error=/);
-    await expect(screen.getByRole('button', 'Email me a sign-in link')).toBeVisible();
+    await expect(screen.getByRole('button', 'Email me a sign-in code')).toBeVisible();
   });
 });

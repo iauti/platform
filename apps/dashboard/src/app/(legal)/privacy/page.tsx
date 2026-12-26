@@ -79,7 +79,7 @@ export default function Privacy() {
           <b>Stripe</b> (payments, invoices, the customer portal). Stripe is a controller for some payment data under its own privacy policy.
         </li>
         <li>
-          <b>Brevo</b> (sending email: sign-in links, invites, notifications), in the EU.
+          <b>Brevo</b> (sending email: sign-in codes and links, invites, notifications), in the EU.
         </li>
         <li>
           <b>Apple</b> (Apple Push Notification service), <b>Google</b> (Firebase Cloud Messaging) and <b>Expo</b> (Expo push service): only

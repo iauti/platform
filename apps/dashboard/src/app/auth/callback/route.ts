@@ -4,28 +4,43 @@ import { supabaseServer } from '@/lib/supabase/server';
 
 const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/');
 
-/**
- * The magic link lands here. Supports both shapes Supabase can send:
- * `?code=` (PKCE, the default email template) and `?token_hash=&type=` (custom template).
- */
-export async function GET(request: NextRequest) {
-  const url = request.nextUrl;
-  const next = safeNext(url.searchParams.get('next'));
-  const code = url.searchParams.get('code');
-  const tokenHash = url.searchParams.get('token_hash');
-  const type = url.searchParams.get('type') as EmailOtpType | null;
+const finish = async (origin: string, params: { get(name: string): unknown }, status?: number) => {
+  const read = (name: string) => {
+    const v = params.get(name);
+    return typeof v === 'string' && v ? v : null;
+  };
+  const next = safeNext(read('next'));
+  const code = read('code');
+  const tokenHash = read('token_hash');
+  const type = read('type') as EmailOtpType | null;
   const supabase = await supabaseServer();
 
   const { error } = code
     ? await supabase.auth.exchangeCodeForSession(code)
     : tokenHash && type
       ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
-      : { error: { message: url.searchParams.get('error_description') ?? 'The link is missing its code.' } };
+      : { error: { message: read('error_description') ?? 'The link is missing its code.' } };
 
   if (error) {
-    const to = new URL('/login', url.origin);
-    to.searchParams.set('error', error.message);
-    return NextResponse.redirect(to);
+    const to = new URL('/login', origin);
+    if (next !== '/') to.searchParams.set('next', next);
+    to.searchParams.set('error', /expired|invalid/i.test(error.message) ? 'That code or link has expired or was already used. Ask for a new one.' : error.message);
+    return NextResponse.redirect(to, status);
   }
-  return NextResponse.redirect(new URL(next, url.origin));
+  return NextResponse.redirect(new URL(next, origin), status);
+};
+
+/**
+ * Signs the browser in from a link. Supports the shapes Supabase can send: `?code=` (PKCE,
+ * only in the browser that asked) and `?token_hash=&type=` (any browser; the e2e sign-in and
+ * invites use it).
+ */
+export async function GET(request: NextRequest) {
+  return finish(request.nextUrl.origin, request.nextUrl.searchParams);
+}
+
+/** The /auth/confirm button: the sign-in mail's hashed token, posted as a form. */
+export async function POST(request: NextRequest) {
+  // 303 so the browser follows with a GET.
+  return finish(request.nextUrl.origin, await request.formData(), 303);
 }

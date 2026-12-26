@@ -232,8 +232,9 @@ export const platform = defineService({
       /** A fresh `e2e-<run>-<label>` slug. */
       slug: (label: string) => `${SLUG_PREFIX}${runId}-${label}`.slice(0, 63),
       /**
-       * The dashboard callback URL that signs the browser in as the e2e user: the hashed token of
-       * an admin-generated magic link, verified by the dashboard's /auth/callback (no email sent).
+       * The dashboard confirm URL that signs the browser in as the e2e user: the hashed token of
+       * an admin-generated magic link, as the sign-in mail links it (no email sent). Its Continue
+       * button posts to /auth/callback.
        * Single use, expires in an hour.
        */
       signInPath: async (next = '/') => {
@@ -244,7 +245,7 @@ export const platform = defineService({
         });
         if (error || !data.properties?.hashed_token) fail('generate a magic link', error);
         const q = new URLSearchParams({ token_hash: data.properties.hashed_token, type: 'magiclink', next });
-        return `/auth/callback?${q}`;
+        return `/auth/confirm?${q}`;
       },
       project: projectBySlug,
       /** Notifications off for the e2e member, so reports and replies send no mail. */
