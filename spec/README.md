@@ -291,7 +291,8 @@ outcome. Every SDK builds the same JSON (`spec/conformance/presence.json`):
   "sessions": 12,
   "firstSeenAt": "2026-11-01T08:00:00Z",
   "update": { "outcome": "recommended", "ruleId": "nudge-half", "target": "1.3.0" },  // without a manifest: left out
-  "identity": { "userId": "u_42", "traits": { "plan": "pro" }, "pushToken": "…" },    // only after identify
+  "identity": { "userId": "u_42", "traits": { "plan": "pro" },
+                "pushToken": "…", "pushTokenType": "apns" },                         // only after identify
   "at": "2026-12-22T10:00:00Z"
 }
 ```
@@ -304,3 +305,66 @@ and forced after `identify` and `resetIdentity`. A check-in is skipped when the 
 had the same key and is younger than the interval (default 12 h). The key is `app`, `update`
 and `identity` with object keys sorted; sessions and timestamps are not part of it. A failed
 check-in is not queued: the next start or refresh sends a fresh one.
+
+`identity.pushTokenType` is optional: `apns` (a hex APNs device token), `fcm` (a Firebase Cloud
+Messaging registration token) or `expo` (an `ExponentPushToken[…]`). Send it when the app knows
+which service issued the token; the server infers it otherwise (§13.1). `pushToken` and
+`pushTokenType` replace the stored values when given, like `userId`.
+
+## 13. Update reminders (push)
+
+The server can remind outdated installs to update, by push, from a token the app sent with
+`identify` (§12). Only update reminders go out this way (App Store Review Guideline 4.5.4: push is
+not for marketing): the audience is always outdated installs and the payload always says
+`type: "update"`. Checked by `conformance/push.json`.
+
+### 13.1 Token type
+
+```
+type = identity.pushTokenType, when it is apns | fcm | expo
+     else token starts with "ExponentPushToken["           → expo
+     else platform = ios and token is 64 hex characters     → apns
+     else platform = android                                → fcm
+     else unknown (the install is never sent a push)
+```
+
+### 13.2 Audience
+
+One platform at a time, and an install must match all of these:
+
+- it has a push token of a known type and was seen in the last **90 days**;
+- its version is not in the platform's `exempt` list;
+- it is outdated: its last update outcome is one the sender picked (`recommended`, `required`), or
+  its version is below a version the sender picked, which may not be above the platform's
+  `latest` (or `minimum` when there is no `latest`);
+- it was not sent a reminder in the last **7 days** (one reminder per install per week, kept by
+  the server in a ledger, whoever sends it).
+
+The dashboard shows the count before anything is sent.
+
+### 13.3 Message and payload
+
+Title and body per locale, defaulting to the platform's update `message` (§1). An install gets the
+text picked for its locale by §10's rule; `markdown` bodies are sent as plain text. Every push
+carries the same data, next to whatever the delivery service adds:
+
+```jsonc
+{ "iauti": { "type": "update", "target": "1.3.0", "storeUrl": "https://apps.apple.com/app/id6836793095" } }
+```
+
+`target` is the install's update target (or the platform's `latest`), `storeUrl` the platform's.
+Either may be missing. Where a service only carries string values (FCM `data`), `iauti` is the
+same object as a JSON string.
+
+### 13.4 Reading it in the app
+
+SDKs read a notification's payload with one function (`updateFromNotification`,
+`UpdateNotification.parse`):
+
+- look for `iauti` at the top of the payload, then under `data`;
+- a string is parsed as JSON; anything that is not an object, or whose `type` is not `update`, is
+  not an update reminder (`null`);
+- `storeUrl` is kept only for `https:`, `itms-apps:` and `market:` addresses; `target` only when it
+  is a string.
+
+On a tap, an app opens `storeUrl` (or its own store page when there is none).

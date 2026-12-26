@@ -1,0 +1,51 @@
+{
+  "tokenType": [
+    { "name": "explicit type wins", "token": "abc", "platform": "ios", "pushTokenType": "fcm", "expect": "fcm" },
+    { "name": "Expo token on iOS", "token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]", "platform": "ios", "expect": "expo" },
+    { "name": "Expo token on Android", "token": "ExponentPushToken[yyyyyyyyyyyyyyyyyyyyyy]", "platform": "android", "expect": "expo" },
+    { "name": "the app’s type wins over the prefix", "token": "ExponentPushToken[zzzzzzzzzzzzzzzzzzzzzz]", "platform": "ios", "pushTokenType": "apns", "expect": "apns" },
+    { "name": "iOS, 64 hex characters", "token": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90", "platform": "ios", "expect": "apns" },
+    { "name": "iOS, upper-case hex", "token": "A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C6D7E8F90", "platform": "ios", "expect": "apns" },
+    { "name": "iOS, not hex: unknown", "token": "cJ3k:APA91bHq-not-apns", "platform": "ios", "expect": null },
+    { "name": "Android: fcm", "token": "cJ3k:APA91bHq0a1b2c3d4e5f", "platform": "android", "expect": "fcm" },
+    { "name": "macOS hex: unknown (APNs for Mac is not inferred)", "token": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90", "platform": "macos", "expect": null },
+    { "name": "unknown type value is ignored", "token": "cJ3k:APA91bHq0a1b2c3d4e5f", "platform": "android", "pushTokenType": "hms", "expect": "fcm" },
+    { "name": "no token", "token": null, "platform": "ios", "pushTokenType": "apns", "expect": null },
+    { "name": "empty token", "token": "", "platform": "android", "expect": null }
+  ],
+  "notification": [
+    {
+      "name": "payload at the top (APNs userInfo, Expo data)",
+      "payload": { "aps": { "alert": { "title": "Update" } }, "iauti": { "type": "update", "target": "1.3.0", "storeUrl": "https://apps.apple.com/app/id1" } },
+      "expect": { "target": "1.3.0", "storeUrl": "https://apps.apple.com/app/id1" }
+    },
+    {
+      "name": "FCM data: the payload as a JSON string",
+      "payload": { "iauti": "{\"type\":\"update\",\"target\":\"2.0.0\",\"storeUrl\":\"https://play.google.com/store/apps/details?id=a.b\"}" },
+      "expect": { "target": "2.0.0", "storeUrl": "https://play.google.com/store/apps/details?id=a.b" }
+    },
+    {
+      "name": "nested under data (React Native Firebase, Expo notification content)",
+      "payload": { "data": { "iauti": { "type": "update", "storeUrl": "itms-apps://apps.apple.com/app/id1" } } },
+      "expect": { "storeUrl": "itms-apps://apps.apple.com/app/id1" }
+    },
+    {
+      "name": "market: links are kept",
+      "payload": { "iauti": { "type": "update", "target": "2.0.0", "storeUrl": "market://details?id=a.b" } },
+      "expect": { "target": "2.0.0", "storeUrl": "market://details?id=a.b" }
+    },
+    {
+      "name": "another scheme is dropped, the reminder stays",
+      "payload": { "iauti": { "type": "update", "target": "2.0.0", "storeUrl": "javascript:alert(1)" } },
+      "expect": { "target": "2.0.0" }
+    },
+    {
+      "name": "not an update reminder",
+      "payload": { "iauti": { "type": "promo", "storeUrl": "https://example.com" } },
+      "expect": null
+    },
+    { "name": "someone else's notification", "payload": { "aps": { "alert": "hi" }, "screen": "inbox" }, "expect": null },
+    { "name": "broken JSON string", "payload": { "iauti": "{not json" }, "expect": null },
+    { "name": "not an object", "payload": "iauti", "expect": null }
+  ]
+}
