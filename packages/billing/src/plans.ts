@@ -23,6 +23,12 @@ export interface PlanLimits {
   historyDays: number;
   /** Members besides the owner may be added to the account's projects. */
   teamMembers: boolean;
+  /**
+   * Update reminders by push. Every plan picks the audience and sends by hand through the
+   * customer's own provider (a signed webhook, OneSignal). This adds IAUTI Cloud delivery: APNs,
+   * FCM and Expo sent by the platform, automatic reminders and delivery stats.
+   */
+  cloudPush: boolean;
 }
 
 export interface PlanPrice {
@@ -45,14 +51,14 @@ export const PLANS: Readonly<Record<PlanId, Plan>> = {
     id: 'free',
     name: 'Free',
     tagline: 'One app, to try everything.',
-    limits: { apps: 1, monthlyActiveInstalls: 1_000, screenshots: false, historyDays: 30, teamMembers: false },
+    limits: { apps: 1, monthlyActiveInstalls: 1_000, screenshots: false, historyDays: 30, teamMembers: false, cloudPush: false },
     prices: [],
   },
   pro: {
     id: 'pro',
     name: 'Pro',
     tagline: 'All your apps, with your team.',
-    limits: { apps: null, monthlyActiveInstalls: 25_000, screenshots: true, historyDays: 365, teamMembers: true },
+    limits: { apps: null, monthlyActiveInstalls: 25_000, screenshots: true, historyDays: 365, teamMembers: true, cloudPush: true },
     prices: [
       { interval: 'month', currency: 'eur', lookupKey: 'pro_monthly_eur' },
       { interval: 'year', currency: 'eur', lookupKey: 'pro_yearly_eur' },

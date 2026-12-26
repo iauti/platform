@@ -114,4 +114,5 @@ const COMPARE: { label: string; value: (e: PlanLimits) => string }[] = [
   { label: 'Screenshots with feedback', value: (e) => yes(e.screenshots) },
   { label: 'History', value: (e) => (e.historyDays >= 365 ? '1 year' : `${e.historyDays} days`) },
   { label: 'Team members', value: (e) => yes(e.teamMembers) },
+  { label: 'Push reminders', value: (e) => (e.cloudPush ? 'Sent for you, automatic, with stats' : 'Through your webhook or OneSignal') },
 ];

@@ -17,12 +17,14 @@ describe('billing view', () => {
       ['Screenshots with feedback', 'Not included', '', 'ok'],
       ['History', '30 days', '', 'ok'],
       ['Team members', 'Owner only', '', 'over'],
+      ['Push reminders', 'Your own provider', '', 'ok'],
     ]);
   });
   it('usage rows against Pro', () => {
     const rows = usageRows(pro, usageFrom({ apps: 4, active_installs: 100 }));
     expect(rows[0]).toMatchObject({ value: '4', limit: 'Unlimited', level: 'ok', share: null });
     expect(rows[2]!.value).toBe('Included');
+    expect(rows.at(-1)!.value).toBe('IAUTI Cloud delivery');
   });
   it('the install warning is soft and only near or over the limit', () => {
     expect(installWarning(free, 100)).toBeNull();

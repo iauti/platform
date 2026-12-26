@@ -13,7 +13,7 @@ export function entitlements(plan: PlanId | Plan | string | null | undefined): E
   return { ...p.limits, plan: p.id, planName: p.name };
 }
 
-export type GateReason = 'app_limit' | 'screenshots' | 'team_members';
+export type GateReason = 'app_limit' | 'screenshots' | 'team_members' | 'cloud_push';
 
 export type GateDecision =
   | { allowed: true }
@@ -46,6 +46,15 @@ export function canAttachScreenshots(e: Entitlements): GateDecision {
 export function canAddMember(e: Entitlements, members: number): GateDecision {
   if (e.teamMembers || members < 1) return allow;
   return deny('team_members', 1, `Team members are part of Pro. On ${e.planName} only the owner has access.`);
+}
+
+/**
+ * May the platform deliver update reminders itself (APNs, FCM, Expo), send them automatically and
+ * keep delivery stats? Without it reminders still go out by hand through the customer's provider.
+ */
+export function canUseCloudPush(e: Entitlements): GateDecision {
+  if (e.cloudPush) return allow;
+  return deny('cloud_push', null, `IAUTI Cloud delivery (APNs, FCM, Expo), automatic reminders and delivery stats are part of Pro. On ${e.planName}, send through your own webhook or OneSignal.`);
 }
 
 /**

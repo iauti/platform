@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PLANS,
   canAddMember,
+  canUseCloudPush,
   canAttachScreenshots,
   canCreateApp,
   feedbackAttachments,
@@ -18,12 +19,12 @@ import {
 } from '../src';
 
 describe('catalogue', () => {
-  it('Free: 1 app, 1,000 installs, no screenshots, 30 days, no team', () => {
-    expect(PLANS.free.limits).toEqual({ apps: 1, monthlyActiveInstalls: 1000, screenshots: false, historyDays: 30, teamMembers: false });
+  it('Free: 1 app, 1,000 installs, no screenshots, 30 days, no team, own push provider', () => {
+    expect(PLANS.free.limits).toEqual({ apps: 1, monthlyActiveInstalls: 1000, screenshots: false, historyDays: 30, teamMembers: false, cloudPush: false });
     expect(PLANS.free.prices).toEqual([]);
   });
-  it('Pro: unlimited apps, 25,000 installs, screenshots, a year, team; EUR monthly and yearly by lookup key', () => {
-    expect(PLANS.pro.limits).toEqual({ apps: null, monthlyActiveInstalls: 25000, screenshots: true, historyDays: 365, teamMembers: true });
+  it('Pro: unlimited apps, 25,000 installs, screenshots, a year, team, cloud push; EUR monthly and yearly by lookup key', () => {
+    expect(PLANS.pro.limits).toEqual({ apps: null, monthlyActiveInstalls: 25000, screenshots: true, historyDays: 365, teamMembers: true, cloudPush: true });
     expect(PLANS.pro.prices.map((p) => [p.interval, p.currency, p.lookupKey])).toEqual([
       ['month', 'eur', 'pro_monthly_eur'],
       ['year', 'eur', 'pro_yearly_eur'],
@@ -70,6 +71,12 @@ describe('gates', () => {
     expect(canAddMember(free, 0)).toEqual({ allowed: true });
     expect(canAddMember(free, 1)).toMatchObject({ allowed: false, reason: 'team_members' });
     expect(canAddMember(pro, 10)).toEqual({ allowed: true });
+  });
+  it('cloud push: Pro only', () => {
+    const d = canUseCloudPush(free);
+    expect(d).toMatchObject({ allowed: false, reason: 'cloud_push', upgradeTo: 'pro' });
+    expect(d.allowed === false && d.message).toMatch(/webhook or OneSignal/);
+    expect(canUseCloudPush(pro)).toEqual({ allowed: true });
   });
   it('history window: clamps to the plan', () => {
     const now = new Date('2026-12-22T12:00:00Z');

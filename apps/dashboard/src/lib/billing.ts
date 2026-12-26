@@ -55,6 +55,7 @@ export function usageRows(e: Entitlements, u: Usage): UsageRow[] {
       level: !e.teamMembers && u.extraMembers > 0 ? 'over' : 'ok',
       share: null,
     },
+    { label: 'Push reminders', value: e.cloudPush ? 'IAUTI Cloud delivery' : 'Your own provider', limit: '', level: 'ok', share: null },
   ];
 }
 
