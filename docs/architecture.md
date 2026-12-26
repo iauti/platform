@@ -30,7 +30,8 @@ Who imports whom:
 | `billing` | nothing | mail, notifications, Supabase, Stripe SDK, Deno, Next |
 | `mail` | nothing (the theme only in its tests) | billing, notifications |
 | `notifications` | `mail` (the `Mailer` port and template ids) | billing (billing outcomes are read structurally by `billingEvents`) |
-| dashboard | `billing` (gates, catalogue), `notifications` (preference labels) | Stripe, the service role |
+| `push` | nothing | billing (the plan gate is in SQL and in `billing`), Supabase, provider SDKs |
+| dashboard | `billing` (gates, catalogue), `notifications` (preference labels), `push` (message rules, provider fields) | Stripe, the service role, provider credentials |
 | edge functions | the vendored copies in `_shared/` | anything outside `supabase/functions` |
 
 Provider SDKs stay behind adapters: Stripe and Brevo are called with `fetch`, so the same code
@@ -106,13 +107,31 @@ fails when it disagrees with `plans.ts`. Change both together (a new migration).
 Preferences: `ops.notification_preferences (project_id, user_id, feedback, replies)`; no row means
 on. Members edit their own row in project Settings (RLS: own row, member of the project).
 
+## Push reminders (`packages/push`)
+
+Update reminders to outdated installs (spec §13), run by the `push` edge function.
+
+- **Pure**: token type (`inferTokenType`, spec §13.1), push text from the manifest's update
+  message (`messageFromManifest`, markdown read as plain), locale pick (spec §10), the payload
+  `{ iauti: { type: 'update', target, storeUrl } }`.
+- **Crypto over WebCrypto**: provider credentials sealed with AES-256-GCM (`PUSH_SECRETS_KEY`,
+  bound to `push:<project>:<provider>`), ES256 JWTs for APNs, RS256 for Google OAuth, HMAC-SHA256
+  webhook signatures.
+- **Senders** (one `Sender` port, `fetch` only): `apnsSender`, `fcmSender`, `expoSender` (Pro,
+  "IAUTI Cloud"), `webhookSender`, `oneSignalSender` (every plan, the customer's own provider).
+- **Store port** `PushStore` over `ops_api.push_*` (`rpcPushStore`); the database picks the
+  audience, claims installs under the 7-day cap and keeps counts. `deliverSend` loops claim →
+  send → record; `runAutoReminders` turns `ops_api.push_auto_candidates()` into sends keyed per
+  version. `createPushHandler` is the whole function; `fakePushStore` the fake.
+
 ## Testing each module with fakes
 
 ```bash
 pnpm --filter @iauti/platform-billing test        # gates, Stripe adapter (fake fetch), signatures (openssl fixture), webhook mapping, handler
 pnpm --filter @iauti/platform-mail test           # templates, brand vs theme, Brevo payload and errors, auth templates
 pnpm --filter @iauti/platform-notifications test  # decisions, notifier with memoryMailer + memoryDirectory, vendored copies current
-pnpm --filter dashboard test                      # billing view, wizard gate (mocked rpc), preference form
+pnpm --filter @iauti/platform-push test           # token types (conformance), crypto, every sender (fake fetch), handler with fakePushStore
+pnpm --filter dashboard test                      # billing view, wizard gate (mocked rpc), preference form, push forms
 ```
 
 Compose across modules with the fakes, no network:

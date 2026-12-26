@@ -309,7 +309,8 @@ check-in is not queued: the next start or refresh sends a fresh one.
 `identity.pushTokenType` is optional: `apns` (a hex APNs device token), `fcm` (a Firebase Cloud
 Messaging registration token) or `expo` (an `ExponentPushToken[…]`). Send it when the app knows
 which service issued the token; the server infers it otherwise (§13.1). `pushToken` and
-`pushTokenType` replace the stored values when given, like `userId`.
+`pushTokenType` replace the stored values when given, like `userId`; a new `pushToken` without a
+type clears the stored type, so a type never outlives the token it described.
 
 ## 13. Update reminders (push)
 
