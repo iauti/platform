@@ -53,6 +53,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Checks `config` for `provider`. Keys are imported once here, so a broken `.p8` or service
  * account is refused when it is saved, not on the first send.
  */
+/** Hosts a webhook may not point at: loopback, private and link-local addresses, local names. */
+export function isPrivateHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!h.includes('.') && !h.includes(':')) return true; // bare names: localhost, intranet hosts
+  if (/(^|\.)(localhost|local|internal|localdomain|home\.arpa)$/.test(h)) return true;
+  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  if (h.includes(':')) return h === '::' || h === '::1' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || h.startsWith('::ffff:');
+  return false;
+}
+
 export async function parseCredentials(provider: Provider, config: unknown): Promise<ParsedCredentials> {
   const c = (config && typeof config === 'object' ? config : {}) as Record<string, unknown>;
   switch (provider) {
@@ -64,7 +78,7 @@ export async function parseCredentials(provider: Provider, config: unknown): Pro
       } catch {
         throw new CredentialsError('webhook.url');
       }
-      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new CredentialsError('webhook.url');
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password || isPrivateHost(parsed.hostname)) throw new CredentialsError('webhook.url');
       const signingSecret = `whsec_${randomHex(24)}`;
       return { provider, secret: { url: parsed.toString(), signingSecret }, summary: { host: parsed.host }, revealOnce: { signingSecret } };
     }

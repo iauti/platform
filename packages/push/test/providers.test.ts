@@ -23,7 +23,11 @@ describe('credentials', () => {
     expect(c.summary).toEqual({ host: 'hooks.example.com' });
     expect(c.revealOnce?.signingSecret).toMatch(/^whsec_[0-9a-f]{48}$/);
     expect((c.secret as { signingSecret: string }).signingSecret).toBe(c.revealOnce?.signingSecret);
-    for (const url of ['http://hooks.example.com', 'https://u:p@hooks.example.com', 'nope', ''])
+    for (const url of [
+      'http://hooks.example.com', 'https://u:p@hooks.example.com', 'nope', '',
+      'https://localhost/x', 'https://127.0.0.1/x', 'https://2130706433/x', 'https://10.0.0.5/x', 'https://192.168.1.1/x',
+      'https://172.20.0.1/x', 'https://169.254.169.254/x', 'https://[::1]/x', 'https://[fd00::1]/x', 'https://intranet/x', 'https://db.internal/x',
+    ])
       await expect(parseCredentials('webhook', { url })).rejects.toEqual(new CredentialsError('webhook.url'));
   });
 
