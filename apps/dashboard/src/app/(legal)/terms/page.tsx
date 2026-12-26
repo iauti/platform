@@ -28,8 +28,8 @@ export default function Terms() {
         <li>You sign in with a link sent to your email address. Keep access to that address safe: whoever can read it can sign in.</li>
         <li>You are responsible for what happens in your account and in the projects you own, including the members you invite.</li>
         <li>
-          You must be at least 18 and use the platform for your business or profession, not as a consumer.{' '}
-          <Todo>confirm business customers only; if consumers may buy Pro, add the 14-day right of withdrawal</Todo>
+          You must be at least 18. Businesses and consumers may use the platform; where a rule differs for consumers (people acting
+          outside their trade or profession), these terms say so.
         </li>
       </ul>
 
@@ -39,7 +39,7 @@ export default function Terms() {
           <b>Free</b>: one app, 1,000 monthly active installs, 30 days of history, no team members, no screenshots with feedback. No payment.
         </li>
         <li>
-          <b>Pro</b>: €19 per month or €190 per year, VAT included. Unlimited apps, 25,000 monthly active installs, 365 days of history, team
+          <b>Pro</b>: €19 per month or €190 per year, including any VAT that applies. Unlimited apps, 25,000 monthly active installs, 365 days of history, team
           members, screenshots with feedback, and push reminders delivered by us (Apple, Firebase and Expo push), automatic reminders and
           delivery stats. On Free, reminders go through your own webhook or OneSignal.
         </li>
@@ -57,9 +57,25 @@ export default function Terms() {
           account moves to Free. Paid periods are not refunded, unless the law requires it.
         </li>
         <li>If a payment fails, Stripe retries for some days. If it keeps failing, the subscription ends and the account moves to Free.</li>
+        <li>
+          VAT: Austrian VAT for customers in Austria; for consumers elsewhere in the EU, the VAT of their country. Businesses in another EU
+          country that enter a valid VAT ID pay no VAT (reverse charge) and the same total price. Invoices come from Stripe by email.
+        </li>
         <li>Price changes apply from your next period, and we tell you at least 30 days before by email; you can cancel before they apply.</li>
         <li>Moving to Free deletes no data; the Free limits apply again, for example 30 days of history and no team members.</li>
       </ul>
+
+      <h2>4a. Right of withdrawal for consumers</h2>
+      <p>
+        If you are a consumer, you can withdraw from a Pro subscription within 14 days of the day you subscribe, without giving a reason. Tell
+        us by email to <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> (for example: &quot;I withdraw from my IAUTI Platform Pro
+        subscription&quot;), with the email address you sign in with. You may use the model withdrawal form (Annex I B of the
+        Austrian Distance and Off-Premises Contracts Act, FAGG), but you do not have to.
+      </p>
+      <p>
+        When you subscribe you ask us to start Pro right away. If you then withdraw, we refund what you paid within 14 days, minus the share for
+        the days Pro was on before you told us, to the payment method you used. Your account moves to Free.
+      </p>
 
       <h2>5. Your data and your users&apos; data</h2>
       <ul>
@@ -106,8 +122,9 @@ export default function Terms() {
 
       <h2>9. Law and court</h2>
       <p>
-        Austrian law applies, excluding its conflict-of-law rules and the UN Convention on Contracts for the International Sale of Goods. The
-        competent court in Vienna has jurisdiction.
+        Austrian law applies, excluding its conflict-of-law rules and the UN Convention on Contracts for the International Sale of Goods. For
+        businesses, the competent court in Vienna has jurisdiction. If you are a consumer, you keep the protection of the mandatory law of the
+        country where you live, and you can bring a claim in the courts there.
       </p>
 
       <h2>10. Contact</h2>
