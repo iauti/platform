@@ -18,8 +18,8 @@ export default function Terms() {
 
       <h2>1. The service</h2>
       <p>
-        IAUTI Platform is software as a service for app developers: update rules your apps read on launch, version and install statistics, and an
-        inbox for feedback from your users. We may improve and change it; we tell you in advance by email about changes that take features away
+        IAUTI Platform is software as a service for app developers: update rules your apps read on launch, version and install statistics, an
+        inbox for feedback from your users, and push reminders to update. We may improve and change it; we tell you in advance by email about changes that take features away
         from a paid plan.
       </p>
 
@@ -40,7 +40,8 @@ export default function Terms() {
         </li>
         <li>
           <b>Pro</b>: €19 per month or €190 per year, VAT included. Unlimited apps, 25,000 monthly active installs, 365 days of history, team
-          members and screenshots with feedback.
+          members, screenshots with feedback, and push reminders delivered by us (Apple, Firebase and Expo push), automatic reminders and
+          delivery stats. On Free, reminders go through your own webhook or OneSignal.
         </li>
         <li>
           Install limits are soft: we keep accepting your apps&apos; data above them and tell you by email when you reach 80% and 100% of your
@@ -68,12 +69,18 @@ export default function Terms() {
           in our <Link href="/privacy">privacy policy</Link>. You make sure you may send it to us and tell your users about it.{' '}
           <Todo>link a data processing agreement (Art. 28 GDPR) for customers who need one signed</Todo>
         </li>
+        <li>
+          Push reminders: we process your users&apos; push tokens on your behalf, only to send the reminders you start or switch on. You make
+          sure your app asked for permission to send notifications, and you are responsible for the push keys and provider accounts you add
+          (Apple, Firebase, Expo, OneSignal or your webhook) and for what your webhook does with the data we send it. We store your keys
+          encrypted and use them only to send your reminders.
+        </li>
       </ul>
 
       <h2>6. Fair use</h2>
       <p>
-        Do not use the platform for anything unlawful, to send content you have no right to, or in a way that harms the service or other
-        customers (for example load far above your plan, or probing other accounts). We may suspend an account that does, after a warning
+        Do not use the platform for anything unlawful, to send content you have no right to, to send push messages that are not update
+        reminders (no advertising or marketing), or in a way that harms the service or other customers (for example load far above your plan, or probing other accounts). We may suspend an account that does, after a warning
         where that is reasonable.
       </p>
 

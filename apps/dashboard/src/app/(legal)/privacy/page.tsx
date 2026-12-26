@@ -50,6 +50,13 @@ export default function Privacy() {
           <b>Feedback</b>: the message, its kind, the device and app context, an email address if the user gives one, replies in the thread, and,
           on Pro, screenshots the user attaches.
         </li>
+        <li>
+          <b>Push reminders</b>: when the developer sends update reminders, we use the install&apos;s push token, its token type, platform,
+          version, locale and user id (if set) to pick who gets one and to deliver it, and we keep a record per send: which installs were
+          tried, whether the push service accepted it, a short error code and a fingerprint of the token (not the token). A token the push service reports
+          as no longer valid is deleted. Reminders only ever ask to update the app, never advertise.{' '}
+          <Todo>state how long push delivery records are kept (today: until the project is deleted)</Todo>
+        </li>
       </ul>
       <p>If you are a user of such an app, the app&apos;s developer is your contact for this data; we help them answer your request.</p>
 
@@ -66,6 +73,12 @@ export default function Privacy() {
         </li>
         <li>
           <b>Brevo</b> (sending email: sign-in links, invites, notifications), in the EU.
+        </li>
+        <li>
+          <b>Apple</b> (Apple Push Notification service), <b>Google</b> (Firebase Cloud Messaging) and <b>Expo</b> (Expo push service): only
+          when a developer on Pro sends update reminders through IAUTI Cloud delivery. They receive the push token and the reminder&apos;s text.
+          When a developer sends through their own webhook or OneSignal, we hand the reminder to that service on the developer&apos;s behalf;
+          it is the developer&apos;s processor, not ours.
         </li>
       </ul>
       <p>
@@ -95,7 +108,8 @@ export default function Privacy() {
       <h2>6. Security</h2>
       <p>
         Data is encrypted in transit, access is limited by row-level rules in the database (members see only their own projects), invite links
-        are stored only as hashes, and server logs never contain feedback text, email addresses or keys.
+        are stored only as hashes, push provider keys are encrypted and never shown again, and server logs never contain feedback text,
+        email addresses, push tokens, reminder text or keys.
       </p>
 
       <h2>7. Changes</h2>
