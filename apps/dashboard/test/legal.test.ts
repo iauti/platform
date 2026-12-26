@@ -9,6 +9,6 @@ describe('legal pages', () => {
   it('uses the register facts; unpublished ones stay null (shown as TODO)', () => {
     expect(COMPANY).toMatchObject({ name: 'IG Next e.U.', brand: 'IAUTI LABS', register: 'FN 649485a, Handelsgericht Wien' });
     const missing = Object.entries(COMPANY).filter(([, v]) => v === null).map(([k]) => k);
-    expect(missing).toEqual(['vatId']);
+    expect(missing).toEqual([]);
   });
 });
