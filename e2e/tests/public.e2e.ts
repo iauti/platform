@@ -1,6 +1,15 @@
 import { describe, expect, test } from '../support/test.ts';
 
 describe('signed out', { tags: ['public'] }, () => {
+  test('the home page is the landing page and Start free opens sign-in', async ({ app, screen, browser }) => {
+    await app.open('/');
+    await expect(browser).toHaveTitle(/decide which app versions may run/);
+    await expect(screen.getByRole('heading', 'Old app versions break things. Decide which ones may run.')).toBeVisible();
+    await expect(screen.getByText('€19', { exact: true })).toBeVisible();
+    await screen.getByRole('link', 'Start free').first().click();
+    await expect(browser).toHaveURL(/\/login$/);
+  });
+
   test('the login page renders', async ({ app, screen, browser }) => {
     await app.open('/login');
     await expect(browser).toHaveTitle(/Sign in/);
