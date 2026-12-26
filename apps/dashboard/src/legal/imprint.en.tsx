@@ -1,10 +1,7 @@
-import type { Metadata } from 'next';
 import { Fact } from '@/components/legal-todo';
 import { COMPANY } from '@/lib/legal';
 
-export const metadata: Metadata = { title: 'Imprint', robots: { index: true } };
-
-export default function Imprint() {
+export async function ImprintEn() {
   return (
     <>
       <h1>Imprint</h1>

@@ -10,6 +10,19 @@ describe('signed out', { tags: ['public'] }, () => {
     await expect(browser).toHaveURL(/\/login$/);
   });
 
+  test('the German landing and legal pages, and the language switch', async ({ app, browser, screen }) => {
+    await app.open('/de');
+    await expect(screen.getByRole('heading', 'Alte App-Versionen machen Probleme. Entscheiden Sie, welche laufen dürfen.')).toBeVisible();
+    await expect(browser.locator('html')).toHaveAttribute('lang', 'de');
+    await screen.getByRole('link', 'AGB').first().click();
+    await expect(browser).toHaveURL(/\/de\/terms$/);
+    await expect(screen.getByRole('heading', 'Allgemeine Geschäftsbedingungen')).toBeVisible();
+    await screen.getByRole('link', 'EN').click();
+    await expect(browser).toHaveURL(/\/terms$/);
+    await expect(screen.getByRole('heading', 'Terms of service')).toBeVisible();
+    await expect(browser.locator('html')).toHaveAttribute('lang', 'en');
+  });
+
   test('the login page renders', async ({ app, screen, browser }) => {
     await app.open('/login');
     await expect(browser).toHaveTitle(/Sign in/);

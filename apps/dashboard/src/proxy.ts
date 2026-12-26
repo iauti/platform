@@ -1,33 +1,46 @@
 import { createServerClient } from '@supabase/ssr';
+import createIntlMiddleware from 'next-intl/middleware';
 import { NextResponse, type NextRequest } from 'next/server';
-import { PUBLIC_LEGAL_PATHS } from '@/lib/legal';
+import { publicPageOf, routing } from '@/i18n/routing';
 
-/** Refreshes the Supabase session cookie on every request and sends signed-out visitors to /login (`/` shows them the landing page). */
+const intl = createIntlMiddleware(routing);
+
+/** Signed-out visitors may open these besides the public pages. */
+const isOpen = (path: string) => path === '/login' || path === '/robots.txt' || path === '/sitemap.xml' || path.startsWith('/auth/');
+
+/**
+ * Refreshes the Supabase session cookie on every request. Public pages (landing and legal, in
+ * every language) go through next-intl, which maps `/terms` to `[locale]=en`; every other page
+ * needs a session and sends signed-out visitors to /login.
+ */
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll: () => request.cookies.getAll(),
-        setAll: (list) => {
-          for (const { name, value } of list) request.cookies.set(name, value);
-          response = NextResponse.next({ request });
-          for (const { name, value, options } of list) response.cookies.set(name, value, options);
-        },
+  const path = request.nextUrl.pathname;
+  const refreshed: { name: string; value: string; options: Parameters<NextResponse['cookies']['set']>[2] }[] = [];
+  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (list) => {
+        for (const c of list) {
+          request.cookies.set(c.name, c.value);
+          refreshed.push(c);
+        }
       },
     },
-  );
+  });
   const { data } = await supabase.auth.getClaims();
-  const path = request.nextUrl.pathname;
-  const isPublic = path === '/' || path === '/login' || path === '/robots.txt' || path === '/sitemap.xml' || path.startsWith('/auth/') || PUBLIC_LEGAL_PATHS.includes(path);
-  if (!data?.claims && !isPublic) {
+
+  let response: NextResponse;
+  if (publicPageOf(path)) {
+    response = intl(request);
+  } else if (!data?.claims && !isOpen(path)) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    url.search = path === '/' ? '' : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
-    return NextResponse.redirect(url);
+    url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
+    response = NextResponse.redirect(url);
+  } else {
+    response = NextResponse.next({ request });
   }
+  for (const { name, value, options } of refreshed) response.cookies.set(name, value, options);
   return response;
 }
 

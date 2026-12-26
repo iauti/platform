@@ -1,14 +1,13 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
-import { COMPANY, LEGAL_UPDATED } from '@/lib/legal';
+import { Updated, planPrices } from './parts';
+import { Link } from '@/i18n/navigation';
+import { COMPANY } from '@/lib/legal';
 
-export const metadata: Metadata = { title: 'Terms', robots: { index: true } };
-
-export default function Terms() {
+export async function TermsEn() {
+  const { monthly, yearly } = await planPrices();
   return (
     <>
       <h1>Terms of service</h1>
-      <p>Last updated {LEGAL_UPDATED}.</p>
+      <Updated />
       <p>
         These terms are the agreement between you and {COMPANY.name}, the company behind {COMPANY.brand} (&quot;we&quot;, see the <Link href="/imprint">imprint</Link>) for using IAUTI
         Platform: the dashboard at platform.iautilabs.com, its API and the SDKs your apps use with it. By signing in you accept them. If you use
@@ -24,7 +23,7 @@ export default function Terms() {
 
       <h2>2. Your account</h2>
       <ul>
-        <li>You sign in with a link sent to your email address. Keep access to that address safe: whoever can read it can sign in.</li>
+        <li>You sign in with a code or link sent to your email address. Keep access to that address safe: whoever can read it can sign in.</li>
         <li>You are responsible for what happens in your account and in the projects you own, including the members you invite.</li>
         <li>
           You must be at least 18. Businesses and consumers may use the platform; where a rule differs for consumers (people acting
@@ -38,7 +37,7 @@ export default function Terms() {
           <b>Free</b>: one app, 1,000 monthly active installs, 30 days of history, no team members, no screenshots with feedback. No payment.
         </li>
         <li>
-          <b>Pro</b>: €19 per month or €190 per year, including any VAT that applies. Unlimited apps, 25,000 monthly active installs, 365 days of history, team
+          <b>Pro</b>: {monthly} per month or {yearly} per year, including any VAT that applies. Unlimited apps, 25,000 monthly active installs, 365 days of history, team
           members, screenshots with feedback, and push reminders delivered by us (Apple, Firebase and Expo push), automatic reminders and
           delivery stats. On Free, reminders go through your own webhook or OneSignal.
         </li>
@@ -72,7 +71,8 @@ export default function Terms() {
       <p>
         If you are a consumer, you can withdraw from a Pro subscription within 14 days of the day you subscribe, without giving a reason. Tell
         us by email to <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> (for example: &quot;I withdraw from my IAUTI Platform Pro
-        subscription&quot;), with the email address you sign in with. You may use the model withdrawal form (Annex I B of the
+        subscription&quot;), with the email address you sign in with, or use the &quot;Withdraw from contract here&quot; button on the
+        billing page in the dashboard. You may use the model withdrawal form (Annex I B of the
         Austrian Distance and Off-Premises Contracts Act, FAGG), but you do not have to.
       </p>
       <p>

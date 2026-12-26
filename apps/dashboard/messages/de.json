@@ -1,0 +1,157 @@
+{
+  "Landing": {
+    "meta": {
+      "title": "IAUTI Platform — entscheiden Sie, welche App-Versionen laufen dürfen",
+      "description": "Update-Regeln, In-App-Hinweise, Feedback mit Screenshots und Push-Erinnerungen für Nutzer alter App-Versionen. Ein SDK für React Native, iOS und Android. Kostenlos für eine App."
+    },
+    "nav": {
+      "main": "Hauptmenü",
+      "features": "Funktionen",
+      "pricing": "Preise",
+      "docs": "Doku",
+      "signIn": "Anmelden"
+    },
+    "cta": {
+      "start": "Kostenlos starten",
+      "dashboard": "Zum Dashboard",
+      "startThenUpgrade": "Kostenlos starten, später upgraden",
+      "sdk": "SDK auf GitHub ansehen"
+    },
+    "hero": {
+      "eyebrow": "Für Teams, die mobile Apps ausliefern",
+      "title": "Alte App-Versionen machen Probleme.",
+      "titleAccent": "Entscheiden Sie, welche laufen dürfen.",
+      "subtitle": "Update-Regeln, In-App-Hinweise, Feedback mit Screenshots und Push-Erinnerungen für Nutzer alter Builds — ein SDK für React Native, iOS und Android, ein Dashboard für alle Ihre Apps.",
+      "note": "Kostenlos für eine App. Keine Kreditkarte nötig. SDKs unter MIT-Lizenz, Daten in der EU.",
+      "snippetLabel": "Einrichtung in einer React-Native-App"
+    },
+    "features": {
+      "eyebrow": "Was Sie bekommen",
+      "title": "Einen Fix ausliefern — und sicher sein, dass er alle erreicht.",
+      "intro": "Jeder Baustein funktioniert für sich. Nutzen Sie, was Sie brauchen; das Dashboard zeigt alles pro App.",
+      "items": [
+        {
+          "title": "Update-Regeln",
+          "problem": "Ein fehlerhafter Build oder ein alter API-Client bleibt monatelang auf den Telefonen.",
+          "solution": "Mindest- und aktuelle Version pro Plattform, mit Regeln nach Build, OS, Region, Installationsquelle oder Rollout-%. Ein Notschalter, wenn es sofort aufhören muss."
+        },
+        {
+          "title": "Hinweise",
+          "problem": "Wartung, ein geänderter Preis, neue AGB — und keine Möglichkeit, genau die betroffenen Nutzer zu erreichen.",
+          "solution": "Banner und Sheets in der App, gesteuert über dieselben Regeln. Aus dem Dashboard veröffentlicht, beim nächsten Start live."
+        },
+        {
+          "title": "Feedback",
+          "problem": "Fehlerberichte kommen als Ein-Stern-Bewertung, ohne Version und ohne Screenshot.",
+          "solution": "Ein In-App-Bericht mit Vorschau aller gesendeten Daten, Screenshot und Offline-Warteschlange. Antworten Sie aus dem Posteingang; der Nutzer sieht es in der App."
+        },
+        {
+          "title": "Push-Erinnerungen",
+          "problem": "Nutzer mit alter Version öffnen nie die Store-Seite.",
+          "solution": "Erinnern Sie nur Installationen unter Ihrer aktuellen Version, über Ihren eigenen Anbieter oder IAUTI Cloud (APNs, FCM, Expo). Mit Sperrfristen."
+        },
+        {
+          "title": "Bewertungsmomente",
+          "problem": "Der Store-Dialog erscheint im ungünstigsten Moment und verbraucht Ihr Jahreskontingent.",
+          "solution": "Fragen Sie erst, nachdem der Nutzer etwas geschafft hat — ein Export, eine erledigte Aufgabe — mit Obergrenzen und Sperrfristen."
+        },
+        {
+          "title": "Versionen im Einsatz",
+          "problem": "Sie liefern einen Fix aus und wissen nicht, wer noch den alten Build nutzt.",
+          "solution": "Monatlich aktive Installationen nach Version, Plattform und OS — so wissen Sie, wann Sie eine Version sicher abkündigen können."
+        }
+      ]
+    },
+    "backends": {
+      "eyebrow": "Kein Lock-in",
+      "title": "Ihr Backend, Ihre Regeln.",
+      "intro": "Jeder Backend-Baustein ist ein Plugin. Starten Sie mit IAUTI Cloud und verlegen Sie das Manifest später in Ihren eigenen Speicher — oder nutzen Sie die Cloud gar nicht.",
+      "items": [
+        "IAUTI Cloud",
+        "Ihr Supabase",
+        "Firebase",
+        "Sentry",
+        "Eine statische JSON-Datei",
+        "Ein Webhook"
+      ],
+      "body": "Die Regeln werden auf dem Gerät von einer reinen Funktion ausgewertet, mit derselben Spezifikation und denselben Konformitätsfällen in jedem SDK. Der Server entscheidet nie, was ein Nutzer sieht — ein langsames Netz blockiert Ihre App also nie."
+    },
+    "pricing": {
+      "eyebrow": "Preise",
+      "title": "Kostenlos starten. Upgrade für mehr Apps, Installationen oder Ihr Team.",
+      "intro": "Beide Pläne enthalten Update-Regeln, Hinweise, Feedback, Bewertungsmomente und Push-Erinnerungen.",
+      "free": {
+        "tagline": "Eine App, um alles auszuprobieren.",
+        "note": "Keine Kreditkarte nötig"
+      },
+      "pro": {
+        "tagline": "Alle Ihre Apps, mit Ihrem Team.",
+        "note": "pro Monat oder {yearly} pro Jahr. Inklusive anfallender USt."
+      },
+      "items": {
+        "apps": "{count, plural, one {# App} other {# Apps}}",
+        "unlimitedApps": "Unbegrenzt viele Apps",
+        "installs": "{count, number} monatlich aktive Installationen",
+        "history": "{count, plural, one {# Tag} other {# Tage}} Verlauf",
+        "screenshots": "Screenshots im Feedback",
+        "noScreenshots": "Feedback ohne Screenshots",
+        "team": "Ihr Team, mit Rollen",
+        "ownerOnly": "Nur der Inhaber",
+        "cloudPush": "Push über IAUTI Cloud oder Ihren eigenen Anbieter",
+        "ownPush": "Push über Ihren eigenen Anbieter"
+      },
+      "withdrawal": "Verbraucher können binnen 14 Tagen zurücktreten und zahlen nur die genutzten Tage. Siehe <terms>AGB</terms>."
+    },
+    "faq": {
+      "eyebrow": "FAQ",
+      "title": "Bevor Sie ein SDK in Ihre App einbauen.",
+      "items": {
+        "startup": {
+          "q": "Verlangsamt es den App-Start?",
+          "a": "Nein. start() wartet höchstens {seconds, number} s auf das Manifest und nutzt danach das auf dem Gerät gespeicherte. Netzwerkfehler erreichen Ihre Nutzer nie."
+        },
+        "lockIn": {
+          "q": "Bin ich gebunden?",
+          "a": "Nein. Die SDKs stehen unter MIT-Lizenz, und jeder Backend-Baustein ist ein Plugin: Manifest als statische Datei, in Ihrem Supabase oder Firebase, oder den Server selbst hosten."
+        },
+        "data": {
+          "q": "Wo liegen die Daten?",
+          "a": "In der EU: Datenbank und Funktionen in Frankfurt, das Dashboard wird aus Frankfurt ausgeliefert. Berichte, die älter als {months, plural, one {# Monat} other {# Monate}} sind, werden gelöscht."
+        },
+        "platforms": {
+          "q": "Welche Plattformen?",
+          "a": "React Native und Expo (Expo Go funktioniert), natives iOS (Swift Package) und natives Android."
+        }
+      }
+    },
+    "closing": {
+      "title": "Ihr nächstes Release, unter Kontrolle.",
+      "body": "Projekt anlegen, Schlüssel in die App einfügen, erste Regel veröffentlichen. Eine App bleibt kostenlos, solange Sie wollen."
+    },
+    "footer": {
+      "by": "IAUTI Platform von <brand>IAUTI LABS</brand>"
+    }
+  },
+  "Legal": {
+    "nav": "Rechtliches",
+    "links": {
+      "terms": "AGB",
+      "privacy": "Datenschutz",
+      "imprint": "Impressum",
+      "dpa": "AVV"
+    },
+    "titles": {
+      "terms": "AGB",
+      "privacy": "Datenschutz",
+      "imprint": "Impressum",
+      "dpa": "Auftragsverarbeitungsvertrag"
+    },
+    "updated": "Zuletzt aktualisiert am {date, date, long}.",
+    "translationNote": "Diese deutsche Fassung ist eine Übersetzung zur Information. Bei Abweichungen gilt die <link>englische Fassung</link>."
+  },
+  "Language": {
+    "label": "Sprache",
+    "en": "English",
+    "de": "Deutsch"
+  }
+}

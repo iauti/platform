@@ -1,25 +1,53 @@
 import { readFileSync } from 'node:fs';
+import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { PLANS } from '@iauti/platform-billing';
-import { FEATURES, PLAN_CARDS, PRICES } from '../src/lib/landing';
+import en from '../messages/en.json';
+import de from '../messages/de.json';
+import { PRICES } from '../src/lib/landing';
+import { routing } from '../src/i18n/routing';
 
-const terms = readFileSync(new URL('../src/app/(legal)/terms/page.tsx', import.meta.url), 'utf8');
+const read = (file: string) => readFileSync(new URL(`../src/legal/${file}.tsx`, import.meta.url), 'utf8');
+const catalogs = { en, de } as const;
+
+/** Every leaf path of a message catalogue, with array lengths spelled out by index. */
+const keys = (value: unknown, prefix = ''): string[] =>
+  value && typeof value === 'object'
+    ? Object.entries(value).flatMap(([k, v]) => keys(v, prefix ? `${prefix}.${k}` : k))
+    : [prefix];
 
 describe('landing page facts', () => {
-  it('prices match the terms', () => {
-    expect(terms).toContain(`€${PRICES.proMonthly} per month or €${PRICES.proYearly} per year`);
+  it('the terms print the prices through the locale currency formatter', () => {
+    for (const l of routing.locales) expect(read(`terms.${l}`)).toContain('planPrices()');
+    expect(PRICES).toEqual({ proMonthly: 19, proYearly: 190 });
   });
 
-  it('plan cards read their limits from the billing plans', () => {
-    const [free, pro] = PLAN_CARDS;
-    expect(free?.items).toContain(`${PLANS.free.limits.monthlyActiveInstalls.toLocaleString('en')} monthly active installs`);
-    expect(free?.items).toContain('1 app');
-    expect(pro?.items).toContain('Unlimited apps');
-    expect(pro?.items).toContain('25,000 monthly active installs');
-    expect(pro?.price).toBe('€19');
+  it('plan limits come from the billing plans, formatted for each language', () => {
+    const t = (locale: 'en' | 'de') => createTranslator({ locale, messages: catalogs[locale], namespace: 'Landing.pricing' });
+    const installs = PLANS.free.limits.monthlyActiveInstalls;
+    expect(t('en')('items.installs', { count: installs })).toBe('1,000 monthly active installs');
+    expect(t('de')('items.installs', { count: installs })).toBe('1.000 monatlich aktive Installationen');
+    expect(t('en')('items.installs', { count: PLANS.pro.limits.monthlyActiveInstalls })).toBe('25,000 monthly active installs');
+    expect(t('en')('items.apps', { count: 1 })).toBe('1 app');
+    expect(t('de')('items.apps', { count: 1 })).toBe('1 App');
   });
 
-  it('every feature names a problem and a fix', () => {
-    for (const f of FEATURES) expect(f.problem && f.solution).toBeTruthy();
+  it('every language has the same messages', () => {
+    for (const l of routing.locales) expect(keys(catalogs[l]).sort()).toEqual(keys(en).sort());
+  });
+});
+
+describe('German legal pages', () => {
+  const sections = (src: string) => [...src.matchAll(/<h2>([\d.a-z]+)[ .]/g)].map((m) => m[1]);
+  it.each(['terms', 'privacy', 'dpa'])('%s has the same numbered sections as the English page and the translation note', (page) => {
+    const de = read(`${page}.de`);
+    expect(sections(de)).toEqual(sections(read(`${page}.en`)));
+    expect(de).toContain('<TranslationNote');
+  });
+
+  it('the imprint shows the same company facts', () => {
+    for (const fact of ['COMPANY.register', 'COMPANY.vatId', 'COMPANY.trade', 'COMPANY.tradeAuthority', 'COMPANY.phone', 'COMPANY.owner']) {
+      expect(read('imprint.de')).toContain(fact);
+    }
   });
 });

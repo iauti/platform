@@ -1,10 +1,15 @@
 import type { MetadataRoute } from 'next';
-import { PUBLIC_LEGAL_PATHS } from '@/lib/legal';
+import { getPathname } from '@/i18n/navigation';
+import { PUBLIC_PAGES, routing, SITE_ORIGIN } from '@/i18n/routing';
 
-/** Only the landing page and the legal pages are for search engines; the rest needs a session. */
+/** Only the public pages, in every language, are for search engines; the rest needs a session. */
 export default function robots(): MetadataRoute.Robots {
-  return {
-    rules: { userAgent: '*', allow: ['/$', ...PUBLIC_LEGAL_PATHS], disallow: '/' },
-    sitemap: 'https://platform.iautilabs.com/sitemap.xml',
-  };
+  const allow = routing.locales.flatMap((locale) =>
+    PUBLIC_PAGES.map((href) => {
+      const path = getPathname({ locale, href });
+      // The landing page only: `$` stops `/` and `/de` from allowing everything under them.
+      return href === '/' ? `${path}$` : path;
+    }),
+  );
+  return { rules: { userAgent: '*', allow, disallow: '/' }, sitemap: `${SITE_ORIGIN}/sitemap.xml` };
 }

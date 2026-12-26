@@ -7,6 +7,11 @@ packages:
   - server
   - e2e
 
+allowBuilds:
+  # Pulled in by next-intl's message extractor, which we do not use; prebuilt binaries suffice.
+  '@parcel/watcher': false
+  '@swc/core': false
+
 catalog:
   typescript: 7.0.2
   vitest: 4.1.12

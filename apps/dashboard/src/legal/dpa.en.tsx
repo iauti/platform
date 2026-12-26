@@ -1,14 +1,12 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
-import { COMPANY, LEGAL_UPDATED } from '@/lib/legal';
+import { Updated } from './parts';
+import { Link } from '@/i18n/navigation';
+import { COMPANY } from '@/lib/legal';
 
-export const metadata: Metadata = { title: 'Data processing agreement', robots: { index: true } };
-
-export default function Dpa() {
+export async function DpaEn() {
   return (
     <>
       <h1>Data processing agreement</h1>
-      <p>Last updated {LEGAL_UPDATED}.</p>
+      <Updated />
       <p>
         This agreement (Art. 28 GDPR) is part of the <Link href="/terms">terms</Link> between you, the customer (&quot;controller&quot;), and{' '}
         {COMPANY.name}, {COMPANY.address} (&quot;processor&quot;, &quot;we&quot;). You accept it when you accept the terms; no separate signature is
@@ -45,7 +43,7 @@ export default function Dpa() {
         <li>Everyone who can access the data is bound to confidentiality.</li>
         <li>
           Measures (Art. 32 GDPR): encryption in transit (TLS) and at rest by our hosting providers, row-level access rules in the database so
-          members see only their projects, sign-in by email link, push provider keys encrypted with a key held outside the database, invite
+          members see only their projects, sign-in by emailed code or link, push provider keys encrypted with a key held outside the database, invite
           links stored only as hashes, server logs without feedback text, email addresses, push tokens or keys, and access to production limited to the owner.
         </li>
       </ul>

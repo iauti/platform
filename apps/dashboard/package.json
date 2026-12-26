@@ -22,6 +22,7 @@
     "@supabase/ssr": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "next": "catalog:",
+    "next-intl": "4.17.5",
     "react": "catalog:",
     "react-dom": "catalog:",
     "server-only": "0.0.1"

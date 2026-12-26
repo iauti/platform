@@ -1,8 +1,14 @@
 import type { MetadataRoute } from 'next';
-import { PUBLIC_LEGAL_PATHS } from '@/lib/legal';
+import { pageAlternates, pageUrl } from '@/i18n/navigation';
+import { PUBLIC_PAGES, routing } from '@/i18n/routing';
 
-const ORIGIN = 'https://platform.iautilabs.com';
-
+/** Every public page in every language, each listing its translations. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: `${ORIGIN}/`, priority: 1 }, ...PUBLIC_LEGAL_PATHS.map((p) => ({ url: `${ORIGIN}${p}`, priority: 0.3 }))];
+  return PUBLIC_PAGES.flatMap((href) =>
+    routing.locales.map((locale) => ({
+      url: pageUrl(locale, href),
+      priority: href === '/' ? 1 : 0.3,
+      alternates: { languages: pageAlternates(locale, href).languages },
+    })),
+  );
 }

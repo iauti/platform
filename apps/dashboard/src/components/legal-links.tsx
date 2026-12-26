@@ -1,13 +1,15 @@
-import Link from 'next/link';
-import { LEGAL_LINKS } from '@/lib/legal';
+import { getTranslations } from 'next-intl/server';
+import { Link } from '@/i18n/navigation';
+import { LEGAL_PAGES } from '@/lib/legal';
 
-/** Terms · Privacy · Imprint, for page footers. */
-export function LegalLinks({ className = '' }: { className?: string }) {
+/** Terms · Privacy · Imprint · DPA, for page footers, in the page's language. */
+export async function LegalLinks({ className = '' }: { className?: string }) {
+  const t = await getTranslations('Legal');
   return (
-    <nav aria-label="Legal" className={`flex flex-wrap gap-x-4 gap-y-1 text-label text-muted ${className}`}>
-      {LEGAL_LINKS.map((l) => (
-        <Link key={l.href} href={l.href} className="hover:text-ink hover:underline underline-offset-2">
-          {l.label}
+    <nav aria-label={t('nav')} className={`flex flex-wrap gap-x-4 gap-y-1 text-label text-muted ${className}`}>
+      {LEGAL_PAGES.map((p) => (
+        <Link key={p.href} href={p.href} className="hover:text-ink hover:underline underline-offset-2">
+          {t(`links.${p.key}`)}
         </Link>
       ))}
       <span>© IAUTI Labs</span>

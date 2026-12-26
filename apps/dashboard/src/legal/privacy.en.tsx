@@ -1,14 +1,12 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
-import { COMPANY, LEGAL_UPDATED } from '@/lib/legal';
+import { Updated } from './parts';
+import { Link } from '@/i18n/navigation';
+import { COMPANY } from '@/lib/legal';
 
-export const metadata: Metadata = { title: 'Privacy', robots: { index: true } };
-
-export default function Privacy() {
+export async function PrivacyEn() {
   return (
     <>
       <h1>Privacy policy</h1>
-      <p>Last updated {LEGAL_UPDATED}.</p>
+      <Updated />
       <p>
         This explains what personal data IAUTI Platform processes, why, where, and for how long. The controller is {COMPANY.name},{' '}
         {COMPANY.address} (<Link href="/imprint">imprint</Link>). For anything about your data, write to{' '}
@@ -18,7 +16,7 @@ export default function Privacy() {
       <h2>1. If you use the dashboard</h2>
       <ul>
         <li>
-          <b>Your email address</b>, to sign you in (we email a link, there is no password), to send the notifications you choose and billing
+          <b>Your email address</b>, to sign you in (we email a code and a link, there is no password), to send the notifications you choose and billing
           mail. Basis: the contract with you (Art. 6(1)(b) GDPR).
         </li>
         <li>

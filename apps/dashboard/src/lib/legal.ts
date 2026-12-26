@@ -21,14 +21,13 @@ export const COMPANY = {
   tradeAuthority: 'Magistratisches Bezirksamt für den 2. Bezirk, Wien',
 } as const;
 
-export const LEGAL_UPDATED = '26 December 2026';
+/** When the legal pages last changed; each page formats it in its language. */
+export const LEGAL_UPDATED = new Date('2026-12-26T12:00:00Z');
 
-export const LEGAL_LINKS = [
-  { href: '/terms', label: 'Terms' },
-  { href: '/privacy', label: 'Privacy' },
-  { href: '/imprint', label: 'Imprint' },
-  { href: '/dpa', label: 'DPA' },
+/** The legal pages, in footer order; labels come from the `Legal.links` messages. */
+export const LEGAL_PAGES = [
+  { href: '/terms', key: 'terms' },
+  { href: '/privacy', key: 'privacy' },
+  { href: '/imprint', key: 'imprint' },
+  { href: '/dpa', key: 'dpa' },
 ] as const;
-
-/** Paths the proxy serves without a session. */
-export const PUBLIC_LEGAL_PATHS: readonly string[] = LEGAL_LINKS.map((l) => l.href);
