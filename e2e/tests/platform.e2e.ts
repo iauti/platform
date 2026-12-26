@@ -331,6 +331,6 @@ describe('agent checks', { session: 'owner', tags: ['agent'] }, () => {
     await expect(screen.getByText(publicKey).first()).toBeVisible();
     await agent.act('Open the billing page from the sidebar');
     await expect(screen.getByRole('heading', 'Billing')).toBeVisible();
-    await agent.assert('The page shows which plan the account is on and a usage table with apps and monthly active installs');
+    await agent.assert('The page shows which plan the account is on and a Usage table with rows for Apps and Monthly active installs');
   });
 });
