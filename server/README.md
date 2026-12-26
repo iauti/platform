@@ -128,6 +128,6 @@ never tokens, credentials or message text.
 
 Migrations `20261226110000_account_columns` (members no longer read `stripe_customer_id`),
 `20261226150000_usage_alerts` (new `ops_api.notification_account` columns) and
-`20261226170000_withdrawals` (`subscription_started_at`, `ops.withdrawals`, which the dashboard
+`20261226180000_withdrawals` (`subscription_started_at`, `ops.withdrawals`, which the dashboard
 reads) need the matching dashboard and functions: push the database, deploy the functions and the
 dashboard together.
