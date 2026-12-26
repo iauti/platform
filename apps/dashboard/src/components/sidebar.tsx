@@ -30,7 +30,7 @@ export function Sidebar({ slug, projects, email, newCount, isAdmin = false }: Pr
     <aside className="w-full shrink-0 border-b border-line bg-surface md:w-64 md:border-r md:border-b-0">
       <div className="flex flex-col gap-4 px-4 py-4 md:sticky md:top-0 md:h-screen md:gap-6 md:overflow-y-auto md:py-6">
       <div className="flex items-center justify-between gap-3 px-2">
-        <Link href="/" className="rounded-control outline-none focus-visible:shadow-focus"><Logo /></Link>
+        <Link href="/dashboard" className="rounded-control outline-none focus-visible:shadow-focus"><Logo /></Link>
         <form action="/auth/signout" method="post" className="md:hidden"><button className={`${textLink} text-label`}>Sign out</button></form>
       </div>
 

@@ -15,7 +15,7 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
   const [code, setCode] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'verifying'>('idle');
   const [problem, setProblem] = useState<string | null>(error);
-  const target = next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  const target = next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault();

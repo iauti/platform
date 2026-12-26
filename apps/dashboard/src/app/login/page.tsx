@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="text-body text-muted">
             {next?.startsWith('/invite/') ? 'Sign in with the address the invite was sent to. We email you a code, then you can accept.' : 'We email you a code. No password.'}
           </p>
-          <LoginForm next={next ?? '/'} error={error ?? null} />
+          <LoginForm next={next ?? '/dashboard'} error={error ?? null} />
           <p className="text-label text-muted">
             By signing in you accept the <a href="/terms" className="underline underline-offset-2 hover:text-ink">terms</a> and the{' '}
             <a href="/privacy" className="underline underline-offset-2 hover:text-ink">privacy policy</a>.

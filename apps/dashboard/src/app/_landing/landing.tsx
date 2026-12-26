@@ -4,6 +4,7 @@ import { ButtonLink, Card, CardBody, CodeBlock, Logo } from '@/components/ui';
 import { BACKENDS, DOCS_URL, FAQ, FEATURES, PLAN_CARDS, REPO_URL, SNIPPET } from '@/lib/landing';
 
 const SIGN_UP = '/login';
+export const DASHBOARD = '/dashboard';
 
 const Eyebrow = ({ children }: { children: React.ReactNode }) => (
   <span className="text-meta font-bold tracking-[0.12em] text-accent-text uppercase">{children}</span>
@@ -20,8 +21,9 @@ const Section = ({ id, eyebrow, title, intro, children }: { id?: string; eyebrow
   </section>
 );
 
-/** The public page at `/` for signed-out visitors. Signed-in visitors never see it (app/page.tsx). */
-export function Landing() {
+/** The public page at `/`. Signed in, every call to action opens the dashboard instead of sign-in. */
+export function Landing({ signedIn = false }: { signedIn?: boolean }) {
+  const cta = signedIn ? { href: DASHBOARD, label: 'Go to dashboard' } : { href: SIGN_UP, label: 'Start free' };
   return (
     <div className="min-h-screen bg-ground">
       <header className="sticky top-0 z-10 border-b border-line bg-ground/90 backdrop-blur">
@@ -33,10 +35,12 @@ export function Landing() {
             <a href="#features" className="hidden rounded-full px-3 py-1.5 text-control font-semibold text-body-2 hover:text-ink sm:inline">Features</a>
             <a href="#pricing" className="hidden rounded-full px-3 py-1.5 text-control font-semibold text-body-2 hover:text-ink sm:inline">Pricing</a>
             <a href={DOCS_URL} className="hidden rounded-full px-3 py-1.5 text-control font-semibold text-body-2 hover:text-ink sm:inline">Docs</a>
-            <span className="hidden min-[440px]:contents">
-              <ButtonLink href={SIGN_UP} variant="ghost" size="sm">Sign in</ButtonLink>
-            </span>
-            <ButtonLink href={SIGN_UP} variant="primary" size="sm">Start free</ButtonLink>
+            {signedIn ? null : (
+              <span className="hidden min-[440px]:contents">
+                <ButtonLink href={SIGN_UP} variant="ghost" size="sm">Sign in</ButtonLink>
+              </span>
+            )}
+            <ButtonLink href={cta.href} variant="primary" size="sm">{cta.label}</ButtonLink>
           </nav>
         </div>
       </header>
@@ -53,7 +57,7 @@ export function Landing() {
                 Update rules, in-app notices, feedback with screenshots and push reminders for users on old builds — one SDK for React Native, iOS and Android, one dashboard for every app you ship.
               </p>
               <div className="flex flex-wrap gap-3">
-                <ButtonLink href={SIGN_UP} variant="primary" size="lg">Start free</ButtonLink>
+                <ButtonLink href={cta.href} variant="primary" size="lg">{cta.label}</ButtonLink>
                 <ButtonLink href={REPO_URL} variant="secondary" size="lg">See the SDK on GitHub</ButtonLink>
               </div>
               <p className="text-label text-muted">Free for one app. No card needed. MIT-licensed SDKs, data in the EU.</p>
@@ -105,8 +109,8 @@ export function Landing() {
                       <li key={i} className="flex gap-2"><span aria-hidden className="text-accent-text">✓</span>{i}</li>
                     ))}
                   </ul>
-                  <ButtonLink href={SIGN_UP} variant={p.id === 'pro' ? 'primary' : 'secondary'} className="mt-auto w-full">
-                    {p.id === 'pro' ? 'Start free, upgrade later' : 'Start free'}
+                  <ButtonLink href={cta.href} variant={p.id === 'pro' ? 'primary' : 'secondary'} className="mt-auto w-full">
+                    {signedIn ? cta.label : p.id === 'pro' ? 'Start free, upgrade later' : 'Start free'}
                   </ButtonLink>
                 </CardBody>
               </Card>
@@ -132,7 +136,7 @@ export function Landing() {
           <div className="bg-brand-wash flex flex-col items-start gap-5 rounded-[28px] border border-line px-8 py-12 sm:px-12">
             <h2 className="text-[30px] leading-[1.15] font-extrabold tracking-title text-ink sm:text-[36px]">Your next release, under control.</h2>
             <p className="max-w-[560px] text-[17px] text-body-2">Create a project, paste the key into your app, publish your first rule. One app is free for as long as you want.</p>
-            <ButtonLink href={SIGN_UP} variant="primary" size="lg">Start free</ButtonLink>
+            <ButtonLink href={cta.href} variant="primary" size="lg">{cta.label}</ButtonLink>
           </div>
         </section>
       </main>

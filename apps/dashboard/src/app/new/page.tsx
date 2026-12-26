@@ -18,9 +18,9 @@ export default async function NewProject() {
   return (
     <div className="flex min-h-screen flex-col items-center gap-8 px-4 pt-6 pb-16 sm:px-6 sm:pt-7">
       <header className="flex w-full max-w-[1120px] items-center justify-between gap-4">
-        <Link href="/" className="rounded-control outline-none focus-visible:shadow-focus"><Logo /></Link>
+        <Link href="/dashboard" className="rounded-control outline-none focus-visible:shadow-focus"><Logo /></Link>
         {projects.length ? (
-          <Link href="/" className="text-control font-semibold text-muted hover:text-ink">Cancel</Link>
+          <Link href="/dashboard" className="text-control font-semibold text-muted hover:text-ink">Cancel</Link>
         ) : (
           <form action="/auth/signout" method="post"><button className="text-control font-semibold text-muted hover:text-ink">Sign out</button></form>
         )}
@@ -35,7 +35,7 @@ export default async function NewProject() {
         />
         <p className="mt-8 text-center text-label text-muted">
           Signed in as {user.email}
-          {projects.length ? <> · <Link href="/" className={textLink}>Back to projects</Link></> : null}
+          {projects.length ? <> · <Link href="/dashboard" className={textLink}>Back to projects</Link></> : null}
         </p>
       </main>
     </div>

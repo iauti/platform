@@ -58,6 +58,14 @@ describe('onboarding', { session: 'owner', tags: ['onboarding'] }, () => {
     expect(await services.platform.projectCount()).toBe(1);
   });
 
+  test('signed in, the home page stays the landing page and Go to dashboard opens the project', async ({ app, browser, screen, services }) => {
+    await app.open('/');
+    await expect(screen.getByRole('heading', 'Old app versions break things. Decide which ones may run.')).toBeVisible();
+    await expect(screen.getByRole('link', 'Sign in')).toHaveCount(0);
+    await screen.getByRole('link', 'Go to dashboard').first().click();
+    await expect(browser).toHaveURL(new RegExp(`/p/${await services.platform.slug(APP)}$`));
+  });
+
   test('an unknown report id shows "Report not found"', async ({ app, screen, services }) => {
     await app.open(`/p/${await services.platform.slug(APP)}/feedback/e2e-no-such-report`);
     await expect(screen.getByRole('heading', 'Report not found')).toBeVisible();

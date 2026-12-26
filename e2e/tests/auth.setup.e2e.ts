@@ -6,7 +6,7 @@ import { expect, test } from '../support/test.ts';
  * Continue posts the hashed token to /auth/callback, which sets the session cookies. Tests that use `session: 'owner'` start signed in.
  */
 test.setup('sign in as the e2e user', { sessions: ['owner'] }, async ({ app, browser, screen, services, session }) => {
-  await app.open(await services.platform.signInPath('/'));
+  await app.open(await services.platform.signInPath('/dashboard'));
   await screen.getByRole('button', 'Continue').click();
   // A user with no app is sent to the wizard.
   await expect(browser).toHaveURL(/\/new$/);

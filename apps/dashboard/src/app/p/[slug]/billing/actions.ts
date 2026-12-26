@@ -10,7 +10,7 @@ const SLUG = /^[a-z0-9][a-z0-9-]{1,62}$/;
 /** Calls the billing edge function as the signed-in user, then sends the browser to Stripe. */
 async function go(route: 'checkout' | 'portal', form: FormData, extra: Record<string, unknown> = {}) {
   const slug = String(form.get('slug') ?? '');
-  const back = SLUG.test(slug) ? `/p/${slug}/billing` : '/';
+  const back = SLUG.test(slug) ? `/p/${slug}/billing` : '/dashboard';
   const supabase = await supabaseServer();
   // The access token is only forwarded; the edge function verifies it with Supabase Auth.
   const { data } = await supabase.auth.getSession();
@@ -31,7 +31,7 @@ export async function manageBilling(form: FormData) {
 /** The final "Confirm withdrawal": the billing function cancels, refunds and mails the confirmation. */
 export async function withdraw(form: FormData) {
   const slug = String(form.get('slug') ?? '');
-  const back = SLUG.test(slug) ? `/p/${slug}/billing` : '/';
+  const back = SLUG.test(slug) ? `/p/${slug}/billing` : '/dashboard';
   const supabase = await supabaseServer();
   const { data } = await supabase.auth.getSession();
   if (!data.session) redirect(`/login?next=${encodeURIComponent(`${back}/withdraw`)}`);

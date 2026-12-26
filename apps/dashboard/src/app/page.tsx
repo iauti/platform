@@ -1,6 +1,4 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
-import { session } from '@/lib/projects';
 import { supabaseServer } from '@/lib/supabase/server';
 import { Landing } from './_landing/landing';
 
@@ -15,14 +13,8 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', url: 'https://platform.iautilabs.com/', siteName: 'IAUTI Platform', title: 'IAUTI Platform — decide which app versions may run', description: DESCRIPTION },
 };
 
-/**
- * Signed out: the landing page. Signed in: admins land on the overview; others open their first
- * project or create one.
- */
+/** The landing page for everyone; signed in, its buttons open the dashboard (app/dashboard). */
 export default async function Home() {
   const { data } = await (await supabaseServer()).auth.getClaims();
-  if (!data?.claims) return <Landing />;
-  const { projects, isAdmin } = await session();
-  const first = projects[0];
-  redirect(isAdmin ? '/admin' : first ? `/p/${first.slug}` : '/new');
+  return <Landing signedIn={Boolean(data?.claims)} />;
 }

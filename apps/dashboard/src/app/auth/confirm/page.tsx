@@ -20,7 +20,7 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Prom
             <p className="text-body text-muted">Continue to sign in to IAUTI Platform in this browser.</p>
             <input type="hidden" name="token_hash" value={token_hash} />
             <input type="hidden" name="type" value={type} />
-            <input type="hidden" name="next" value={next ?? '/'} />
+            <input type="hidden" name="next" value={next ?? '/dashboard'} />
             <Button type="submit" size="lg" className="w-full" autoFocus>
               Continue
             </Button>

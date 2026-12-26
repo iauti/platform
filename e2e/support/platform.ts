@@ -237,7 +237,7 @@ export const platform = defineService({
        * button posts to /auth/callback.
        * Single use, expires in an hour.
        */
-      signInPath: async (next = '/') => {
+      signInPath: async (next = '/dashboard') => {
         const { data, error } = await admin.auth.admin.generateLink({
           type: 'magiclink',
           email: E2E_EMAIL,

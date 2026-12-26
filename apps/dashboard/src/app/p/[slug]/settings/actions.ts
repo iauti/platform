@@ -69,6 +69,6 @@ export async function removeMember(form: FormData) {
   const { data: auth } = await supabase.auth.getClaims();
   const { error } = await supabase.rpc('remove_member', { p_project: String(form.get('project') ?? ''), p_user: user });
   if (error) redirect(`/p/${slug}/settings?team_error=${encodeURIComponent(inviteDbError(error) ?? 'Not removed.')}#members`);
-  if (auth?.claims?.sub === user) redirect('/');
+  if (auth?.claims?.sub === user) redirect('/dashboard');
   revalidatePath(`/p/${slug}/settings`);
 }

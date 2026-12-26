@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { supabaseServer } from '@/lib/supabase/server';
 
-const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/');
+const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard');
 
 const finish = async (origin: string, params: { get(name: string): unknown }, status?: number) => {
   const read = (name: string) => {
@@ -23,7 +23,7 @@ const finish = async (origin: string, params: { get(name: string): unknown }, st
 
   if (error) {
     const to = new URL('/login', origin);
-    if (next !== '/') to.searchParams.set('next', next);
+    if (next !== '/dashboard') to.searchParams.set('next', next);
     to.searchParams.set('error', /expired|invalid/i.test(error.message) ? 'That code or link has expired or was already used. Ask for a new one.' : error.message);
     return NextResponse.redirect(to, status);
   }
