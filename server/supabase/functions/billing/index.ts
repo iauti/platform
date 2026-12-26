@@ -2,6 +2,7 @@
 //
 //   POST /functions/v1/billing/checkout  { interval: 'month' | 'year', returnPath? }  user JWT → { url }
 //   POST /functions/v1/billing/portal    { returnPath? }                              user JWT → { url }
+//   POST /functions/v1/billing/withdraw  { name, email? }                             user JWT → { withdrawal }
 //   POST /functions/v1/billing/webhook   Stripe events (Stripe-Signature)            → 200
 //
 // An edge function, not a Next route: the webhook writes plan state, which needs the service
@@ -13,10 +14,11 @@
 // STRIPE_PRICE_PRO_YEARLY (lookup keys, default pro_monthly_eur / pro_yearly_eur), optional
 // STRIPE_PORTAL_CONFIGURATION (`bpc_…`, the customer portal configuration; unset = the Stripe
 // account's default, set it when the account is shared with other products), DASHBOARD_URL,
-// BREVO_API_KEY (plan-changed and payment-failed mail). Never logs keys, emails or payloads.
+// BREVO_API_KEY (welcome, plan-changed, payment-failed and withdrawal mail). Never logs keys,
+// names, emails, amounts or payloads.
 import { createBillingHandler, planOf, rpcBillingStore, stripeProvider, type RpcClient } from '../_shared/billing/index.ts';
 import { billingEvents } from '../_shared/notifications/index.ts';
-import { DASHBOARD_URL, env, notifierFor, serviceClient, waitUntil } from '../_shared/server.ts';
+import { DASHBOARD_URL, env, notifierFor, serviceClient, waitUntil, withdrawalMailsFor } from '../_shared/server.ts';
 
 const supabase = serviceClient();
 const api = supabase.schema('ops_api') as unknown as RpcClient;
@@ -45,6 +47,8 @@ const handler = createBillingHandler({
   onOutcome: async (outcome) => {
     await Promise.all(billingEvents(outcome, (id) => planOf(id).name).map((event) => notifier.notify(event)));
   },
+  // The withdrawal confirmation (durable medium) and the seller's copy, before the answer.
+  onWithdrawal: withdrawalMailsFor(api),
   waitUntil,
   log: {
     info: (event, fields) => console.log(event, JSON.stringify(fields ?? {})),

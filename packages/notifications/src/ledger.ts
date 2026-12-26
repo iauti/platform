@@ -22,7 +22,8 @@ const month = (now: Date) => now.toISOString().slice(0, 7);
 /**
  * The idempotency key of one delivery, or null when the event has nothing to dedupe on. Periods
  * are UTC: a plan change or failed payment mails once a day per account, usage once a month per
- * level, feedback once per report and member, a reply once per message and member.
+ * level, feedback once per report and member, a reply once per message and member, the welcome
+ * (contract confirmation) once per subscription.
  */
 export function deliveryKey(event: DomainEvent, delivery: Pick<Delivery, 'channel' | 'recipient'>, now: Date): string | null {
   const to = `${delivery.channel}:${delivery.recipient.userId}`;
@@ -33,6 +34,8 @@ export function deliveryKey(event: DomainEvent, delivery: Pick<Delivery, 'channe
       return event.messageId ? `thread-replied:${event.projectId}:${event.reportId}:${event.messageId}:${to}` : null;
     case 'billing.plan_changed':
       return `plan-changed:${event.accountId}:${event.fromPlan}>${event.toPlan}:${day(now)}:${to}`;
+    case 'billing.pro_started':
+      return `pro-welcome:${event.accountId}:${event.subscriptionId}:${to}`;
     case 'billing.payment_failed':
       return `payment-failed:${event.accountId}:${day(now)}:${to}`;
     case 'usage.near_limit':

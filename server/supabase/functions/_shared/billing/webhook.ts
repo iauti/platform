@@ -42,7 +42,23 @@ export type BillingOutcome =
       paymentFailed: boolean;
       /** The event was older than state already applied: recorded, nothing changed. */
       stale: boolean;
+      /**
+       * A new Pro contract: the first subscription event that puts this subscription on Pro with
+       * its price known. The welcome mail (the contract confirmation) is sent once for it.
+       */
+      contract?: ContractStarted;
     };
+
+export interface ContractStarted {
+  subscriptionId: string;
+  plan: PlanId;
+  interval: 'month' | 'year' | null;
+  /** Minor units, VAT included; null when the price has no amount. */
+  amount: number | null;
+  currency: string | null;
+  /** ISO time the subscription started. */
+  startedAt: string | null;
+}
 
 type Obj = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
@@ -156,6 +172,7 @@ export async function applyStripeEvent(
   let patch: AccountPatch = {};
   let paymentFailed = false;
   let stale = false;
+  let contract: ContractStarted | undefined;
   const eventAt = iso(event.created);
 
   switch (event.type) {
@@ -180,6 +197,20 @@ export async function applyStripeEvent(
         break;
       }
       patch = { ...subscriptionPatch(o, lookupKeyOverrides), stripeEventAt: eventAt };
+      // New to Pro, or Pro before the price was known (checkout.session.completed came first),
+      // or another subscription: a new contract.
+      if (patch.plan !== 'free' && patch.stripeSubscriptionId && (account.plan === 'free' || !account.priceLookupKey || account.stripeSubscriptionId !== patch.stripeSubscriptionId)) {
+        const price = obj(firstItem(o).price);
+        const interval = obj(price.recurring).interval;
+        contract = {
+          subscriptionId: patch.stripeSubscriptionId,
+          plan: patch.plan ?? 'pro',
+          interval: interval === 'month' || interval === 'year' ? interval : (priceFor(patch.priceLookupKey)?.price.interval ?? null),
+          amount: typeof price.unit_amount === 'number' ? price.unit_amount : null,
+          currency: str(price.currency),
+          startedAt: patch.subscriptionStartedAt ?? null,
+        };
+      }
       break;
     }
     case 'customer.subscription.deleted': {
@@ -216,5 +247,6 @@ export async function applyStripeEvent(
     planAfter: patch.plan ?? account.plan,
     paymentFailed,
     stale,
+    ...(contract ? { contract } : {}),
   };
 }

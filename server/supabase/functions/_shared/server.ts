@@ -3,7 +3,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import type { RpcClient } from './billing/index.ts';
 import { brevoTransport, createMailer } from './mail/index.ts';
-import { createNotifier, emailChannel, rpcDirectory, rpcMailLedger, type Notifier } from './notifications/index.ts';
+import { createNotifier, emailChannel, rpcDirectory, rpcMailLedger, withdrawalMailer, type Notifier, type WithdrawalMail } from './notifications/index.ts';
+import { planOf } from './billing/index.ts';
 
 export const env = (name: string): string => Deno.env.get(name) ?? '';
 
@@ -26,6 +27,29 @@ export function notifierFor(api: RpcClient): Notifier {
     dashboardUrl: DASHBOARD_URL,
     ledger: rpcMailLedger(api),
   });
+}
+
+/** Where the seller's copy of a withdrawal goes. */
+export const SELLER_EMAIL = 'hello@iautilabs.com';
+
+/**
+ * The withdrawal confirmation and the seller's copy over Brevo, claimed in ops.mail_log. Without
+ * BREVO_API_KEY nothing is sent (logged as a count).
+ */
+export function withdrawalMailsFor(api: RpcClient): (w: WithdrawalMail) => Promise<void> {
+  const apiKey = env('BREVO_API_KEY');
+  if (!apiKey) return async () => console.log('notify', JSON.stringify({ type: 'billing.withdrawal', skipped: 2 }));
+  const send = withdrawalMailer({
+    mailer: createMailer({ transport: brevoTransport({ apiKey }) }),
+    ledger: rpcMailLedger(api),
+    directory: rpcDirectory(api),
+    dashboardUrl: DASHBOARD_URL,
+    sellerEmail: SELLER_EMAIL,
+    planName: (id) => planOf(id).name,
+  });
+  return async (w) => {
+    await send(w);
+  };
 }
 
 /** Keeps background work (mail) running after the response; a no-op outside Supabase's runtime. */

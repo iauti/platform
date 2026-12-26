@@ -9,6 +9,9 @@ import { TOPIC_OF, type DomainEvent, type Topic } from './events';
 
 export type ChannelId = 'email';
 
+/** The EU withdrawal period (mirrors WITHDRAWAL_DAYS in @iauti/platform-billing). */
+const WITHDRAWAL_DAYS = 14;
+
 export interface Delivery {
   channel: ChannelId;
   recipient: Recipient;
@@ -47,11 +50,28 @@ export function decide(event: DomainEvent, audience: Audience, { dashboardUrl }:
         : fan(p.members, { template: 'thread-replied', params: { projectName: p.name, reportUrl, settingsUrl } });
     }
     case 'billing.plan_changed':
+    case 'billing.pro_started':
     case 'billing.payment_failed':
     case 'usage.near_limit': {
       const a = audience.account;
       if (!a?.owner) return [];
       const billingUrl = link(dashboardUrl, a.projectSlug ? `p/${encodeURIComponent(a.projectSlug)}/billing` : '');
+      if (event.type === 'billing.pro_started') {
+        const start = event.startedAt ? Date.parse(event.startedAt) : NaN;
+        return fan([a.owner], {
+          template: 'pro-welcome',
+          params: {
+            planName: event.planName,
+            interval: event.interval,
+            amount: event.amount,
+            currency: event.currency,
+            startedAt: event.startedAt,
+            withdrawalDeadline: Number.isFinite(start) ? new Date(start + WITHDRAWAL_DAYS * 86_400_000).toISOString() : null,
+            termsUrl: link(dashboardUrl, 'terms'),
+            billingUrl,
+          },
+        });
+      }
       if (event.type === 'billing.plan_changed') return fan([a.owner], { template: 'plan-changed', params: { fromPlan: event.fromPlan, toPlan: event.toPlan, billingUrl } });
       if (event.type === 'billing.payment_failed') return fan([a.owner], { template: 'payment-failed', params: { billingUrl } });
       return fan([a.owner], { template: 'usage-near-limit', params: { used: event.used, limit: event.limit, level: event.level, planName: event.planName, billingUrl } });

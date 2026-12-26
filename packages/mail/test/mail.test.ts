@@ -1,6 +1,6 @@
 import { colors } from '@iauti/platform-theme';
 import { describe, expect, it } from 'vitest';
-import { MailError, brand, brevoPayload, brevoTransport, createMailer, escapeHtml, memoryMailer, renderTemplate, templates, type TemplateId } from '../src';
+import { MailError, brand, brevoPayload, brevoTransport, createMailer, escapeHtml, formatDate, formatDateTime, formatMoney, memoryMailer, renderTemplate, templates, type TemplateId } from '../src';
 
 const SAMPLE: { [T in TemplateId]: Parameters<(typeof templates)[T]>[0] } = {
   'feedback-received': { projectName: 'Suitcase', kind: 'bug', reportUrl: 'https://platform.iautilabs.com/p/suitcase/feedback/r1', settingsUrl: 'https://platform.iautilabs.com/p/suitcase/settings' },
@@ -9,6 +9,18 @@ const SAMPLE: { [T in TemplateId]: Parameters<(typeof templates)[T]>[0] } = {
   'payment-failed': { billingUrl: 'https://platform.iautilabs.com/p/suitcase/billing' },
   'usage-near-limit': { used: 912, limit: 1000, level: 'near', planName: 'Free', billingUrl: 'https://platform.iautilabs.com/p/suitcase/billing' },
   'team-invite': { projectName: 'Suitcase', inviterEmail: 'ann@example.com', acceptUrl: 'https://platform.iautilabs.com/invite/abc', expiresInDays: 7 },
+  'pro-welcome': {
+    planName: 'Pro', interval: 'month', amount: 1900, currency: 'eur', startedAt: '2026-12-20T09:00:00Z', withdrawalDeadline: '2027-01-03T09:00:00Z',
+    termsUrl: 'https://platform.iautilabs.com/terms', billingUrl: 'https://platform.iautilabs.com/p/suitcase/billing',
+  },
+  'withdrawal-confirmation': {
+    name: 'Ana Popescu', planName: 'Pro', interval: 'month', startedAt: '2026-12-20T09:00:00Z', receivedAt: '2026-12-23T09:00:00Z', refundAmount: 1655, currency: 'eur',
+    billingUrl: 'https://platform.iautilabs.com/p/suitcase/billing',
+  },
+  'withdrawal-received': {
+    name: 'Ana Popescu', email: 'ana@example.com', accountId: 'acct-1', refundId: 're_1', planName: 'Pro', interval: 'year', startedAt: '2026-12-20T09:00:00Z',
+    receivedAt: '2026-12-23T09:00:00Z', refundAmount: 18844, currency: 'eur', billingUrl: 'https://platform.iautilabs.com/p/suitcase/billing',
+  },
 };
 
 describe('templates', () => {
@@ -51,6 +63,52 @@ describe('templates', () => {
     expect(over.subject).toBe('Your apps reached the Free install limit');
     expect(over.text).toContain('1,200 monthly active installs');
     expect(over.text).toContain('Nothing stops');
+  });
+});
+
+describe('contract and withdrawal mails', () => {
+  it('welcome to Pro confirms the contract: seller, plan and price, renewal, terms and the withdrawal right', () => {
+    const r = renderTemplate('pro-welcome', SAMPLE['pro-welcome']);
+    expect(r.subject).toBe('Welcome to IAUTI Platform Pro');
+    expect(r.text).toContain('Seller: IG Next e.U., Vorgartenstraße 120B/18, 1020 Wien, Austria, hello@iautilabs.com.');
+    expect(r.text).toContain('Plan: IAUTI Platform Pro, monthly, €19.00 a month, VAT included. Started 20 December 2026.');
+    expect(r.text).toContain('It renews every month until you cancel.');
+    expect(r.text).toContain('Terms: https://platform.iautilabs.com/terms');
+    expect(r.text).toContain('withdraw within 14 days, until 3 January 2027, 10:00 CET');
+    expect(r.text).toContain('Withdraw from contract here');
+    expect(r.html).toContain('href="https://platform.iautilabs.com/p/suitcase/billing"');
+    const yearly = renderTemplate('pro-welcome', { ...SAMPLE['pro-welcome'], interval: 'year', amount: 19000 });
+    expect(yearly.text).toContain('Pro, yearly, €190.00 a year');
+    expect(yearly.text).toContain('renews every year');
+    expect(renderTemplate('pro-welcome', { ...SAMPLE['pro-welcome'], amount: null, withdrawalDeadline: null }).text).toContain('Plan: IAUTI Platform Pro, monthly. Started');
+  });
+
+  it('the withdrawal confirmation says what, when, how much and that the account is on Free', () => {
+    const r = renderTemplate('withdrawal-confirmation', SAMPLE['withdrawal-confirmation']);
+    expect(r.subject).toBe('We received your withdrawal');
+    expect(r.text).toContain('Hello Ana Popescu');
+    expect(r.text).toContain('Contract: IAUTI Platform Pro, monthly, started 20 December 2026.');
+    expect(r.text).toContain('Withdrawal received: 23 December 2026, 10:00 CET.');
+    expect(r.text).toContain('Refund: €16.55, to the payment method you used, within 14 days.');
+    expect(r.text).toContain('your account moved to Free');
+    expect(renderTemplate('withdrawal-confirmation', { ...SAMPLE['withdrawal-confirmation'], refundAmount: 0 }).text).toContain('nothing to refund');
+    expect(renderTemplate('withdrawal-confirmation', { ...SAMPLE['withdrawal-confirmation'], name: '<i>x</i>' }).html).toContain('&lt;i&gt;x&lt;/i&gt;');
+  });
+
+  it('the seller copy names the customer, the account and the Stripe refund', () => {
+    const r = renderTemplate('withdrawal-received', SAMPLE['withdrawal-received']);
+    expect(r.subject).toBe('Withdrawal received: IAUTI Platform Pro, yearly');
+    expect(r.text).toContain('sent to ana@example.com');
+    expect(r.text).toContain('Name: Ana Popescu. Account: acct-1.');
+    expect(r.text).toContain('Refund: €188.44');
+    expect(r.text).toContain('Stripe refund: re_1.');
+  });
+
+  it('formats money and Vienna times', () => {
+    expect(formatMoney(1900, 'eur')).toBe('€19.00');
+    expect(formatMoney(1234, 'usd')).toBe('US$12.34');
+    expect(formatDateTime('2026-07-01T12:00:00Z')).toBe('1 July 2026, 14:00 CEST');
+    expect(formatDate(null)).toBe('unknown date');
   });
 });
 

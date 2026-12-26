@@ -7,6 +7,12 @@ export const brand = {
   from: { email: 'no-reply@iautilabs.com', name: 'IAUTI Platform' },
   replyTo: { email: 'support@iautilabs.com', name: 'IAUTI Platform support' },
   dashboardUrl: 'https://platform.iautilabs.com',
+  /** Who sells Pro: named in the contract confirmation and the withdrawal mails. */
+  seller: {
+    name: 'IG Next e.U.',
+    address: 'Vorgartenstraße 120B/18, 1020 Wien, Austria',
+    email: 'hello@iautilabs.com',
+  },
   font: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
   colors: {
     accent: '#6624FF',

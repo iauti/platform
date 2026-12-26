@@ -142,8 +142,30 @@ describe('applyStripeEvent', () => {
     expect(retryUnknownAccount({ customerId: 'cus' }, 0, now)).toBe(false);
   });
 
-  describe('a withdrawal', () => {
+  describe('a new Pro contract (the welcome mail)', () => {
     const priced = { start_date: 1_766_400_000, items: { data: [{ id: 'si_1', current_period_end: 1_769_078_400, price: { id: 'price_1', lookup_key: 'pro_monthly_eur', unit_amount: 1900, currency: 'eur', recurring: { interval: 'month' } } }] } };
+
+    it('is reported once, by the first subscription event with the price, also after checkout came first', async () => {
+      const store = setup();
+      expect((await applyStripeEvent(ev(checkoutCompleted), store)) as { contract?: unknown }).not.toHaveProperty('contract');
+      const first = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'active', 1_766_400_100, 'evt_u1', priced)), store);
+      expect(first).toMatchObject({
+        status: 'applied',
+        contract: { subscriptionId: 'sub_1', plan: 'pro', interval: 'month', amount: 1900, currency: 'eur', startedAt: '2025-12-22T10:40:00.000Z' },
+      });
+      expect(store.accounts.get(ACCOUNT)!.subscriptionStartedAt).toBe('2025-12-22T10:40:00.000Z');
+      const renewal = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'active', 1_769_078_500, 'evt_u2', priced)), store);
+      expect(renewal).not.toHaveProperty('contract');
+    });
+
+    it('is reported when the subscription event comes first, not for an incomplete one', async () => {
+      const store = setup();
+      const incomplete = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.created', 'incomplete', 1_766_400_000, 'e1', priced)), store);
+      expect(incomplete).not.toHaveProperty('contract');
+      const active = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'active', 1_766_400_001, 'e2', priced)), store);
+      expect(active).toMatchObject({ planBefore: 'free', planAfter: 'pro', contract: { subscriptionId: 'sub_1' } });
+      expect(await applyStripeEvent(ev(checkoutCompleted), store)).not.toHaveProperty('contract');
+    });
 
     it('a withdrawal (cancelled at once) moves the account to Free through subscription.deleted', async () => {
       const store = setup();
