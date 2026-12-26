@@ -31,6 +31,14 @@ export interface AccountInfo {
   hasCustomer: boolean;
 }
 
+export interface WithdrawalInfo {
+  status: string;
+  refundAmount: number | null;
+  /** The Stripe refund's status and metadata.reason (test mode only), when there is a refund. */
+  refundStatus: string | null;
+  refundReason: string | null;
+}
+
 export interface ReportInfo {
   id: string;
   status: string;
@@ -175,11 +183,15 @@ export const platform = defineService({
         throw new Error('the e2e account has a Stripe customer but STRIPE_SECRET_KEY is not set: cannot clean it up');
       }
       if (account) {
+        // Withdrawals of the e2e account (the withdrawal test writes one per run).
+        const { error: wdErr } = await ops.from('withdrawals').delete().eq('account_id', account.id);
+        if (wdErr) fail('delete the e2e withdrawals', wdErr);
         const { error } = await ops
           .from('accounts')
           .update({
             plan: 'free', stripe_customer_id: null, stripe_subscription_id: null, subscription_status: null,
             price_lookup_key: null, current_period_end: null, cancel_at_period_end: false, stripe_event_at: null,
+            subscription_started_at: null,
             updated_at: new Date().toISOString(),
           })
           .eq('id', account.id);
@@ -272,6 +284,17 @@ export const platform = defineService({
           cancelAtPeriodEnd: a?.cancel_at_period_end ?? false,
           hasCustomer: Boolean(a?.stripe_customer_id),
         };
+      },
+      /** The e2e account's withdrawal, with its Stripe refund (test mode), or null. */
+      withdrawal: async (): Promise<WithdrawalInfo | null> => {
+        const a = await accountRow();
+        if (!a) return null;
+        const { data, error } = await ops.from('withdrawals').select('status, refund_amount, stripe_refund_id').eq('account_id', a.id).order('received_at', { ascending: false }).limit(1).maybeSingle();
+        if (error) fail('read the withdrawal', error);
+        if (!data) return null;
+        const w = data as { status: string; refund_amount: number | null; stripe_refund_id: string | null };
+        const refund = w.stripe_refund_id && stripe ? await stripe<{ status?: string; metadata?: { reason?: string } }>('GET', `/v1/refunds/${w.stripe_refund_id}`) : null;
+        return { status: w.status, refundAmount: w.refund_amount, refundStatus: refund?.status ?? null, refundReason: refund?.metadata?.reason ?? null };
       },
       /** The project count of the e2e user (the Free limit is one). */
       projectCount: async () => (await memberProjects()).length,

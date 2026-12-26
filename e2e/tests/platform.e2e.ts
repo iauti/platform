@@ -249,7 +249,7 @@ describe('billing', { session: 'owner', tags: ['billing'] }, () => {
   });
 
   test(
-    'test card checkout turns on Pro after the webhook; screenshots are kept; cancel in the portal',
+    'test card checkout turns on Pro after the webhook; screenshots are kept; cancel in the portal; withdraw',
     { tags: ['stripe'], timeout: 240_000, skip: STRIPE_SKIP },
     async ({ app, browser, request, screen, services }) => {
       const slug = await services.platform.slug(APP);
@@ -299,6 +299,24 @@ describe('billing', { session: 'owner', tags: ['billing'] }, () => {
       await expect.poll(async () => (await services.platform.account()).cancelAtPeriodEnd, { timeout: 45_000, interval: 2_000 }).toBe(true);
       await app.open(`/p/${slug}/billing`);
       await expect(screen.getByText(/^Pro until .+, then Free\.$/)).toBeVisible();
+
+      // The EU withdrawal (within 14 days of subscribing): Pro ends now, a pro-rata refund, Free.
+      await screen.getByRole('link', 'Withdraw from contract here').tap();
+      await expect(screen.getByRole('heading', 'Withdraw from contract')).toBeVisible();
+      await expect(screen.getByRole('textbox', 'Contract')).toHaveValue(/^IAUTI Platform Pro, monthly, since /);
+      await expect(screen.getByRole('textbox', 'Email for the confirmation')).not.toHaveValue('');
+      await screen.getByRole('textbox', 'Your name').fill('E2E Tester');
+      await screen.getByRole('button', 'Confirm withdrawal').tap();
+      await browser.waitForURL(new RegExp(`/p/${slug}/billing\\?withdrawn=1`), { timeout: 60_000 });
+      await expect(screen.getByText(/^We received your withdrawal on /)).toBeVisible();
+      // Withdrawn on the day of subscribing: one started day is kept, the rest refunded.
+      const withdrawal = await services.platform.withdrawal();
+      expect(withdrawal).toMatchObject({ status: 'completed', refundStatus: expect.stringMatching(/^(succeeded|pending)$/), refundReason: 'withdrawal' });
+      expect(withdrawal!.refundAmount).toBeGreaterThan(0);
+      await expect.poll(async () => (await services.platform.account()).plan, { timeout: 45_000, interval: 2_000 }).toBe('free');
+      await app.open(`/p/${slug}/billing`);
+      await expect(screen.getByText('Free plan.')).toBeVisible();
+      await expect(screen.getByRole('link', 'Withdraw from contract here')).not.toBeVisible();
     },
   );
 });
