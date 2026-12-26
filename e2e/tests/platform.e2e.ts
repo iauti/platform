@@ -304,7 +304,7 @@ describe('billing', { session: 'owner', tags: ['billing'] }, () => {
       await screen.getByRole('link', 'Withdraw from contract here').tap();
       await expect(screen.getByRole('heading', 'Withdraw from contract')).toBeVisible();
       await expect(screen.getByRole('textbox', 'Contract')).toHaveValue(/^IAUTI Platform Pro, monthly, since /);
-      await expect(screen.getByRole('textbox', 'Email for the confirmation')).not.toHaveValue('');
+      await expect(screen.getByRole('textbox', /^Email for the confirmation/)).not.toHaveValue('');
       await screen.getByRole('textbox', 'Your name').fill('E2E Tester');
       await screen.getByRole('button', 'Confirm withdrawal').tap();
       await browser.waitForURL(new RegExp(`/p/${slug}/billing\\?withdrawn=1`), { timeout: 60_000 });

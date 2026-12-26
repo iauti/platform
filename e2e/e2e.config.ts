@@ -34,7 +34,7 @@ export default defineConfig({
   // One signed-in user, one Free app: the flow runs in order, on one worker.
   workers: 1,
   // One retry for network blips (Chromium sometimes times out on the CDN here); e2e marks such a pass as flaky.
-  retries: 1,
+  retries: Number(process.env.E2E_RETRIES ?? 1),
   timeout: 120_000,
   actionTimeout: 20_000,
   assertionTimeout: 15_000,
