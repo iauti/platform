@@ -1,6 +1,7 @@
 // Generated from packages/billing/src/store.ts by scripts/vendor-server-modules.mjs. Do not edit: change the package and re-run it.
 /** The billing store port: where accounts and processed webhook events live. */
 import type { AccountPatch, BillingAccount } from './account.ts';
+import type { WithdrawalClaim, WithdrawalRecord, WithdrawalResult } from './withdrawal.ts';
 
 export interface AccountRef {
   accountId?: string | null;
@@ -22,4 +23,13 @@ export interface BillingStore {
    * a delivery count). It does not count as processed: a later delivery can still apply it.
    */
   recordUnknown(eventId: string, type: string): Promise<void>;
+  /** The account's newest withdrawal (ops.withdrawals), or null. */
+  latestWithdrawal(accountId: string): Promise<WithdrawalRecord | null>;
+  /**
+   * Records a withdrawal as received (pending), once per subscription: a second claim for the
+   * same subscription returns the first record unchanged (its receivedAt, name and email).
+   */
+  claimWithdrawal(claim: WithdrawalClaim): Promise<WithdrawalRecord>;
+  /** Marks it completed with the refund; completing a completed one returns it unchanged. */
+  completeWithdrawal(id: string, result: WithdrawalResult): Promise<WithdrawalRecord>;
 }

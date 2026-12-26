@@ -30,6 +30,32 @@ describe('rpc billing store', () => {
     ]);
   });
 
+  it('withdrawals: claim, complete and the latest, with snake_case arguments', async () => {
+    const calls: [string, unknown][] = [];
+    const row = {
+      id: 'w1', account_id: 'a1', stripe_subscription_id: 'sub_1', received_at: '2026-12-23T09:00:00+00:00', name: 'Ana', email: 'ana@example.com',
+      plan: 'pro', billing_interval: 'month', subscription_started_at: '2026-12-20T09:00:00+00:00', status: 'completed', refund_amount: 1655, currency: 'eur', stripe_refund_id: 're_1',
+    };
+    const store = rpcBillingStore({
+      rpc: async (fn, args) => {
+        calls.push([fn, args]);
+        return { data: fn === 'billing_latest_withdrawal' ? [] : [row], error: null };
+      },
+    });
+    expect(await store.latestWithdrawal('a1')).toBeNull();
+    const claimed = await store.claimWithdrawal({ accountId: 'a1', subscriptionId: 'sub_1', name: 'Ana', email: 'ana@example.com', plan: 'pro', interval: 'month', subscriptionStartedAt: '2026-12-20T09:00:00Z', receivedAt: '2026-12-23T09:00:00Z' });
+    expect(claimed).toEqual({
+      id: 'w1', accountId: 'a1', subscriptionId: 'sub_1', receivedAt: '2026-12-23T09:00:00+00:00', name: 'Ana', email: 'ana@example.com', plan: 'pro', interval: 'month',
+      subscriptionStartedAt: '2026-12-20T09:00:00+00:00', status: 'completed', refundAmount: 1655, currency: 'eur', refundId: 're_1',
+    });
+    await store.completeWithdrawal('w1', { refundAmount: 1655, currency: 'eur', refundId: 're_1' });
+    expect(calls).toEqual([
+      ['billing_latest_withdrawal', { p_account: 'a1' }],
+      ['billing_claim_withdrawal', { p_account: 'a1', p_subscription: 'sub_1', p_name: 'Ana', p_email: 'ana@example.com', p_plan: 'pro', p_interval: 'month', p_started_at: '2026-12-20T09:00:00Z', p_received_at: '2026-12-23T09:00:00Z' }],
+      ['billing_complete_withdrawal', { p_withdrawal: 'w1', p_amount: 1655, p_currency: 'eur', p_refund: 're_1' }],
+    ]);
+  });
+
   it('errors carry only the code', async () => {
     const store = rpcBillingStore({ rpc: async () => ({ data: null, error: { code: '42501', message: 'secret detail' } }) });
     await expect(store.hasProcessed('e')).rejects.toThrow('billing_event_seen: 42501');

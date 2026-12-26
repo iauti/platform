@@ -31,9 +31,51 @@ export interface ProviderEvent {
   data: { object: Record<string, unknown> };
 }
 
+/** The latest invoice of a subscription and the payment that settled it. */
+export interface PaidInvoice {
+  id: string;
+  /** Stripe's `status === 'paid'`. */
+  paid: boolean;
+  /** Minor units (cents), VAT included. */
+  amountPaid: number;
+  currency: string;
+  /** What a refund is made against: the payment intent, or a charge on older payments. */
+  paymentIntentId: string | null;
+  chargeId: string | null;
+}
+
+/** What the withdrawal needs to know about a subscription. Times are Unix seconds. */
+export interface SubscriptionDetails {
+  id: string;
+  status: string | null;
+  /** When the subscription (the contract) started: Stripe's `start_date`. */
+  startDate: number;
+  periodStart: number | null;
+  periodEnd: number | null;
+  lookupKey: string | null;
+  interval: 'month' | 'year' | null;
+  latestInvoice: PaidInvoice | null;
+}
+
+export interface RefundRequest {
+  paymentIntentId: string | null;
+  chargeId: string | null;
+  /** Minor units (cents). */
+  amount: number;
+  metadata: Record<string, string>;
+  /** Sent as Stripe's Idempotency-Key: a retried request creates no second refund. */
+  idempotencyKey: string;
+}
+
 export interface PaymentProvider {
   createCheckout(request: CheckoutRequest): Promise<{ url: string }>;
   createPortal(request: PortalRequest): Promise<{ url: string }>;
+  /** The subscription with its latest invoice, or null when Stripe does not know it. */
+  getSubscription(subscriptionId: string): Promise<SubscriptionDetails | null>;
+  /** Cancels at once: no proration, no final invoice. */
+  cancelSubscription(subscriptionId: string, options: { idempotencyKey: string }): Promise<void>;
+  /** Refunds part of a payment; a withdrawal refund already made for it is returned instead. */
+  createRefund(request: RefundRequest): Promise<{ id: string }>;
   /** Verifies the raw webhook body and its signature header; throws SignatureError. */
   verifyWebhook(rawBody: string, signatureHeader: string | null): Promise<ProviderEvent>;
 }

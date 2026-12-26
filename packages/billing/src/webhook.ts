@@ -78,6 +78,7 @@ export function subscriptionPatch(sub: Obj, overrides: LookupKeyOverrides = {}):
     // A cancellation set for before the period ends is when access ends.
     currentPeriodEnd: cancelAt && (!periodEnd || cancelAt < periodEnd) ? cancelAt : periodEnd,
     cancelAtPeriodEnd: sub.cancel_at_period_end === true || cancelAt !== null,
+    subscriptionStartedAt: iso(sub.start_date),
   };
 }
 
@@ -192,6 +193,7 @@ export async function applyStripeEvent(
         priceLookupKey: null,
         currentPeriodEnd: null,
         cancelAtPeriodEnd: false,
+        subscriptionStartedAt: null,
         stripeEventAt: eventAt,
       };
       break;

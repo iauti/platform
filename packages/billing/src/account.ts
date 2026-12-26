@@ -38,6 +38,8 @@ export interface BillingAccount {
   cancelAtPeriodEnd: boolean;
   /** `created` of the newest Stripe event applied, so an older event delivered late changes nothing. */
   stripeEventAt: string | null;
+  /** When the current subscription started (Stripe's `start_date`): the 14-day withdrawal window. */
+  subscriptionStartedAt: string | null;
 }
 
 export type AccountPatch = Partial<Omit<BillingAccount, 'id' | 'ownerId'>>;

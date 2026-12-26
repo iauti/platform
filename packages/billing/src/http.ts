@@ -5,6 +5,8 @@
  *   POST /checkout   { interval: 'month' | 'year', returnPath? }   signed-in user → { url }
  *                    (a subscription that needs attention → { url: <portal>, portal: true })
  *   POST /portal     { returnPath? }                                signed-in user → { url }
+ *   POST /withdraw   { name, email? }                               signed-in owner → { withdrawal }
+ *                    (EU right of withdrawal: cancels at once, refunds pro rata, see ./withdrawal)
  *   POST /webhook    Stripe event, `Stripe-Signature` verified      → 200 { received, status }
  *
  * Checkout and portal act on the caller's own account (the one that owns their apps). Webhook
@@ -14,12 +16,13 @@
  * racing the checkout that links it, see retryUnknownAccount), 200 otherwise.
  */
 import { needsAttention } from './account';
-import { PLANS, resolveLookupKey, type BillingInterval, type LookupKeyOverrides } from './plans';
+import { PLANS, catalogueKeyFor, priceFor, resolveLookupKey, type BillingInterval, type LookupKeyOverrides } from './plans';
 import type { PaymentProvider } from './provider';
 import { ProviderError } from './provider';
 import { SignatureError } from './signature';
 import type { BillingStore } from './store';
 import { applyStripeEvent, type BillingOutcome } from './webhook';
+import { withdrawalInput, withdrawalOpen, withdrawalRefund, WITHDRAWAL_DAYS, type WithdrawalRecord } from './withdrawal';
 
 export interface Caller {
   userId: string;
@@ -43,6 +46,12 @@ export interface BillingHandlerDeps {
   now?: () => number;
   /** After an event was applied: emit notifications. Must not throw; it is not awaited for the response. */
   onOutcome?(outcome: BillingOutcome): Promise<void> | void;
+  /**
+   * After a withdrawal completed: send the confirmation (durable medium) and the seller's copy.
+   * Awaited before the answer, so the mail leaves without delay; errors are logged, not returned.
+   * It is called again for a repeated request, so it must be idempotent (the mail ledger).
+   */
+  onWithdrawal?(withdrawal: WithdrawalRecord): Promise<void> | void;
   /** Keeps background work alive after the response (EdgeRuntime.waitUntil). */
   waitUntil?(promise: Promise<unknown>): void;
   log?: BillingLog;
@@ -123,6 +132,106 @@ export function createBillingHandler(deps: BillingHandlerDeps): (req: Request) =
     return json(200, session);
   }
 
+  const DAY_MS = 86_400_000;
+  const nowMs = () => (deps.now ?? Date.now)();
+  /** What the owner sees of a withdrawal (their own name and email included). */
+  const view = (w: WithdrawalRecord) => ({
+    status: w.status,
+    receivedAt: w.receivedAt,
+    plan: w.plan,
+    interval: w.interval,
+    subscriptionStartedAt: w.subscriptionStartedAt,
+    name: w.name,
+    email: w.email,
+    refundAmount: w.refundAmount,
+    currency: w.currency,
+  });
+
+  async function confirm(w: WithdrawalRecord) {
+    if (!deps.onWithdrawal) return;
+    try {
+      await deps.onWithdrawal(w);
+    } catch (err) {
+      log.error('billing.withdraw.mail', { error: (err as { code?: string }).code ?? (err as Error)?.name ?? 'error' });
+    }
+  }
+
+  /**
+   * The EU withdrawal. Idempotent: the record is claimed first (once per subscription, with the
+   * time the first request arrived), Stripe calls carry idempotency keys, and a completed record
+   * is answered as it is. A request that failed half-way is finished by the next one.
+   */
+  async function withdraw(req: Request) {
+    const caller = await deps.authenticate(req);
+    if (!caller) return json(401, { error: 'sign in first' });
+    const account = await deps.store.accountForUser(caller.userId);
+    const existing = await deps.store.latestWithdrawal(account.id);
+    const recent = existing && nowMs() - Date.parse(existing.receivedAt) <= WITHDRAWAL_DAYS * DAY_MS;
+    // Done already (the webhook may have cleared the subscription since): the first result.
+    if (existing?.status === 'completed' && (existing.subscriptionId === account.stripeSubscriptionId || (!account.stripeSubscriptionId && recent))) {
+      await confirm(existing);
+      log.info('billing.withdraw', { repeated: true });
+      return json(200, { withdrawal: view(existing), repeated: true });
+    }
+    const pending = existing?.status === 'pending' && (existing.subscriptionId === account.stripeSubscriptionId || !account.stripeSubscriptionId) ? existing : null;
+    const subscriptionId = account.stripeSubscriptionId ?? pending?.subscriptionId ?? null;
+    if (!subscriptionId) return json(409, { error: 'no_subscription' });
+
+    const input = pending ? { name: pending.name, email: pending.email } : withdrawalInput(await body(req), caller.email);
+    if ('error' in input) return json(400, { error: input.error });
+
+    const sub = await deps.provider.getSubscription(subscriptionId);
+    if (!sub) return json(409, { error: 'no_subscription' });
+    const receivedAt = pending?.receivedAt ?? new Date(nowMs()).toISOString();
+    if (!pending) {
+      if (sub.status === 'canceled' || sub.status === 'incomplete_expired') return json(409, { error: 'no_subscription' });
+      if (!withdrawalOpen(sub.startDate * 1000, receivedAt)) return json(409, { error: 'withdrawal_period_over' });
+    }
+    const catalogue = priceFor(catalogueKeyFor(sub.lookupKey, deps.lookupKeyOverrides));
+    let record = await deps.store.claimWithdrawal({
+      accountId: account.id,
+      subscriptionId: sub.id,
+      name: input.name,
+      email: input.email,
+      plan: catalogue?.plan.id ?? account.plan,
+      interval: sub.interval ?? catalogue?.price.interval ?? null,
+      subscriptionStartedAt: new Date(sub.startDate * 1000).toISOString(),
+      receivedAt,
+    });
+    if (record.status === 'completed') {
+      await confirm(record);
+      return json(200, { withdrawal: view(record), repeated: true });
+    }
+
+    // (a) End the subscription now. No proration invoice: the refund below settles the period.
+    if (sub.status !== 'canceled') await deps.provider.cancelSubscription(sub.id, { idempotencyKey: `withdrawal-cancel-${sub.id}` });
+
+    // (b) Refund the latest paid invoice pro rata, for the days before the withdrawal was received.
+    const invoice = sub.latestInvoice?.paid ? sub.latestInvoice : null;
+    const refund =
+      invoice && sub.periodStart && sub.periodEnd
+        ? withdrawalRefund({ amount: invoice.amountPaid, periodStart: sub.periodStart * 1000, periodEnd: sub.periodEnd * 1000, receivedAt: record.receivedAt })
+        : { amount: 0, daysUsed: 0, daysInPeriod: 0 };
+    let refundId: string | null = null;
+    if (invoice && refund.amount > 0) {
+      refundId = (
+        await deps.provider.createRefund({
+          paymentIntentId: invoice.paymentIntentId,
+          chargeId: invoice.chargeId,
+          amount: refund.amount,
+          metadata: { account_id: account.id, reason: 'withdrawal' },
+          idempotencyKey: `withdrawal-refund-${sub.id}`,
+        })
+      ).id;
+    }
+
+    // (c) The record; (d, e) the confirmation and the seller's copy.
+    record = await deps.store.completeWithdrawal(record.id, { refundAmount: refund.amount, currency: invoice?.currency ?? null, refundId });
+    await confirm(record);
+    log.info('billing.withdraw', { interval: record.interval, refunded: refund.amount > 0, daysUsed: refund.daysUsed });
+    return json(200, { withdrawal: view(record), repeated: false });
+  }
+
   async function webhook(req: Request) {
     const raw = await req.text();
     let event;
@@ -159,6 +268,7 @@ export function createBillingHandler(deps: BillingHandlerDeps): (req: Request) =
       if (req.method !== 'POST') return json(405, { error: 'POST only' });
       if (path === '/checkout') return await checkout(req);
       if (path === '/portal') return await portal(req);
+      if (path === '/withdraw') return await withdraw(req);
       if (path === '/webhook') return await webhook(req);
       return json(404, { error: 'no such route' });
     } catch (err) {

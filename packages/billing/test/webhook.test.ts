@@ -142,6 +142,24 @@ describe('applyStripeEvent', () => {
     expect(retryUnknownAccount({ customerId: 'cus' }, 0, now)).toBe(false);
   });
 
+  describe('a withdrawal', () => {
+    const priced = { start_date: 1_766_400_000, items: { data: [{ id: 'si_1', current_period_end: 1_769_078_400, price: { id: 'price_1', lookup_key: 'pro_monthly_eur', unit_amount: 1900, currency: 'eur', recurring: { interval: 'month' } } }] } };
+
+    it('a withdrawal (cancelled at once) moves the account to Free through subscription.deleted', async () => {
+      const store = setup();
+      await applyStripeEvent(ev(checkoutCompleted), store);
+      await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'active', 1_766_400_100, 'evt_u1', priced)), store);
+      const deleted = subscriptionEvent('customer.subscription.deleted', 'canceled', 1_766_700_000, 'evt_d1', {
+        ...priced,
+        canceled_at: 1_766_700_000,
+        ended_at: 1_766_700_000,
+        cancellation_details: { reason: 'cancellation_requested' },
+      });
+      expect(await applyStripeEvent(ev(deleted), store)).toMatchObject({ status: 'applied', planBefore: 'pro', planAfter: 'free', stale: false });
+      expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'free', subscriptionStatus: 'canceled', stripeSubscriptionId: null, subscriptionStartedAt: null, currentPeriodEnd: null });
+    });
+  });
+
   it('maps a renamed lookup key back to the catalogue', async () => {
     const store = setup();
     const e = subscriptionEvent('customer.subscription.created', 'active', 1_766_400_000, 'e5', {

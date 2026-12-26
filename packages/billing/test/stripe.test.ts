@@ -103,6 +103,123 @@ describe('stripe adapter', () => {
     await expect(stripe.verifyWebhook(notEvent, await signStripePayload(notEvent, 'whsec_e'))).rejects.toThrow(/not a Stripe event/);
   });
 
+  describe('withdrawal', () => {
+    /** Answers by "METHOD /path" (query stripped); unknown routes are Stripe 404s. */
+    function routes(table: Record<string, unknown>, calls: Call[]): typeof fetch {
+      return (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        calls.push({ url, method, headers: init?.headers as Record<string, string>, body: init?.body as string | undefined });
+        const key = `${method} ${new URL(url).pathname}`;
+        const found = key in table;
+        return new Response(JSON.stringify(found ? table[key] : { error: { code: 'resource_missing', message: 'No such thing' } }), { status: found ? 200 : 404 });
+      }) as typeof fetch;
+    }
+    const sub = (latest: Record<string, unknown>, over: Record<string, unknown> = {}) => ({
+      id: 'sub_1',
+      status: 'active',
+      start_date: 1_766_221_200,
+      items: { data: [{ current_period_start: 1_766_221_200, current_period_end: 1_768_899_600, price: { lookup_key: 'pro_monthly_eur', recurring: { interval: 'month' } } }] },
+      latest_invoice: latest,
+      ...over,
+    });
+
+    it('reads the subscription with its latest invoice (API before 2025-03-31: payment_intent on the invoice)', async () => {
+      const calls: Call[] = [];
+      const stripe = stripeProvider({
+        secretKey: 'rk_test_x',
+        webhookSecret: 'w',
+        fetch: routes({ 'GET /v1/subscriptions/sub_1': sub({ id: 'in_1', status: 'paid', amount_paid: 1900, currency: 'eur', payment_intent: 'pi_1', charge: 'ch_1' }, { current_period_start: 1_766_221_200, current_period_end: 1_768_899_600 }) }, calls),
+      });
+      expect(await stripe.getSubscription('sub_1')).toEqual({
+        id: 'sub_1',
+        status: 'active',
+        startDate: 1_766_221_200,
+        periodStart: 1_766_221_200,
+        periodEnd: 1_768_899_600,
+        lookupKey: 'pro_monthly_eur',
+        interval: 'month',
+        latestInvoice: { id: 'in_1', paid: true, amountPaid: 1900, currency: 'eur', paymentIntentId: 'pi_1', chargeId: 'ch_1' },
+      });
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.method).toBe('GET');
+      expect(new URL(calls[0]!.url).searchParams.get('expand[0]')).toBe('latest_invoice');
+    });
+
+    it('finds the payment under /v1/invoice_payments on newer API versions', async () => {
+      const calls: Call[] = [];
+      const stripe = stripeProvider({
+        secretKey: 'sk',
+        webhookSecret: 'w',
+        fetch: routes(
+          {
+            'GET /v1/subscriptions/sub_1': sub({ id: 'in_2', status: 'paid', amount_paid: 19000, currency: 'eur' }),
+            'GET /v1/invoice_payments': { data: [{ id: 'inpay_1', payment: { type: 'payment_intent', payment_intent: 'pi_9' } }] },
+          },
+          calls,
+        ),
+      });
+      const out = await stripe.getSubscription('sub_1');
+      expect(out?.periodEnd).toBe(1_768_899_600);
+      expect(out?.latestInvoice).toEqual({ id: 'in_2', paid: true, amountPaid: 19000, currency: 'eur', paymentIntentId: 'pi_9', chargeId: null });
+      expect(Object.fromEntries(new URL(calls[1]!.url).searchParams)).toEqual({ invoice: 'in_2', status: 'paid', limit: '1' });
+    });
+
+    it('an unknown subscription is null; other errors throw', async () => {
+      const stripe = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: routes({}, []) });
+      expect(await stripe.getSubscription('sub_gone')).toBeNull();
+      const broken = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: (async () => new Response('{}', { status: 500 })) as typeof fetch });
+      await expect(broken.getSubscription('sub_1')).rejects.toBeInstanceOf(ProviderError);
+    });
+
+    it('cancels now without proration or a final invoice, with an idempotency key', async () => {
+      const calls: Call[] = [];
+      const stripe = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: routes({ 'DELETE /v1/subscriptions/sub_1': { id: 'sub_1', status: 'canceled' } }, calls) });
+      await stripe.cancelSubscription('sub_1', { idempotencyKey: 'withdrawal-cancel-sub_1' });
+      expect(calls[0]!.method).toBe('DELETE');
+      expect(calls[0]!.body).toBeUndefined();
+      expect(Object.fromEntries(new URL(calls[0]!.url).searchParams)).toEqual({ prorate: 'false', invoice_now: 'false' });
+      expect(calls[0]!.headers['idempotency-key']).toBe('withdrawal-cancel-sub_1');
+    });
+
+    it('refunds part of the payment intent with the withdrawal metadata', async () => {
+      const calls: Call[] = [];
+      const stripe = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: routes({ 'GET /v1/refunds': { data: [] }, 'POST /v1/refunds': { id: 're_1' } }, calls) });
+      const out = await stripe.createRefund({ paymentIntentId: 'pi_1', chargeId: 'ch_1', amount: 1655, metadata: { account_id: 'acct-1', reason: 'withdrawal' }, idempotencyKey: 'withdrawal-refund-sub_1' });
+      expect(out).toEqual({ id: 're_1' });
+      expect(Object.fromEntries(new URL(calls[0]!.url).searchParams)).toEqual({ payment_intent: 'pi_1', limit: '100' });
+      expect(calls[1]!.headers['idempotency-key']).toBe('withdrawal-refund-sub_1');
+      expect(calls[1]!.headers['content-type']).toBe('application/x-www-form-urlencoded');
+      expect(Object.fromEntries(new URLSearchParams(calls[1]!.body))).toEqual({
+        payment_intent: 'pi_1',
+        amount: '1655',
+        reason: 'requested_by_customer',
+        'metadata[account_id]': 'acct-1',
+        'metadata[reason]': 'withdrawal',
+      });
+    });
+
+    it('refunds a charge when there is no payment intent', async () => {
+      const calls: Call[] = [];
+      const stripe = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: routes({ 'GET /v1/refunds': { data: [] }, 'POST /v1/refunds': { id: 're_2' } }, calls) });
+      await stripe.createRefund({ paymentIntentId: null, chargeId: 'ch_1', amount: 100, metadata: { reason: 'withdrawal' }, idempotencyKey: 'k' });
+      expect(new URLSearchParams(calls[1]!.body).get('charge')).toBe('ch_1');
+      expect(new URLSearchParams(calls[1]!.body).has('payment_intent')).toBe(false);
+      await expect(stripe.createRefund({ paymentIntentId: null, chargeId: null, amount: 1, metadata: {}, idempotencyKey: 'k' })).rejects.toMatchObject({ code: 'no_payment' });
+    });
+
+    it('returns a withdrawal refund made earlier instead of a second one', async () => {
+      const calls: Call[] = [];
+      const stripe = stripeProvider({
+        secretKey: 'sk',
+        webhookSecret: 'w',
+        fetch: routes({ 'GET /v1/refunds': { data: [{ id: 're_other', status: 'succeeded', metadata: {} }, { id: 're_old', status: 'succeeded', metadata: { reason: 'withdrawal' } }] } }, calls),
+      });
+      expect(await stripe.createRefund({ paymentIntentId: 'pi_1', chargeId: null, amount: 1655, metadata: { account_id: 'a', reason: 'withdrawal' }, idempotencyKey: 'k' })).toEqual({ id: 're_old' });
+      expect(calls.map((c) => c.method)).toEqual(['GET']);
+    });
+  });
+
   it('form-encodes and drops empty values', () => {
     expect(formEncode({ a: 1, b: null, c: undefined, 'd[e]': 'x y', f: true })).toBe('a=1&d%5Be%5D=x+y&f=true');
   });

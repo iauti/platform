@@ -6,6 +6,7 @@
 import { isSubscriptionStatus, type AccountPatch, type BillingAccount } from './account';
 import { isPlanId } from './plans';
 import type { AccountRef, BillingStore } from './store';
+import type { WithdrawalRecord } from './withdrawal';
 
 export interface RpcClient {
   rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>;
@@ -26,6 +27,27 @@ export function accountFromRow(row: Row): BillingAccount {
     currentPeriodEnd: s(row.current_period_end),
     cancelAtPeriodEnd: row.cancel_at_period_end === true,
     stripeEventAt: s(row.stripe_event_at),
+    subscriptionStartedAt: s(row.subscription_started_at),
+  };
+}
+
+export function withdrawalFromRow(row: Row): WithdrawalRecord {
+  const s = (v: unknown) => (typeof v === 'string' && v ? v : null);
+  const interval = row.billing_interval === 'month' || row.billing_interval === 'year' ? row.billing_interval : null;
+  return {
+    id: String(row.id),
+    accountId: String(row.account_id),
+    subscriptionId: String(row.stripe_subscription_id),
+    receivedAt: String(row.received_at),
+    name: String(row.name ?? ''),
+    email: String(row.email ?? ''),
+    plan: s(row.plan) ?? 'pro',
+    interval,
+    subscriptionStartedAt: s(row.subscription_started_at),
+    status: row.status === 'completed' ? 'completed' : 'pending',
+    refundAmount: typeof row.refund_amount === 'number' ? row.refund_amount : row.refund_amount == null ? null : Number(row.refund_amount),
+    currency: s(row.currency),
+    refundId: s(row.stripe_refund_id),
   };
 }
 
@@ -38,6 +60,7 @@ const COLUMNS: Record<keyof AccountPatch, string> = {
   currentPeriodEnd: 'current_period_end',
   cancelAtPeriodEnd: 'cancel_at_period_end',
   stripeEventAt: 'stripe_event_at',
+  subscriptionStartedAt: 'subscription_started_at',
 };
 
 export function patchToRow(patch: AccountPatch): Row {
@@ -80,6 +103,31 @@ export function rpcBillingStore(client: RpcClient): BillingStore {
     },
     async recordUnknown(eventId: string, type: string) {
       await call('billing_log_unknown', { p_event: eventId, p_type: type });
+    },
+    async latestWithdrawal(accountId) {
+      const row = one(await call('billing_latest_withdrawal', { p_account: accountId }));
+      return row ? withdrawalFromRow(row) : null;
+    },
+    async claimWithdrawal(c) {
+      const row = one(
+        await call('billing_claim_withdrawal', {
+          p_account: c.accountId,
+          p_subscription: c.subscriptionId,
+          p_name: c.name,
+          p_email: c.email,
+          p_plan: c.plan,
+          p_interval: c.interval,
+          p_started_at: c.subscriptionStartedAt,
+          p_received_at: c.receivedAt,
+        }),
+      );
+      if (!row) throw new Error('billing_claim_withdrawal returned nothing');
+      return withdrawalFromRow(row);
+    },
+    async completeWithdrawal(id, r) {
+      const row = one(await call('billing_complete_withdrawal', { p_withdrawal: id, p_amount: r.refundAmount, p_currency: r.currency, p_refund: r.refundId }));
+      if (!row) throw new Error('billing_complete_withdrawal returned nothing');
+      return withdrawalFromRow(row);
     },
   };
 }
