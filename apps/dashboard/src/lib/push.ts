@@ -15,6 +15,8 @@ export interface ProviderField {
   kind: 'text' | 'secret' | 'textarea';
   placeholder?: string;
   optional?: boolean;
+  /** For textareas: the file types its upload button offers. */
+  accept?: string;
 }
 
 export interface ProviderInfo {
@@ -49,14 +51,14 @@ export const PROVIDER_INFO: Record<Provider, ProviderInfo> = {
       { name: 'keyId', label: 'Key ID', kind: 'text', placeholder: 'ABC123DEFG' },
       { name: 'teamId', label: 'Team ID', kind: 'text', placeholder: 'TEAM123456' },
       { name: 'bundleId', label: 'Bundle ID', kind: 'text', placeholder: 'com.example.app' },
-      { name: 'p8', label: 'Key file (.p8)', kind: 'textarea', placeholder: '-----BEGIN PRIVATE KEY-----', hint: 'Paste the whole AuthKey_….p8 file.' },
+      { name: 'p8', label: 'Key file (.p8)', kind: 'textarea', accept: '.p8,.pem,text/plain', placeholder: '-----BEGIN PRIVATE KEY-----', hint: 'Upload the AuthKey_….p8 file (fills in the key ID) or paste its text.' },
     ],
   },
   fcm: {
     label: 'Firebase (FCM)',
     cloud: true,
     blurb: 'Android devices through FCM HTTP v1 with a service account.',
-    fields: [{ name: 'serviceAccount', label: 'Service account JSON', kind: 'textarea', placeholder: '{ "type": "service_account", … }', hint: 'Firebase console → Project settings → Service accounts → Generate new private key.' }],
+    fields: [{ name: 'serviceAccount', label: 'Service account JSON', kind: 'textarea', accept: '.json,application/json', placeholder: '{ "type": "service_account", … }', hint: 'Firebase console → Project settings → Service accounts → Generate new private key, then upload the JSON file or paste it.' }],
   },
   expo: {
     label: 'Expo push',
@@ -76,6 +78,9 @@ export function providerConfigFromForm(provider: Provider, form: FormData): Reco
   for (const f of PROVIDER_INFO[provider].fields) out[f.name] = String(form.get(f.name) ?? '').trim();
   return out;
 }
+
+/** Apple names key files `AuthKey_<KEY ID>.p8`; the id fills the Key ID field. */
+export const keyIdFromP8Name = (name: string) => /^AuthKey_([A-Z0-9]{10})\.p8$/i.exec(name.trim())?.[1]?.toUpperCase() ?? null;
 
 /** "Configured: key id ABC123DEFG, team TEAM123456": never a secret, only what the summary holds. */
 export function summaryLine(provider: Provider, summary: Record<string, unknown> | null | undefined): string {
@@ -112,7 +117,7 @@ const REASONS: Record<string, string> = {
   'apns.keyId': 'Key ID: the 10 characters next to the key in Apple Developer.',
   'apns.teamId': 'Team ID: the 10 characters from Apple Developer → Membership.',
   'apns.bundleId': 'Bundle ID: the app’s identifier, like com.example.app.',
-  'apns.p8': 'That is not an APNs key. Paste the whole .p8 file, BEGIN and END lines included.',
+  'apns.p8': 'That is not an APNs key. Upload the .p8 file or paste all of it, BEGIN and END lines included.',
   'fcm.serviceAccount': 'That is not a Firebase service account JSON.',
   'fcm.privateKey': 'The service account’s private_key could not be read.',
   'expo.accessToken': 'Access token: too long.',

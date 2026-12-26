@@ -3,6 +3,7 @@ export { Button, ButtonLink } from './button';
 export { Card, CardBody, CardFoot, Stat } from './card';
 export { Code, CodeBlock } from './code';
 export { Field, Input, Select, Textarea } from './field';
+export { FileTextarea, MAX_TEXT_FILE_BYTES, readTextFile } from './file-textarea';
 export { Logo } from './logo';
 export { EmptyState, ErrorNote, Notice } from './notice';
 export { BackLink, PageHeader } from './page-header';
