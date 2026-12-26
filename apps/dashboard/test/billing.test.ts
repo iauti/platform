@@ -5,7 +5,7 @@ import { appLimitMessage, callBilling, installWarning, needsAttention, statusLin
 const free = entitlements('free');
 const pro = entitlements('pro');
 const account = (over: Partial<AccountRow> = {}): AccountRow => ({
-  id: 'a1', owner_id: 'u1', plan: 'pro', subscription_status: 'active', current_period_end: '2027-01-22T00:00:00Z', cancel_at_period_end: false, has_billing: true, price_lookup_key: 'pro_monthly_eur', ...over,
+  id: 'a1', owner_id: 'u1', plan: 'pro', subscription_status: 'active', current_period_end: '2027-01-22T00:00:00Z', cancel_at_period_end: false, has_billing: true, price_lookup_key: 'pro_monthly_eur', subscription_started_at: '2026-12-22T00:00:00Z', ...over,
 });
 
 describe('billing view', () => {

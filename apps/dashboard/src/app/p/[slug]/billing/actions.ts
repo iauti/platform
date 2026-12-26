@@ -1,6 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { callBilling } from '@/lib/billing';
+import { callWithdraw } from '@/lib/withdrawal';
 import { supabaseEnv } from '@/lib/supabase/env';
 import { supabaseServer } from '@/lib/supabase/server';
 
@@ -25,4 +26,19 @@ export async function upgrade(form: FormData) {
 
 export async function manageBilling(form: FormData) {
   await go('portal', form);
+}
+
+/** The final "Confirm withdrawal": the billing function cancels, refunds and mails the confirmation. */
+export async function withdraw(form: FormData) {
+  const slug = String(form.get('slug') ?? '');
+  const back = SLUG.test(slug) ? `/p/${slug}/billing` : '/';
+  const supabase = await supabaseServer();
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) redirect(`/login?next=${encodeURIComponent(`${back}/withdraw`)}`);
+  const { url: supabaseUrl, key } = supabaseEnv();
+  const result = await callWithdraw(
+    { name: String(form.get('name') ?? '').slice(0, 300), email: String(form.get('email') ?? '').slice(0, 400) },
+    { supabaseUrl, anonKey: key, accessToken: data.session.access_token },
+  );
+  redirect(result.ok ? `${back}?withdrawn=1` : `${back}/withdraw?error=${encodeURIComponent(result.error)}`);
 }

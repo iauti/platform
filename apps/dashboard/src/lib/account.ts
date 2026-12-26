@@ -2,8 +2,9 @@ import 'server-only';
 import { cache } from 'react';
 import { entitlementsOf, usageFrom, type AccountRow } from './billing';
 import type { PlatformClient } from './supabase/server';
+import type { WithdrawalRow } from './withdrawal';
 
-const COLUMNS = 'id, owner_id, plan, subscription_status, current_period_end, cancel_at_period_end, has_billing, price_lookup_key';
+const COLUMNS = 'id, owner_id, plan, subscription_status, current_period_end, cancel_at_period_end, has_billing, price_lookup_key, subscription_started_at';
 
 /**
  * The billing account that owns a project (RLS: members can read it), its entitlements and usage.
@@ -18,6 +19,19 @@ export const accountFor = cache(async (supabase: PlatformClient, accountId: stri
   const account = (accountRes.data as AccountRow | null) ?? null;
   return { account, entitlements: entitlementsOf(account), usage: usageFrom(usageRes.data?.[0]) };
 });
+
+/** The account's newest withdrawal (RLS: the owner reads their own; others get none). */
+export async function latestWithdrawal(supabase: PlatformClient, accountId: string | null): Promise<WithdrawalRow | null> {
+  if (!accountId) return null;
+  const { data } = await supabase
+    .from('withdrawals')
+    .select('received_at, email, refund_amount, currency, status')
+    .eq('account_id', accountId)
+    .order('received_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data as WithdrawalRow | null) ?? null;
+}
 
 /** The signed-in user's own account (created on first use): what /new checks before a new app. */
 export async function myAccount(supabase: PlatformClient) {

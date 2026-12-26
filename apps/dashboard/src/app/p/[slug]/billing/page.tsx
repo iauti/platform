@@ -1,10 +1,11 @@
 import { PLANS, PLAN_IDS, type PlanLimits } from '@iauti/platform-billing';
 import type { Metadata } from 'next';
-import { Button, Card, CardBody, CardFoot, Notice, PageHeader, Pill, Table, hintClass, toneDot } from '@/components/ui';
-import { accountFor } from '@/lib/account';
+import { Button, ButtonLink, Card, CardBody, CardFoot, Notice, PageHeader, Pill, Table, hintClass, toneDot } from '@/components/ui';
+import { accountFor, latestWithdrawal } from '@/lib/account';
 import { needsAttention, statusLine, usageRows } from '@/lib/billing';
 import { num } from '@/lib/format';
 import { projectBySlug } from '@/lib/projects';
+import { WITHDRAWAL_COPY, withdrawalState } from '@/lib/withdrawal';
 import { manageBilling, upgrade } from './actions';
 
 export const metadata: Metadata = { title: 'Billing' };
@@ -20,6 +21,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
   const attention = needsAttention(account);
   const rows = usageRows(entitlements, usage);
   const error = typeof search.error === 'string' ? search.error.slice(0, 200) : null;
+  const withdrawal = withdrawalState({ account, isOwner, withdrawal: isOwner ? await latestWithdrawal(supabase, account?.id ?? null) : null });
 
   return (
     <>
@@ -28,6 +30,11 @@ export default async function Billing({ params, searchParams }: { params: Promis
         {search.checkout === 'success' ? <Notice tone="success">Thank you! Pro turns on as soon as Stripe confirms the payment, usually within seconds. Reload if it still says Free.</Notice> : null}
         {search.checkout === 'cancelled' ? <Notice tone="info">Checkout was cancelled; nothing was charged.</Notice> : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
+        {withdrawal?.kind === 'received' ? (
+          <Notice tone="success">
+            {withdrawal.text} {withdrawal.refund}
+          </Notice>
+        ) : null}
 
         <Card title="Plan" actions={<Pill tone={entitlements.plan === 'pro' ? 'accent' : 'neutral'}>{entitlements.planName}</Pill>}>
           <CardBody className="space-y-4">
@@ -64,6 +71,12 @@ export default async function Billing({ params, searchParams }: { params: Promis
               <p className={hintClass}>Only the account owner can change the plan. This app belongs to their account.</p>
             )}
           </CardBody>
+          {withdrawal?.kind === 'offer' ? (
+            <CardBody className="space-y-3 border-t border-line">
+              <p className="text-body text-ink">{WITHDRAWAL_COPY.offer(withdrawal.deadline)}</p>
+              <ButtonLink href={`/p/${slug}/billing/withdraw`} variant="secondary">{WITHDRAWAL_COPY.button}</ButtonLink>
+            </CardBody>
+          ) : null}
           <CardFoot>Prices in EUR are shown in Stripe Checkout. Invoices, receipts, card and cancellation are in Manage billing.</CardFoot>
         </Card>
 

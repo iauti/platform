@@ -24,6 +24,7 @@ export type Database = {
           owner_id: string
           plan: string
           price_lookup_key: string | null
+          subscription_started_at: string | null
           subscription_status: string | null
           updated_at: string
         }
@@ -32,6 +33,30 @@ export type Database = {
         // not granted to authenticated; the owner's own come from my_account).
         Insert: { owner_id: string }
         Update: { plan?: string }
+        Relationships: []
+      }
+      withdrawals: {
+        Row: {
+          account_id: string | null
+          billing_interval: string | null
+          completed_at: string | null
+          created_at: string
+          currency: string | null
+          email: string
+          id: string
+          name: string
+          plan: string
+          received_at: string
+          refund_amount: number | null
+          status: string
+          stripe_refund_id: string | null
+          stripe_subscription_id: string
+          subscription_started_at: string | null
+        }
+        ComputedFields: never
+        // Written by the billing edge function (service role); the account owner reads their own.
+        Insert: never
+        Update: never
         Relationships: []
       }
       invites: {

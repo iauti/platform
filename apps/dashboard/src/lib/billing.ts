@@ -16,6 +16,8 @@ export interface AccountRow {
   /** The account has a Stripe customer: the owner can open the customer portal. */
   has_billing: boolean;
   price_lookup_key: string | null;
+  /** When the current subscription started: the 14-day withdrawal window (lib/withdrawal). */
+  subscription_started_at: string | null;
 }
 
 export interface Usage {
