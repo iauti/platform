@@ -102,6 +102,7 @@ export function createBillingHandler(deps: BillingHandlerDeps): (req: Request) =
       customerId: account.stripeCustomerId,
       email: caller.email,
       lookupKey: resolveLookupKey(price.lookupKey, deps.lookupKeyOverrides),
+      termsUrl: new URL('/terms', deps.dashboardUrl).toString(),
       successUrl: withQuery(deps.dashboardUrl, path, 'checkout=success'),
       cancelUrl: withQuery(deps.dashboardUrl, path, 'checkout=cancelled'),
     });

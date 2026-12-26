@@ -34,6 +34,7 @@ describe('billing handler', () => {
       lookupKey: 'pro_yearly_eur',
       successUrl: 'https://platform.example.com/p/suitcase/billing?checkout=success',
       cancelUrl: 'https://platform.example.com/p/suitcase/billing?checkout=cancelled',
+      termsUrl: 'https://platform.example.com/terms',
     });
   });
 

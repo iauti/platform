@@ -50,6 +50,16 @@ describe('stripe adapter', () => {
     expect(form.get('tax_id_collection[enabled]')).toBe('true');
     expect(form.get('customer_update[name]')).toBe('auto');
     expect(form.get('customer_update[address]')).toBe('auto');
+    expect(form.get('automatic_tax[enabled]')).toBe('true');
+  });
+
+  it('links the terms in the consent line for consumers', async () => {
+    const calls: Call[] = [];
+    const stripe = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: fakeFetch({ '/v1/prices': { data: [{ id: 'p' }] }, '/v1/checkout/sessions': { url: 'u' } }, calls) });
+    await stripe.createCheckout({ accountId: 'a', customerId: null, email: null, lookupKey: 'k', successUrl: 's', cancelUrl: 'c', termsUrl: 'https://platform.iautilabs.com/terms' });
+    const msg = new URLSearchParams(calls[1]!.body).get('custom_text[submit][message]');
+    expect(msg).toContain('[terms](https://platform.iautilabs.com/terms)');
+    expect(msg).toContain('withdraw within 14 days');
   });
 
   it('a missing price is a clear error', async () => {

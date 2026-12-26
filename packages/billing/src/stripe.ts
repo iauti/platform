@@ -82,6 +82,14 @@ export function stripeProvider(config: StripeConfig): PaymentProvider {
         allow_promotion_codes: true,
         billing_address_collection: 'auto',
         'tax_id_collection[enabled]': true,
+        // Stripe Tax (registered in Austria and the EU OSS scheme): Austrian VAT at home, the
+        // customer's country VAT for consumers elsewhere in the EU, reverse charge for EU businesses
+        // with a valid VAT ID. Prices are VAT-inclusive, so the total stays the same.
+        'automatic_tax[enabled]': true,
+        // Consumers: asking for Pro to start now (14-day withdrawal right, see /terms §4).
+        'custom_text[submit][message]': r.termsUrl
+          ? `By subscribing you accept the [terms](${r.termsUrl}) and ask for Pro to start now. Consumers can still withdraw within 14 days and pay only for the days used.`
+          : undefined,
         success_url: r.successUrl,
         cancel_url: r.cancelUrl,
       });

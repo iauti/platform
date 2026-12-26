@@ -14,6 +14,8 @@ export interface CheckoutRequest {
   lookupKey: string;
   successUrl: string;
   cancelUrl: string;
+  /** The terms page, linked in Checkout's consent line. */
+  termsUrl?: string;
 }
 
 export interface PortalRequest {
