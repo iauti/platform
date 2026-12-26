@@ -1,5 +1,13 @@
 # @iauti/platform
 
+## 0.2.0
+
+### Minor Changes
+
+- [`49c6b59`](https://github.com/iauti/platform/commit/49c6b59e39c1d66cd672e07e3a05a9278f3f41d0) Thanks [@gugell](https://github.com/gugell)! - Update reminders by push: `identify({ pushTokenType })` says which service issued the token
+  (`apns`, `fcm`, `expo`), and `updateFromNotification` / `openUpdateFromNotification` (React
+  Native: `openStoreFromNotification`) open the store when the user taps an update reminder.
+
 ## 0.1.0
 
 ### Minor Changes
