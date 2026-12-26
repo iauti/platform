@@ -1,6 +1,6 @@
 {
   "name": "@iauti/platform-react-native",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "IAUTI Platform for React Native and Expo: the platform plugin, store review, mail sink and React hooks. Works in Expo Go.",
   "keywords": [
     "iauti",

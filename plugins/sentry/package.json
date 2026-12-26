@@ -1,6 +1,6 @@
 {
   "name": "@iauti/platform-sentry",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Sentry for the IAUTI Platform SDK: tag events with the rule and manifest a device saw, link feedback reports to crashes, mirror feedback to Sentry. Bring your own Sentry SDK.",
   "keywords": [
     "iauti",
