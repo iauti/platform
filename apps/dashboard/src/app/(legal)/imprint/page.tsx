@@ -31,8 +31,11 @@ export default function Imprint() {
         <li>Legal form: {COMPANY.legalForm}</li>
         <li>Company register: {COMPANY.register}</li>
         <li>VAT ID (UID): <Fact value={COMPANY.vatId} missing="UID number, or a note that the small-business exemption applies" /></li>
-        <li>Trade: <Fact value={COMPANY.trade} missing="registered trade (Gewerbe), WKO membership and the rules that apply (Gewerbeordnung, ris.bka.gv.at)" /></li>
-        <li>Trade authority: <Fact value={COMPANY.tradeAuthority} missing="trade authority (e.g. Magistratisches Bezirksamt for the 2nd district)" /></li>
+        <li>Trade: {COMPANY.trade}</li>
+        <li>Trade authority: {COMPANY.tradeAuthority}</li>
+        <li>
+          Member of the Austrian Economic Chamber (WKO). Applicable rules: Gewerbeordnung, at <a href="https://www.ris.bka.gv.at">ris.bka.gv.at</a>.
+        </li>
       </ul>
       <h2>Responsible for the content</h2>
       <p>{COMPANY.owner}, address as above.</p>

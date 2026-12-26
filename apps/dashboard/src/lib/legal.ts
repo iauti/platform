@@ -15,8 +15,9 @@ export const COMPANY = {
   legalForm: 'Registered sole proprietorship (eingetragenes Einzelunternehmen)',
   website: 'https://iautilabs.com',
   vatId: null as string | null,
-  trade: null as string | null,
-  tradeAuthority: null as string | null,
+  /** GISA 38287596, active since 1 May 2025 (gisa.gv.at, read 2026-12-26). */
+  trade: 'Dienstleistungen in der automatischen Datenverarbeitung und Informationstechnik (GISA 38287596)',
+  tradeAuthority: 'Magistratisches Bezirksamt für den 2. Bezirk, Wien',
 } as const;
 
 export const LEGAL_UPDATED = '26 December 2026';
