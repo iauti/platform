@@ -24,6 +24,27 @@ struct PresenceTests {
     #expect(b.traits == ["plan": "pro", "seats": 1])
   }
 
+  @Test func aNewPushTokenBringsItsOwnType() throws {
+    let a = Identity(pushToken: "ExponentPushToken[a]", pushTokenType: .expo)
+    #expect(a.merged(with: Identity(userId: "u1")).pushTokenType == .expo)
+    let b = a.merged(with: Identity(pushToken: "f0"))
+    #expect(b.pushToken == "f0")
+    #expect(b.pushTokenType == nil)
+    #expect(a.merged(with: Identity(pushToken: "ab", pushTokenType: .apns)).pushTokenType == .apns)
+    let stored = try JSONDecoder().decode(Identity.self, from: Data(#"{"pushToken":"x","pushTokenType":"hms"}"#.utf8))
+    #expect(stored.pushToken == "x")
+    #expect(stored.pushTokenType == nil)
+  }
+
+  @Test func updateRemindersFromUserInfo() {
+    let info: [AnyHashable: Any] = [
+      "aps": ["alert": ["title": "Update"]],
+      "iauti": ["type": "update", "target": "1.3.0", "storeUrl": "https://apps.apple.com/app/id1"],
+    ]
+    #expect(UpdateNotification.parse(userInfo: info) == UpdateNotification(target: "1.3.0", storeUrl: "https://apps.apple.com/app/id1"))
+    #expect(UpdateNotification.parse(userInfo: ["aps": ["alert": "hi"]]) == nil)
+  }
+
   @Test func sinksGetTheInstallIdAsMeta() async {
     final class MetaSink: FeedbackSink, PlatformPlugin, @unchecked Sendable {
       let name = "meta"

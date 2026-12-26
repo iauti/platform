@@ -1,5 +1,10 @@
 import Foundation
 
+/// The push service a token belongs to (spec §13.1). Optional: the server infers it.
+public enum PushTokenType: String, Sendable, Hashable, Codable, CaseIterable {
+  case apns, fcm, expo
+}
+
 /// Who this install is, as far as the app chose to tell (`identify`). Personal data once it points
 /// at a person: mention it in your privacy policy and call `resetIdentity()` on sign-out.
 public struct Identity: Sendable, Hashable, Codable {
@@ -7,31 +12,53 @@ public struct Identity: Sendable, Hashable, Codable {
   public var userId: String?
   /// Short, flat values: plan, cohort. Strings, numbers, booleans or null.
   public var traits: [String: JSONValue]?
-  /// The APNs / FCM token, so the dashboard can tell outdated installs to update.
+  /// The APNs / FCM / Expo token, so the dashboard can remind outdated installs to update.
   public var pushToken: String?
+  /// Which service issued `pushToken`. Left out, the server infers it (spec §13.1).
+  public var pushTokenType: PushTokenType?
 
-  public init(userId: String? = nil, traits: [String: JSONValue]? = nil, pushToken: String? = nil) {
+  public init(
+    userId: String? = nil, traits: [String: JSONValue]? = nil, pushToken: String? = nil,
+    pushTokenType: PushTokenType? = nil
+  ) {
     self.userId = userId
     self.traits = traits
     self.pushToken = pushToken
+    self.pushTokenType = pushTokenType
   }
 
-  /// `userId` and `pushToken` replace when given; `traits` merge.
+  /// `userId` and `pushToken` replace when given; `traits` merge. A new `pushToken` brings its own
+  /// type (none when not given): the old type described the old token.
   public func merged(with next: Identity) -> Identity {
     var out = self
     if let u = next.userId { out.userId = u }
-    if let p = next.pushToken { out.pushToken = p }
+    if let p = next.pushToken {
+      out.pushToken = p
+      out.pushTokenType = next.pushTokenType
+    } else if let t = next.pushTokenType {
+      out.pushTokenType = t
+    }
     if let t = next.traits { out.traits = (traits ?? [:]).merging(t) { _, new in new } }
     return out
   }
 
-  enum CodingKeys: String, CodingKey { case userId, traits, pushToken }
+  enum CodingKeys: String, CodingKey { case userId, traits, pushToken, pushTokenType }
 
   public func encode(to encoder: Encoder) throws {
     var c = encoder.container(keyedBy: CodingKeys.self)
     try c.encodeIfPresent(userId, forKey: .userId)
     try c.encodeIfPresent(traits, forKey: .traits)
     try c.encodeIfPresent(pushToken, forKey: .pushToken)
+    try c.encodeIfPresent(pushTokenType, forKey: .pushTokenType)
+  }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    userId = try c.decodeIfPresent(String.self, forKey: .userId)
+    traits = try c.decodeIfPresent([String: JSONValue].self, forKey: .traits)
+    pushToken = try c.decodeIfPresent(String.self, forKey: .pushToken)
+    // Lenient: an unknown type reads as none (the server infers it).
+    pushTokenType = (try? c.decodeIfPresent(String.self, forKey: .pushTokenType)).flatMap { $0.flatMap(PushTokenType.init(rawValue:)) }
   }
 }
 

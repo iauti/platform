@@ -346,8 +346,13 @@ public final class IautiPlatform {
   /// Tells the presence sink who this install is (after sign-in, when a push token arrives).
   /// `userId` and `pushToken` replace the stored values when given; `traits` merge. Kept on the
   /// device and sent with every check-in. Without a presence plugin it is only stored.
-  public func identify(userId: String? = nil, traits: [String: JSONValue]? = nil, pushToken: String? = nil) async {
-    let next = Identity(userId: userId, traits: traits, pushToken: pushToken)
+  /// `pushTokenType` says which service issued the token (`.apns` for the device token from
+  /// `didRegisterForRemoteNotificationsWithDeviceToken`, `.fcm` for Firebase Messaging).
+  public func identify(
+    userId: String? = nil, traits: [String: JSONValue]? = nil, pushToken: String? = nil,
+    pushTokenType: PushTokenType? = nil
+  ) async {
+    let next = Identity(userId: userId, traits: traits, pushToken: pushToken, pushTokenType: pushTokenType)
     identity = (identity ?? Identity()).merged(with: next)
     guard startTask != nil else { return preStartIdentity.append(next) }
     save(identity, key("identity"))

@@ -180,13 +180,25 @@ start with `aop_` and still work). It ships inside the app like a Sentry DSN.
 // after sign-in
 await ops.identify(userId: user.id, traits: ["plan": "pro"])
 // when the APNs token arrives
-await ops.identify(pushToken: token.map { String(format: "%02x", $0) }.joined())
+await ops.identify(pushToken: token.map { String(format: "%02x", $0) }.joined(), pushTokenType: .apns)
 // on sign-out: the install stays counted, anonymously
 await ops.resetIdentity()
 ```
 
 `userId` and `pushToken` replace, `traits` merge. The identity is stored on the device and sent
 with every check-in. `ops.presenceSnapshot()` returns what the next check-in would send.
+
+With a push token the dashboard can remind outdated installs to update (Push reminders). Pass
+`pushTokenType` (`.apns`, `.fcm` for Firebase Messaging, `.expo`) or let the server infer it. On a
+tap, `UpdateNotification.open(userInfo:fallback:)` opens the store link the reminder carries and
+returns `false` for your own notifications:
+
+```swift
+func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+  if await UpdateNotification.open(userInfo: response.notification.request.content.userInfo) { return }
+  // your own notifications
+}
+```
 
 Leave pieces out with `PlatformCloud(key:config:feedback:presence:)`, e.g. `config: false` to keep
 Firebase Remote Config for the manifest. Self-hosted: `PlatformCloud(key:host:)`. Replies to a

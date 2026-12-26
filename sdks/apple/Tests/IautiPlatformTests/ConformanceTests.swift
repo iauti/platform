@@ -73,7 +73,9 @@ enum Conformance {
     guard let v, v != .null else { return nil }
     var traits: [String: JSONValue]?
     if let t = v["traits"]?.objectValue { traits = Dictionary(t.map { ($0.key, $0.value) }, uniquingKeysWith: { $1 }) }
-    return Identity(userId: v["userId"]?.stringValue, traits: traits, pushToken: v["pushToken"]?.stringValue)
+    return Identity(
+      userId: v["userId"]?.stringValue, traits: traits, pushToken: v["pushToken"]?.stringValue,
+      pushTokenType: v["pushTokenType"]?.stringValue.flatMap(PushTokenType.init(rawValue:)))
   }
 
   /// Objects with sorted keys and ISO dates as instants, so field order and fractional seconds
@@ -257,12 +259,20 @@ struct ConformanceTests {
     #expect(due == c["expect"]!.boolValue!)
   }
 
+  @Test("push notification", arguments: Conformance.cases("push.json", "notification"))
+  func pushNotification(_ c: Conformance.Case) {
+    let e = c["expect"]!
+    let expected: UpdateNotification? =
+      e == .null ? nil : UpdateNotification(target: e["target"]?.stringValue, storeUrl: e["storeUrl"]?.stringValue)
+    #expect(UpdateNotification.parse(c["payload"]!) == expected)
+  }
+
   @Test func everyFileIsCovered() throws {
     let files = try FileManager.default.contentsOfDirectory(atPath: Conformance.directory.path)
       .filter { $0.hasSuffix(".json") }.sorted()
     #expect(
       files == [
-        "feedback.json", "hash.json", "manifest.json", "markdown.json", "notices.json", "presence.json", "prompt.json",
+        "feedback.json", "hash.json", "manifest.json", "markdown.json", "notices.json", "presence.json", "prompt.json", "push.json",
         "review.json",
         "text.json",
         "update.json", "versions.json",
