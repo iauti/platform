@@ -1,0 +1,21 @@
+{
+  "name": "@iauti/platform-push",
+  "version": "0.1.0",
+  "private": true,
+  "description": "IAUTI Platform update reminders by push: token types, messages and payload (pure), credential encryption and JWT signing over WebCrypto, the APNs, FCM, Expo, webhook and OneSignal senders over fetch, the send loop, the HTTP handler the `push` edge function runs, and fakes.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
