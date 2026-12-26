@@ -43,8 +43,8 @@ runs in Deno, Node and tests.
   (`pro_monthly_eur`, `pro_yearly_eur`), never price ids; amounts live in Stripe.
 - **Gates** (`gates.ts`): `entitlements(plan)` and decisions (`{ allowed: true }` or
   `{ allowed: false, reason, limit, message }`) shared by the API and the dashboard.
-- **Ports**: `PaymentProvider` (checkout, portal, verify webhook) and `BillingStore` (accounts,
-  processed events). Adapters: `stripeProvider` over fetch, `rpcBillingStore` over the
+- **Ports**: `PaymentProvider` (checkout, portal, verify webhook; for the withdrawal: read a
+  subscription, cancel it, refund) and `BillingStore` (accounts, processed events, withdrawals). Adapters: `stripeProvider` over fetch, `rpcBillingStore` over the
   `ops_api.billing_*` SQL functions. Fakes: `fakePaymentProvider`, `memoryBillingStore`.
 - **Webhook** (`webhook.ts`): `applyStripeEvent` maps `checkout.session.completed`,
   `customer.subscription.created|updated|deleted` and `invoice.payment_failed` to plan state.
@@ -52,6 +52,9 @@ runs in Deno, Node and tests.
   the last applied one changes nothing). Signatures are HMAC-SHA256 with Web Crypto (`signature.ts`).
 - **HTTP** (`http.ts`): `createBillingHandler(deps)` is the whole edge function as
   `(Request) => Response`.
+- **Withdrawal** (`withdrawal.ts`): the EU right of withdrawal (§13a FAGG). The 14-day window from
+  the subscription's `start_date` and the pro-rata refund, used by `POST /withdraw` and the
+  dashboard's "Withdraw from contract here". See [server/README.md](../server/README.md#withdrawal).
 
 ### What is enforced where
 
@@ -89,7 +92,9 @@ fails when it disagrees with `plans.ts`. Change both together (a new migration).
 ## Notifications (`packages/notifications`)
 
 - **Events** (`events.ts`): `feedback.received`, `thread.replied`, `billing.plan_changed`,
-  `billing.payment_failed`, `usage.near_limit`. Ids only, so logging an event type is always safe.
+  `billing.pro_started` (the welcome mail, the contract confirmation, once per subscription),
+  `billing.payment_failed`, `usage.near_limit`. Withdrawal mails go through `withdrawalMailer`
+  (to the address the customer gave, and a copy to the seller). Ids only, so logging an event type is always safe.
 - **Decisions** (`decide.ts`): event + audience → deliveries. Members' preferences decide feedback
   and replies (default on); billing and usage mail always reaches the account owner.
   `channelsFor` is the seam for push, webhooks or Slack: add a `ChannelId`, a preference and a

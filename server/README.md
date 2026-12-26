@@ -14,7 +14,7 @@ Modules (billing, mail, notifications): [docs/architecture.md](../docs/architect
 ```
 supabase/migrations/          schemas, RLS, the ops_api functions
 supabase/functions/platform-api/   the app API (manifest, check-ins, feedback, threads)
-supabase/functions/billing/        Stripe Checkout, Customer Portal, Stripe webhook
+supabase/functions/billing/        Stripe Checkout, Customer Portal, the EU withdrawal, Stripe webhook
 supabase/functions/team/           team invites (creates the invite, mails the link)
 supabase/functions/push/           update reminders by push: provider credentials, sends, automatic reminders (pg_cron, daily 09:00 UTC)
 supabase/functions/jobs/           scheduled jobs: usage-alerts (07:00 UTC), retention (03:00 UTC: deletes data older than 13 months, migration 20261226170000)
@@ -32,7 +32,7 @@ Set with `supabase secrets set NAME=value --project-ref <ref>` (never committed)
 
 | Name | Used by | What |
 |---|---|---|
-| `STRIPE_SECRET_KEY` | billing | `sk_live_…` / `sk_test_…` (or a restricted key with Checkout Sessions, Customer Portal and Prices read) |
+| `STRIPE_SECRET_KEY` | billing | `sk_live_…` / `sk_test_…`, or a restricted key: Checkout Sessions write, Customer Portal write, Prices read, and for the withdrawal Subscriptions write, Refunds write, Invoices read, PaymentIntents read, Charges read (see [Withdrawal](#withdrawal)) |
 | `STRIPE_WEBHOOK_SECRET` | billing | the webhook endpoint's signing secret, `whsec_…` |
 | `STRIPE_PRICE_PRO_MONTHLY` | billing | optional: lookup key of the monthly Pro price (default `pro_monthly_eur`) |
 | `STRIPE_PRICE_PRO_YEARLY` | billing | optional: lookup key of the yearly Pro price (default `pro_yearly_eur`) |
@@ -67,6 +67,45 @@ Auth's SMTP (see config.toml).
    RPCs and the `push-reminders` cron job, which calls `ops.trigger_job('push/auto')` with the
    Vault secrets from step 6.
 
+## Withdrawal
+
+Consumers may withdraw from Pro within 14 days of subscribing (Directive (EU) 2023/2673, §13a
+FAGG, in force since 19 June 2026; terms §4a). The billing page shows the account owner
+"Withdraw from contract here" while `ops.accounts.subscription_started_at` (Stripe's `start_date`,
+kept by the webhook) is less than 14 days old; it opens a step with the name, the contract and the
+confirmation email, then "Confirm withdrawal" calls `POST /functions/v1/billing/withdraw`
+(`{ name, email? }`, the user's JWT, owner only like checkout and portal):
+
+1. Refused with `409 no_subscription` (none, or already ended) or `409 withdrawal_period_over`
+   (more than 14 days since `start_date`); `400 name_required` / `email_invalid` for the form.
+2. `ops_api.billing_claim_withdrawal` records it in `ops.withdrawals` (pending, once per
+   subscription, with the time the first request arrived).
+3. Stripe: `DELETE /v1/subscriptions/:id` with `prorate=false&invoice_now=false` (ends now, no
+   proration invoice), then a refund of the latest paid invoice's payment:
+   amount × (1 − days used / days in the period), started days rounded up, `POST /v1/refunds` on
+   the `payment_intent` (or `charge`) with `metadata[account_id]` and `metadata[reason]=withdrawal`.
+   The payment is read from the invoice (API versions before 2025-03-31) or `/v1/invoice_payments`.
+4. `billing_complete_withdrawal` stores the amount, currency and refund id; the confirmation goes to
+   the email given (what was withdrawn, when it was received, the refund, Free) and a copy to
+   hello@iautilabs.com, both before the answer, each claimed once in `ops.mail_log`.
+5. Stripe's `customer.subscription.deleted` moves the account to Free through the webhook as for
+   any cancellation.
+
+Idempotent: a repeated request answers the first result; one that failed half-way is finished by
+the next (Stripe idempotency keys `withdrawal-cancel-<sub>` / `withdrawal-refund-<sub>`, and an
+earlier refund with `reason=withdrawal` is found before creating one). Logs carry codes and counts,
+never names, emails or amounts. The owner reads their own `ops.withdrawals` row (RLS); only the
+service role writes. Rows outlive a deleted account (`account_id` set null) as the seller's record.
+
+**Stripe key.** With a restricted key (`rk_live_…`), the withdrawal needs, besides Checkout
+Sessions, Customer Portal and Prices: **Subscriptions: write** (read and cancel), **Refunds:
+write** (list and create), **Invoices: read** (the expanded latest invoice and
+`/v1/invoice_payments`), **PaymentIntents: read** and **Charges: read**.
+
+A new Pro contract also gets the "Welcome to Pro" mail (seller, plan and price, renewal and
+cancellation, the terms, the 14-day withdrawal right with a link to the billing page), once per
+subscription (`pro-welcome:<account>:<subscription>` in `ops.mail_log`).
+
 ## Push reminders
 
 Update reminders only (App Store Review Guideline 4.5.4). The database picks the audience
@@ -87,6 +126,8 @@ Credentials are sealed in the function and stored in `ops.push_providers`, which
 role can read; the dashboard gets a summary (key id, team, host). Logs carry codes and counts,
 never tokens, credentials or message text.
 
-Migrations `20261226110000_account_columns` (members no longer read `stripe_customer_id`) and
-`20261226150000_usage_alerts` (new `ops_api.notification_account` columns) need the matching
-dashboard and functions: push the database, deploy the functions and the dashboard together.
+Migrations `20261226110000_account_columns` (members no longer read `stripe_customer_id`),
+`20261226150000_usage_alerts` (new `ops_api.notification_account` columns) and
+`20261226170000_withdrawals` (`subscription_started_at`, `ops.withdrawals`, which the dashboard
+reads) need the matching dashboard and functions: push the database, deploy the functions and the
+dashboard together.
