@@ -27,6 +27,7 @@ export const LEGAL_LINKS = [
   { href: '/terms', label: 'Terms' },
   { href: '/privacy', label: 'Privacy' },
   { href: '/imprint', label: 'Imprint' },
+  { href: '/dpa', label: 'DPA' },
 ] as const;
 
 /** Paths the proxy serves without a session. */

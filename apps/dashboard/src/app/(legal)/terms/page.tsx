@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Todo } from '@/components/legal-todo';
 import { COMPANY, LEGAL_UPDATED } from '@/lib/legal';
 
 export const metadata: Metadata = { title: 'Terms', robots: { index: true } };
@@ -61,7 +60,11 @@ export default function Terms() {
           VAT: Austrian VAT for customers in Austria; for consumers elsewhere in the EU, the VAT of their country. Businesses in another EU
           country that enter a valid VAT ID pay no VAT (reverse charge) and the same total price. Invoices come from Stripe by email.
         </li>
-        <li>Price changes apply from your next period, and we tell you at least 30 days before by email; you can cancel before they apply.</li>
+        <li>
+          Price changes apply from your next period, and we tell you at least 30 days before by email; you can cancel before they apply. If
+          you are a consumer, a higher price applies only if you agree to it; if you do not, we may end the subscription at the end of a paid
+          period with 30 days&apos; notice.
+        </li>
         <li>Moving to Free deletes no data; the Free limits apply again, for example 30 days of history and no team members.</li>
       </ul>
 
@@ -83,7 +86,7 @@ export default function Terms() {
         <li>
           For data about your app&apos;s users (installs, feedback, replies), you are the controller and we process it on your behalf, as described
           in our <Link href="/privacy">privacy policy</Link>. You make sure you may send it to us and tell your users about it.{' '}
-          <Todo>link a data processing agreement (Art. 28 GDPR) for customers who need one signed</Todo>
+          Our <Link href="/dpa">data processing agreement</Link> (Art. 28 GDPR) is part of these terms.
         </li>
         <li>
           Push reminders: we process your users&apos; push tokens on your behalf, only to send the reminders you start or switch on. You make

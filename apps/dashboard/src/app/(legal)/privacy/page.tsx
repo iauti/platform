@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Todo } from '@/components/legal-todo';
 import { COMPANY, LEGAL_UPDATED } from '@/lib/legal';
 
 export const metadata: Metadata = { title: 'Privacy', robots: { index: true } };
@@ -31,6 +30,14 @@ export default function Privacy() {
           the contract, and our legal duty to keep accounting records (Art. 6(1)(c) GDPR).
         </li>
         <li>
+          <b>Checkout</b>: Stripe collects your billing address and, if you give one, your VAT ID, to work out VAT and to invoice. Basis: the
+          contract and our legal duties (Art. 6(1)(b) and (c) GDPR).
+        </li>
+        <li>
+          <b>Server logs</b>: our hosting providers log technical request data (such as IP address and time) for security and to fix errors,
+          and keep it for a few days. Basis: our legitimate interest in a secure service (Art. 6(1)(f) GDPR).
+        </li>
+        <li>
           <b>Cookies</b>: only the sign-in session cookie, which the dashboard needs to work. No tracking or advertising cookies, no analytics in
           the dashboard.
         </li>
@@ -55,7 +62,7 @@ export default function Privacy() {
           version, locale and user id (if set) to pick who gets one and to deliver it, and we keep a record per send: which installs were
           tried, whether the push service accepted it, a short error code and a fingerprint of the token (not the token). A token the push service reports
           as no longer valid is deleted. Reminders only ever ask to update the app, never advertise.{' '}
-          <Todo>state how long push delivery records are kept (today: until the project is deleted)</Todo>
+          Delivery records are deleted after 90 days.
         </li>
       </ul>
       <p>If you are a user of such an app, the app&apos;s developer is your contact for this data; we help them answer your request.</p>
@@ -90,7 +97,9 @@ export default function Privacy() {
       <h2>4. How long we keep it</h2>
       <ul>
         <li>
-          The dashboard shows feedback and install history for 30 days on Free and 365 days on Pro. <Todo>state how long older rows are stored before they are deleted (today they are kept until the project or account is deleted)</Todo>
+          The dashboard shows feedback and install history for 30 days on Free and 365 days on Pro. Older data is deleted after 13 months on every plan: feedback threads
+          without a new message, installs not seen since, and daily install counts. The extra month means a renewal or a late payment never
+          loses data.
         </li>
         <li>Your account, projects and their data: as long as you have the account. When you ask us to delete it, we delete it within 30 days.</li>
         <li>Invites: unused links expire after 7 days. A record that a mail was sent (no content): about 13 months, to avoid sending it twice.</li>
