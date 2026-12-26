@@ -25,6 +25,7 @@ export const MODULES = [
   { name: 'billing', pkg: '@iauti/platform-billing' },
   { name: 'mail', pkg: '@iauti/platform-mail' },
   { name: 'notifications', pkg: '@iauti/platform-notifications' },
+  { name: 'push', pkg: '@iauti/platform-push' },
   { name: 'team', pkg: '@iauti/platform-team' },
 ];
 

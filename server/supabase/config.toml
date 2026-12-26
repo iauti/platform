@@ -433,6 +433,10 @@ verify_jwt = false
 # Invites: the function verifies the owner's JWT itself, like billing.
 verify_jwt = false
 
+[functions.push]
+# Update reminders: the function verifies the owner's JWT itself; /auto takes x-cron-secret.
+verify_jwt = false
+
 [functions.jobs]
 # Scheduled jobs: pg_cron calls it with a shared secret (x-cron-secret), not a JWT.
 verify_jwt = false
