@@ -11,7 +11,7 @@ export default function Terms() {
       <h1>Terms of service</h1>
       <p>Last updated {LEGAL_UPDATED}.</p>
       <p>
-        These terms are the agreement between you and {COMPANY.name} (&quot;we&quot;, see the <Link href="/imprint">imprint</Link>) for using IAUTI
+        These terms are the agreement between you and {COMPANY.name}, the company behind {COMPANY.brand} (&quot;we&quot;, see the <Link href="/imprint">imprint</Link>) for using IAUTI
         Platform: the dashboard at platform.iautilabs.com, its API and the SDKs your apps use with it. By signing in you accept them. If you use
         the platform for a company, you accept them for that company.
       </p>
@@ -99,8 +99,8 @@ export default function Terms() {
 
       <h2>9. Law and court</h2>
       <p>
-        The law of the Republic of Moldova applies, excluding its conflict-of-law rules and the UN Convention on Contracts for the International
-        Sale of Goods. The courts of Chișinău have jurisdiction.
+        Austrian law applies, excluding its conflict-of-law rules and the UN Convention on Contracts for the International Sale of Goods. The
+        competent court in Vienna has jurisdiction.
       </p>
 
       <h2>10. Contact</h2>

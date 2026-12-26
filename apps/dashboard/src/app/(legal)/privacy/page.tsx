@@ -81,15 +81,15 @@ export default function Privacy() {
         </li>
         <li>Your account, projects and their data: as long as you have the account. When you ask us to delete it, we delete it within 30 days.</li>
         <li>Invites: unused links expire after 7 days. A record that a mail was sent (no content): about 13 months, to avoid sending it twice.</li>
-        <li>Billing records: as long as accounting and tax law requires.</li>
+        <li>Billing records: as long as accounting and tax law requires (in Austria 7 years).</li>
       </ul>
 
       <h2>5. Your rights</h2>
       <p>
         You can ask for access to your data, a copy, correction, deletion, restriction, and object to processing (Art. 15–21 GDPR). To delete your
         account and its data, write to <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> from the address you sign in with. You may also
-        complain to a data protection authority: in Moldova the National Center for Personal Data Protection (datepersonale.md), or the
-        authority of the EU country where you live or work.
+        complain to a data protection authority, in Austria the Datenschutzbehörde (dsb.gv.at), or the one of the EU country where you
+        live or work.
       </p>
 
       <h2>6. Security</h2>

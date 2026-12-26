@@ -13,24 +13,29 @@ export default function Imprint() {
       <p>
         {COMPANY.name}
         <br />
-        {COMPANY.address}
+        Owner: {COMPANY.owner}
         <br />
-        Represented by {COMPANY.representedBy}
+        {COMPANY.address}
+      </p>
+      <p>
+        {COMPANY.brand} is a brand of {COMPANY.name}.
       </p>
       <h2>Contact</h2>
       <p>
         Email: <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
         <br />
-        Phone: <Fact value={COMPANY.phone} missing="phone number for the imprint" />
+        Phone: <a href={`tel:${COMPANY.phone.replaceAll(' ', '')}`}>{COMPANY.phone}</a>
       </p>
       <h2>Registration</h2>
       <ul>
-        <li>ID / fiscal number (IDNO): {COMPANY.idno}</li>
-        <li>Register: {COMPANY.register}</li>
-        <li>VAT ID: <Fact value={COMPANY.vatId} missing="VAT identification number (needed when prices include VAT)" /></li>
+        <li>Legal form: {COMPANY.legalForm}</li>
+        <li>Company register: {COMPANY.register}</li>
+        <li>VAT ID (UID): <Fact value={COMPANY.vatId} missing="UID number, or a note that the small-business exemption applies" /></li>
+        <li>Trade: <Fact value={COMPANY.trade} missing="registered trade (Gewerbe), WKO membership and the rules that apply (Gewerbeordnung, ris.bka.gv.at)" /></li>
+        <li>Trade authority: <Fact value={COMPANY.tradeAuthority} missing="trade authority (e.g. Magistratisches Bezirksamt for the 2nd district)" /></li>
       </ul>
       <h2>Responsible for the content</h2>
-      <p>{COMPANY.representedBy}, address as above.</p>
+      <p>{COMPANY.owner}, address as above.</p>
     </>
   );
 }
