@@ -7,7 +7,7 @@ Docs: [docs/android.md](../../docs/android.md). Contract: [spec/README.md](../..
 ```sh
 ./gradlew :core:test :cloud:test :sentry:test   # conformance + runtime + cloud tests (JVM)
 ./gradlew :android:assembleRelease :review:assembleRelease
-./gradlew publishToMavenLocal            # com.iautilabs.platform:*:0.2.0, not on Maven Central yet
+./gradlew publishToMavenLocal            # com.iautilabs.platform:*:0.2.1, not on Maven Central yet
 ```
 
 Needs JDK 17 and, for the Android modules, an Android SDK (`local.properties` with `sdk.dir`).
