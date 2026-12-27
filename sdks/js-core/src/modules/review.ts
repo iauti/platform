@@ -9,17 +9,45 @@ export type ReviewMomentReason = ReviewReason | 'update_pending' | 'unavailable'
 export interface ReviewMomentResult {
   shown: boolean;
   reason: ReviewMomentReason;
+  /**
+   * Whether the manifest decided this moment: it knows the moment and showed the prompt or held it
+   * back (its caps, cooldown, a pending update). False when the manifest has no review section or
+   * no such moment, or the store prompt is unavailable: then your own prompt, if any, may ask.
+   */
+  decided: boolean;
+}
+
+/**
+ * Whether a reason means the manifest decided the moment (see `ReviewMomentResult.decided`).
+ * A switch, so a new reason fails the build until it is placed.
+ */
+export function reviewDecided(reason: ReviewMomentReason): boolean {
+  switch (reason) {
+    case 'disabled':
+    case 'unknown_moment':
+    case 'unavailable':
+      return false;
+    case 'ok':
+    case 'condition':
+    case 'min_sessions':
+    case 'min_days':
+    case 'once_per_version':
+    case 'cooldown':
+    case 'yearly_cap':
+    case 'update_pending':
+      return true;
+  }
 }
 
 export class ReviewMomentResultFactory {
   /** The store was asked for its review prompt. */
   static shown(): ReviewMomentResult {
-    return { shown: true, reason: 'ok' };
+    return { shown: true, reason: 'ok', decided: true };
   }
 
   /** No prompt: `reason` says why. */
   static skipped(reason: ReviewMomentReason): ReviewMomentResult {
-    return { shown: false, reason };
+    return { shown: false, reason, decided: reviewDecided(reason) };
   }
 }
 

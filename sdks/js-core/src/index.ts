@@ -14,3 +14,4 @@ export * from './modules/board';
 export * from './plugins/builtin';
 export * from './text';
 export * from './push';
+export * from './feedback-form';

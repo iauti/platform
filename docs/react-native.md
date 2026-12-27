@@ -99,14 +99,13 @@ export const ops = createPlatform({ app: 'suitcase' })
 
 ```tsx
 // app/_layout.tsx
-import { AppState } from 'react-native';
-import { PlatformProvider } from '@iauti/platform-react-native';
+import { PlatformProvider, startPlatform } from '@iauti/platform-react-native';
 import { ops } from '@/platform';
 
-void ops.start();
-AppState.addEventListener('change', (s) => {
-  if (s === 'active') { void ops.refresh(); void ops.feedback.flush(); }
-});
+// Starts once (a fast refresh starts nothing twice). Back in the foreground it fetches the
+// manifest (`refreshOnForeground: false` if your own update gate does), sends queued reports and
+// fetches new team replies. `push` keeps the dashboard's push token in step (see below).
+startPlatform(ops, { push: oneSignalToken });
 
 export default function Layout() {
   return (
@@ -248,10 +247,14 @@ try { await sync(); } catch (e) { ops.feedback.reportError(e, { source: 'sync' }
   `useShakeToReport`. `useFeedbackPrompt()` returns the current prompt for your own UI.
 - `PlatformErrorBoundary` calls `reportError` for render errors; its `onError(error, info)` may
   return `{ eventId }` (e.g. from `Sentry.captureException`). With Sentry, `sentry(Sentry, {
-  promptOnError: errors })` reports every error Sentry sends instead: `errors = sentryErrors()`,
-  and your `beforeSend` calls `errors.forward(event)` for each event it returns, so dropped or
-  sampled-out events never prompt or link. `promptOnError: true` needs no `beforeSend` but also
-  sees events it drops; use it only without a `beforeSend` filter. See [Sentry](plugins/sentry.md).
+  promptOnError: errors })` reports errors Sentry sends instead: `errors = sentryErrors()` and
+  `Sentry.init({ beforeSend: errors.beforeSend(yourBeforeSend) })`, so dropped or sampled-out
+  events never prompt or link. Only **unhandled** errors (`mechanism.handled: false`: a render
+  crash, an unhandled rejection) prompt; a caught request failure or a logged `console.error` is
+  linked to the next report but never asks the user about something they did not see
+  (`sentryErrors({ prompt: 'all' })` to prompt for every error). `promptOnError: true` needs no
+  `beforeSend` but also sees events it drops; use it only without a `beforeSend` filter. See
+  [Sentry](plugins/sentry.md).
 
 ### Triggers, the screenshot and the user's switch
 
@@ -291,14 +294,48 @@ function TriggerSwitches() {
 - Replies need a sink that returns a thread token and a `ThreadSource` (the Supabase plugin has
   both): `useThreads()`, `ops.feedback.messages(token)`, `ops.feedback.reply(token, text)`.
 
+### Headless hooks: your own screens, the SDK's rules
+
+To draw feedback and notices in your own components and words, use the headless hooks. They hold
+the state and every rule (which screenshot a trigger brings, the starting kind, unread replies,
+who may dismiss a notice); they render nothing and carry no copy.
+
+```tsx
+import {
+  useFeedbackEntry, useFeedbackForm, useFeedbackPrompts, useFeedbackThread, useNoticeOverlays,
+} from '@iauti/platform-react-native';
+
+// Near the root: answers shakes, screenshots and errors. `ask` is your question, in your words.
+useFeedbackPrompts({
+  isFormOpen: () => pathname === '/feedback',
+  openForm: () => router.push('/feedback'),
+  ask: (prompt) => new Promise((yes) =>
+    Alert.alert(t(`prompt.${prompt.trigger}`), undefined, [
+      { text: t('later'), onPress: () => yes(false) }, { text: t('report'), onPress: () => yes(true) },
+    ])),
+});
+
+const { available, unread } = useFeedbackEntry(); // settings row + badge; works without a provider
+const form = useFeedbackForm();   // draft, kind, screenshot (attached or offered), send, result
+const thread = useFeedbackThread(threads[0]); // messages oldest first, reply box, marked read
+const { banners, sheet } = useNoticeOverlays(); // text, open(), dismiss() only when allowed
+```
+
+`form.result` is the `submit` result (`sent`, `queued`, `invalid` with its `error`, `failed`):
+map it to your own line under the form.
+
 Without a backend, `mailSink` opens the user's mail app with the report as text. Nothing leaves
 the device until they tap Send there.
 
 ## Review moments
 
 ```ts
-await ops.review.moment('export_done');   // { shown, reason }
+await ops.review.moment('export_done');   // { shown, reason, decided }
 ```
+
+`decided` is false when the manifest has no review section or no such moment, or the store
+prompt is unavailable: then your own "Enjoying the app?" prompt may ask. When true, the manifest
+showed the prompt or held it back on purpose (its caps, cooldown, a pending update), so don't.
 
 ## Facts
 

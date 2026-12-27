@@ -30,15 +30,14 @@ dropped or sampled-out events never prompt or get linked:
 import { sentry, sentryErrors } from '@iauti/platform-sentry';
 
 const errors = sentryErrors();
-Sentry.init({
-  beforeSend: (event) => {
-    const out = scrub(event);
-    if (out) errors.forward(out);
-    return out;
-  },
-});
+Sentry.init({ beforeSend: errors.beforeSend(scrub) }); // or call errors.forward(out) yourself
 ops.use(sentry(Sentry, { promptOnError: errors }));
 ```
+
+Only unhandled errors (Sentry's `mechanism.handled: false`: a crash, an unhandled rejection)
+raise the prompt. A caught request failure or a logged `console.error` is still linked to the next
+report, but the user is never asked about an error they did not see. `sentryErrors({ prompt:
+'all' })` prompts for every error event.
 
 `promptOnError: true` uses an event processor instead; it runs before `beforeSend`, so use it only
 when Sentry sends every error it captures.

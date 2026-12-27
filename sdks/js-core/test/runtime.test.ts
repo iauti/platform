@@ -388,11 +388,11 @@ describe('review', () => {
     const storage = memoryStorage();
     const first = base({ storage }).use(bundledConfig(MANIFEST)).use(presenter(calls)).with(review());
     await first.start();
-    expect(await first.review.moment('export_done')).toEqual({ shown: false, reason: 'min_sessions' });
+    expect(await first.review.moment('export_done')).toEqual({ shown: false, reason: 'min_sessions', decided: true });
     const second = base({ storage }).use(bundledConfig(MANIFEST)).use(presenter(calls)).with(review());
     await second.start();
-    expect(await second.review.moment('export_done')).toEqual({ shown: true, reason: 'ok' });
-    expect(await second.review.moment('export_done')).toEqual({ shown: false, reason: 'once_per_version' });
+    expect(await second.review.moment('export_done')).toEqual({ shown: true, reason: 'ok', decided: true });
+    expect(await second.review.moment('export_done')).toEqual({ shown: false, reason: 'once_per_version', decided: true });
     expect(calls).toEqual(['asked']);
   });
 
@@ -403,7 +403,7 @@ describe('review', () => {
       .with(updates())
       .with(review());
     await ops.start();
-    expect(await ops.review.moment('export_done')).toEqual({ shown: false, reason: 'update_pending' });
+    expect(await ops.review.moment('export_done')).toEqual({ shown: false, reason: 'update_pending', decided: true });
   });
 });
 

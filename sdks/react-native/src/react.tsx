@@ -19,6 +19,9 @@ type AnyOps = PlatformBase & Partial<{ updates: UpdatesApi; notices: NoticesApi;
 
 const Context = createContext<AnyOps | null>(null);
 
+/** The provider's context: for hooks that also work without a provider (`useFeedbackEntry`). */
+export const PlatformContext = Context;
+
 export function PlatformProvider({ ops, children }: { ops: AnyOps; children: ReactNode }) {
   return <Context.Provider value={ops}>{children}</Context.Provider>;
 }

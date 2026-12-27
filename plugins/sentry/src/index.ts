@@ -6,10 +6,12 @@
  * - `linkEvents`: reports carry `sentry.event` (the last event id) in their visible context, so
  *   a bug report links to the crash the user just saw.
  * - `mirrorFeedback`: reports also go to Sentry User Feedback, next to your other sinks.
- * - `promptOnError`: every error Sentry sends may raise a feedback prompt (manifest
+ * - `promptOnError`: an error the user ran into may raise a feedback prompt (manifest
  *   `feedback.onError`), and the report links to that event. Pass a `sentryErrors()` forwarder
- *   and call its `forward` from your `beforeSend`, so events you drop or sample out never prompt
- *   or link; `true` uses an event processor, which runs before `beforeSend` and cannot tell.
+ *   and wrap your `beforeSend` with its `beforeSend`, so events you drop or sample out never
+ *   prompt or link; `true` uses an event processor, which runs before `beforeSend` and cannot tell.
+ *   Only unhandled errors prompt by default (`prompt: 'unhandled'`): a caught request failure or a
+ *   logged `console.error` is linked but never asks the user about something they did not see.
  */
 import { CapturedErrorFactory, definePlugin, type CapturedError, type ErrorSource, type FeedbackReport, type Plugin } from '@iauti/platform';
 
@@ -19,8 +21,33 @@ export interface SentryEventLike {
   /** Unset for errors; `transaction`, `feedback`… for the rest. */
   type?: string;
   level?: string;
-  exception?: { values?: { type?: string }[] };
+  exception?: { values?: { type?: string; mechanism?: { handled?: boolean; type?: string } }[] };
 }
+
+/**
+ * Which captured errors raise the feedback prompt: `unhandled` (default) only errors nothing
+ * caught (a render crash, an unhandled rejection: Sentry marks them `mechanism.handled: false`);
+ * `all` every error event, including caught and logged ones.
+ */
+export type SentryPromptMode = 'unhandled' | 'all';
+
+/** What `sentryErrors()` takes. */
+export interface SentryErrorsOptions {
+  /** Which forwarded errors raise the prompt. Every forwarded error is still linked. Default `unhandled`. */
+  prompt?: SentryPromptMode;
+}
+
+/**
+ * Whether the user ran into this error: an exception nothing caught, which Sentry marks
+ * `handled: false`. A `captureException` you call yourself, a caught request failure or a logged
+ * `console.error` is handled.
+ */
+export function isUnhandledEvent(event: SentryEventLike): boolean {
+  return event.exception?.values?.some((value) => value.mechanism?.handled === false) ?? false;
+}
+
+/** Whether an error event raises the prompt under `mode`. */
+const prompts = (event: SentryEventLike, mode: SentryPromptMode): boolean => mode === 'all' || isUnhandledEvent(event);
 
 export interface SentryLike {
   setTag(key: string, value: string): void;
@@ -56,7 +83,13 @@ export interface SentryPluginOptions {
    *   Only for apps without a `beforeSend` filter.
    */
   promptOnError?: boolean | SentryErrors;
+  /** With `promptOnError: true`: which errors raise the prompt. Default `unhandled`. A forwarder has its own. */
+  prompt?: SentryPromptMode;
 }
+
+/** A Sentry `beforeSend`: the event, or null to drop it (sync or async). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any Sentry SDK's event and hint types
+export type BeforeSendLike<E = any, H = any> = (event: E, hint: H) => E | null | PromiseLike<E | null>;
 
 /** Captured errors forwarded from your Sentry `beforeSend`; see `sentryErrors()`. */
 export interface SentryErrors extends ErrorSource {
@@ -65,6 +98,11 @@ export interface SentryErrors extends ErrorSource {
    * null). Reads only the exception type and the event id; never changes the event or throws.
    */
   forward(event: SentryEventLike | null | undefined): void;
+  /**
+   * Your `beforeSend`, wrapped: runs it (or keeps the event when you have none), then forwards
+   * what it returns. `Sentry.init({ beforeSend: errors.beforeSend(scrub) })`.
+   */
+  beforeSend<E extends SentryEventLike, H>(next?: BeforeSendLike<E, H>): (event: E, hint: H) => E | null | PromiseLike<E | null>;
   /** The id of the last error event forwarded, if any. */
   lastEventId(): string | undefined;
 }
@@ -74,28 +112,42 @@ export interface SentryErrors extends ErrorSource {
  *
  * ```ts
  * const errors = sentryErrors();
- * Sentry.init({ beforeSend: (event) => { const out = scrub(event); if (out) errors.forward(out); return out; } });
+ * Sentry.init({ beforeSend: errors.beforeSend(scrub) }); // or call errors.forward(out) yourself
  * ops.use(sentry(Sentry, { promptOnError: errors }));
  * ```
  *
  * Listeners run after `forward` returns, so the prompt UI never delays or breaks Sentry's pipeline.
  */
-export function sentryErrors(): SentryErrors {
+export function sentryErrors(options: SentryErrorsOptions = {}): SentryErrors {
+  const mode = options.prompt ?? 'unhandled';
   const listeners = new Set<(e: CapturedError) => void>();
   let last: string | undefined;
+  const forward = (event: SentryEventLike | null | undefined) => {
+    try {
+      const error = event ? capturedError(event) : null;
+      if (!event || !error) return;
+      if (error.eventId) last = error.eventId;
+      if (listeners.size === 0 || !prompts(event, mode)) return;
+      const current = [...listeners];
+      void Promise.resolve().then(() => notify(current, error));
+    } catch {
+      /* never affect the event */
+    }
+  };
   return {
     name: 'sentry',
-    forward(event) {
-      try {
-        const error = event ? capturedError(event) : null;
-        if (!error) return;
-        if (error.eventId) last = error.eventId;
-        if (listeners.size === 0) return;
-        const current = [...listeners];
-        void Promise.resolve().then(() => notify(current, error));
-      } catch {
-        /* never affect the event */
-      }
+    forward,
+    beforeSend(next) {
+      return (event, hint) => {
+        const out = next ? next(event, hint) : event;
+        if (out && typeof (out as PromiseLike<unknown>).then === 'function')
+          return (out as PromiseLike<typeof event | null>).then((resolved) => {
+            forward(resolved);
+            return resolved;
+          });
+        forward(out as typeof event | null);
+        return out;
+      };
     },
     lastEventId: () => last,
     onError(listener) {
@@ -133,7 +185,7 @@ export function capturedError(event: SentryEventLike): CapturedError | null {
  * `promptOnError: true`: Sentry's captured errors as an ErrorSource. One event processor, added on
  * the first subscribe. It runs before `beforeSend`, so it also sees events that are dropped later.
  */
-function errorSource(Sentry: SentryLike): ErrorSource {
+function errorSource(Sentry: SentryLike, mode: SentryPromptMode): ErrorSource {
   const listeners = new Set<(e: CapturedError) => void>();
   let added = false;
   return {
@@ -144,7 +196,7 @@ function errorSource(Sentry: SentryLike): ErrorSource {
         added = true;
         Sentry.addEventProcessor?.((event: SentryEventLike) => {
           try {
-            const error = capturedError(event);
+            const error = prompts(event, mode) ? capturedError(event) : null;
             // Outside Sentry's pipeline, so the app's prompt UI can never delay or break the event.
             if (error) void Promise.resolve().then(() => notify([...listeners], error));
           } catch {
@@ -177,12 +229,12 @@ function decodeBase64(data: string): Uint8Array {
 }
 
 export function sentry(Sentry: SentryLike, options: SentryPluginOptions = {}): Plugin {
-  const { tagRules = true, linkEvents = true, mirrorFeedback = false, promptOnError = false } = options;
+  const { tagRules = true, linkEvents = true, mirrorFeedback = false, promptOnError = false, prompt = 'unhandled' } = options;
   let manifestVersion: number | undefined;
   const provides: NonNullable<Plugin['provides']> = {};
   const forwarder = isForwarder(promptOnError) ? promptOnError : undefined;
   if (forwarder) provides.errorSource = forwarder;
-  else if (promptOnError === true && Sentry.addEventProcessor) provides.errorSource = errorSource(Sentry);
+  else if (promptOnError === true && Sentry.addEventProcessor) provides.errorSource = errorSource(Sentry, prompt);
   // With a forwarder, only what `beforeSend` let through is linked: never fall back to lastEventId().
   const lastEventId = forwarder ? forwarder.lastEventId : Sentry.lastEventId ? () => Sentry.lastEventId?.() : undefined;
   if (mirrorFeedback && Sentry.captureFeedback)
