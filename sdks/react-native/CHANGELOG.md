@@ -1,5 +1,12 @@
 # @iauti/platform-react-native
 
+## 0.3.4
+
+### Patch Changes
+
+- Updated dependencies [[`7b09ee0`](https://github.com/iauti/platform/commit/7b09ee05393ec7b7404eff01bafd857560703e40)]:
+  - @iauti/platform@0.3.4
+
 ## 0.3.3
 
 ### Patch Changes
