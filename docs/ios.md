@@ -316,6 +316,22 @@ do { try await sync() } catch { ops.feedback.reportError(error, source: "sync") 
 - With Sentry, `SentryPlugin(promptOnError:)` raises the prompt for every error Sentry captures;
   see [Sentry](#sentry).
 
+#### Triggers, the screenshot and the user's switch
+
+`feedback.triggers` (see [Concepts](concepts.md#feedback-and-privacy)) sets per trigger the
+`action` (`.ask`, `.form`), `kind` and `screenshotMode`; the prompt carries them and, for mode
+`attach`, `screenshot`, the screen captured when it fired.
+
+- `.platformFeedbackPrompt` opens the form straight away for `.form` and asks first for `.ask`. The
+  form shows the screenshot as a thumbnail with "Remove screenshot", and a switch per trigger the
+  manifest lets users turn off. It also listens for system screenshots
+  (`userDidTakeScreenshotNotification`) and installs its own screen capture.
+- Your own UI: `ops.feedback.switches` (`[FeedbackTriggerSwitch]`, `trigger` and `on`),
+  `ops.feedback.triggerEnabled(.shake)`, `ops.feedback.setTriggerEnabled(.shake, false)`
+  (kept on the device), `ops.feedback.screenshotTaken()` to fire the screenshot trigger yourself.
+  A `ScreenCapture` plugin replaces the capture; a `ScreenshotSource` plugin replaces the detector.
+- Hooks get the prompt with the screenshot's data removed.
+
 ### Review moment
 
 Call a moment when the user **finished** something, never after asking how they feel:

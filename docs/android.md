@@ -318,6 +318,30 @@ try { sync() } catch (e: IOException) { ops.feedback.reportError(e, source = "sy
 - With Sentry, `sentryPlugin(promptOnError = SentryErrors())` raises the prompt for every error
   Sentry captures; see [Sentry](#sentry).
 
+#### Triggers, the screenshot and the user's switch
+
+`feedback.triggers` (see [Concepts](concepts.md#feedback-and-privacy)) sets per trigger the
+`action` (`ASK`, `FORM`), `kind` and `screenshotMode`; the prompt carries them and, for mode
+`ATTACH`, `screenshot`, the screen captured when it fired.
+
+```kotlin
+IautiPlatform.builder("suitcase", AndroidPlatform.info(context))
+    .use(AccelerometerShake(context))
+    .use(ActivityScreenCapture(application))  // captures the top activity for mode ATTACH
+    .use(SystemScreenshots(application))      // the screenshot trigger, Android 14+
+```
+
+- `SystemScreenshots` uses `Activity.registerScreenCaptureCallback`, which needs
+  `<uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />` in **your** app's
+  manifest. Without it, or before Android 14, the trigger never fires.
+- `PlatformFeedbackPrompt` opens the form straight away for `FORM` and asks first for `ASK`. The
+  form shows the screenshot with a "Remove screenshot" button and a switch per trigger the
+  manifest lets users turn off.
+- Your own UI: `ops.feedback.switches` (a `StateFlow<List<FeedbackTriggerSwitch>>`),
+  `triggerEnabled(FeedbackTrigger.SHAKE)`, `setTriggerEnabled(FeedbackTrigger.SHAKE, false)`
+  (kept on the device), `screenshotTaken()` to fire the screenshot trigger yourself.
+- Hooks get the prompt with the screenshot's data removed.
+
 ### Review moment
 
 Call it when the user finished something, never after asking how they feel.

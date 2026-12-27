@@ -82,6 +82,29 @@ A module that needs a port fails at `start()` with `PlatformSetupError` if no pl
   and `sentry.event` in its context, visible in the preview like the rest. Swift
   (`ops.feedback.reportError`, `ops.state.feedbackPrompt`) and Kotlin (`feedback.reportError`,
   `feedback.prompt`) follow the same rules (spec §9.1, `conformance/feedback-prompt.json`).
+- **Triggers** (spec §9.1). `feedback.triggers` sets, per trigger (`shake`, `error`,
+  `screenshot`, the last one being a system screenshot), what happens:
+
+  ```json
+  "feedback": {
+    "enabled": true,
+    "triggers": {
+      "shake": { "action": "form", "screenshot": "attach", "userCanDisable": true },
+      "error": { "action": "ask", "kind": "bug" },
+      "screenshot": { "action": "ask", "screenshot": "attach" }
+    }
+  }
+  ```
+
+  `action` is `ask` (a prompt first, the default), `form` (open the form straight away) or `off`.
+  `screenshot` is `attach` (the screen is captured when the trigger fires and is attached; the user
+  can remove it), `offer` (the form offers one, the default) or `off`. `kind` picks the form's
+  first kind. The old booleans still work: `shake: true` and `onError: true` mean `ask`, and a
+  listed trigger wins over its boolean. `feedback.screenshot: false` turns every screenshot off.
+- **The user's switch.** With `userCanDisable`, the form shows a switch for that trigger. The
+  choice is kept on the device (`feedback.triggersOff`), never sent. The manifest's `off` always
+  wins; without `userCanDisable` the switch is ignored. A captured screenshot stays on the device
+  until the user taps Send.
 - The install id is random per install; rules only ever see its SHA-256. Board votes use the hash.
 - Reports wait in an on-device queue when the sink is unreachable and are retried with backoff
   (30 s doubling to 6 h, 20 attempts). The report id is the idempotency key, so sinks must accept

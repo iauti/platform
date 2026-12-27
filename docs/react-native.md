@@ -12,6 +12,7 @@ so it runs in Expo Go, dev clients and bare apps.
 | Storage | `react-native-mmkv` (3 or 4) | memory, with a dev warning — pass `storage` |
 | Screenshot | `react-native-view-shot` | `captureScreen()` returns `null` |
 | Shake | `expo-sensors` | no shake |
+| System screenshot (screenshot trigger) | `expo-screen-capture` | the trigger never fires |
 | Review prompt | `expo-store-review` (`storeReview()` plugin) | `moment()` → `unavailable` |
 
 Every optional module is looked up with a `require` written directly in a `try` block, which
@@ -251,6 +252,42 @@ try { await sync(); } catch (e) { ops.feedback.reportError(e, { source: 'sync' }
   and your `beforeSend` calls `errors.forward(event)` for each event it returns, so dropped or
   sampled-out events never prompt or link. `promptOnError: true` needs no `beforeSend` but also
   sees events it drops; use it only without a `beforeSend` filter. See [Sentry](plugins/sentry.md).
+
+### Triggers, the screenshot and the user's switch
+
+`feedback.triggers` (see [Concepts](concepts.md#feedback-and-privacy)) decides per trigger
+whether the app asks first or opens the form, and whether the screen is attached. The prompt
+carries it all, so your own form can do what the native ones do:
+
+```tsx
+import { useFeedbackSwitches, useFeedbackTrigger } from '@iauti/platform-react-native';
+
+useFeedbackTrigger((prompt) => {
+  // prompt.action: 'ask' | 'form'; prompt.kind?: the kind to start on
+  // prompt.screenshot?: Attachment, captured when it fired (screenshot mode 'attach')
+  // prompt.screenshotMode: 'attach' | 'offer' | 'off'
+  if (prompt.action === 'form') return openFeedbackForm(prompt);
+  askFirst(() => openFeedbackForm(prompt));
+});
+
+function TriggerSwitches() {
+  const { switches, set } = useFeedbackSwitches(); // [{ trigger, on }], only userCanDisable ones
+  return switches.map((s) => (
+    <Switch key={s.trigger} value={s.on} onValueChange={(on) => set(s.trigger, on)} />
+  ));
+}
+```
+
+- Show `prompt.screenshot` as a thumbnail with a remove button; send it with
+  `submit({ message, attachments: [prompt.screenshot] })` only if it is still there. With mode
+  `offer`, offer `captureScreen()` in the form.
+- Outside React: `ops.feedback.switches$` (a store of `{ trigger, on }`),
+  `ops.feedback.triggerEnabled(trigger)`, `await ops.feedback.setTriggerEnabled(trigger, on)`
+  (persisted) and `await ops.feedback.trigger('shake' | 'screenshot')` to fire one yourself.
+- The screenshot trigger listens with `expo-screen-capture` (`addScreenshotListener`) while the
+  prompt is watched. On Android 14+ that needs the `DETECT_SCREEN_CAPTURE` permission in the app.
+- Hooks (`onFeedbackPrompt`) get `action` and `screenshot: true`, never the image.
+
 - Replies need a sink that returns a thread token and a `ThreadSource` (the Supabase plugin has
   both): `useThreads()`, `ops.feedback.messages(token)`, `ops.feedback.reply(token, text)`.
 
