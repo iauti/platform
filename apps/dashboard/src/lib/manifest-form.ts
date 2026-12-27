@@ -185,3 +185,50 @@ export function problems(m: Obj): { errors: string[]; warnings: string[] } {
   });
   return { errors: out, warnings };
 }
+
+/** Spec §9.1 feedback triggers, as the editor shows them. */
+export const FEEDBACK_TRIGGERS = ['shake', 'error', 'screenshot'] as const;
+export type FeedbackTriggerKey = (typeof FEEDBACK_TRIGGERS)[number];
+export interface FeedbackTriggerValue {
+  action: 'ask' | 'form' | 'off';
+  screenshot: 'attach' | 'offer' | 'off';
+  kind?: string;
+  userCanDisable: boolean;
+}
+const LEGACY_TRIGGER: Partial<Record<FeedbackTriggerKey, string>> = { shake: 'shake', error: 'onError' };
+const TRIGGER_ACTIONS = ['ask', 'form', 'off'];
+const SCREENSHOT_MODES = ['attach', 'offer', 'off'];
+
+/** How a trigger reads, the way the SDKs resolve it: `triggers.<t>` wins over the legacy boolean. */
+export function readTrigger(feedback: Obj, trigger: FeedbackTriggerKey): FeedbackTriggerValue {
+  const raw = isObj(feedback.triggers) ? feedback.triggers[trigger] : undefined;
+  if (isObj(raw) && (raw.action === undefined || TRIGGER_ACTIONS.includes(raw.action as string)))
+    return {
+      action: (raw.action as FeedbackTriggerValue['action'] | undefined) ?? 'ask',
+      screenshot: SCREENSHOT_MODES.includes(raw.screenshot as string) ? (raw.screenshot as FeedbackTriggerValue['screenshot']) : 'offer',
+      ...(typeof raw.kind === 'string' ? { kind: raw.kind } : {}),
+      userCanDisable: raw.userCanDisable === true,
+    };
+  const legacy = LEGACY_TRIGGER[trigger];
+  return { action: legacy && feedback[legacy] === true ? 'ask' : 'off', screenshot: 'offer', userCanDisable: false };
+}
+
+/**
+ * Writes a trigger as `triggers.<t>` and keeps its legacy boolean (`shake`, `onError`) in step, so
+ * apps on SDKs older than triggers still turn it on (they always ask first).
+ */
+export function setTrigger(feedback: Obj, trigger: FeedbackTriggerKey, value: FeedbackTriggerValue): Obj {
+  const entry =
+    value.action === 'off'
+      ? undefined
+      : {
+          action: value.action,
+          ...(value.screenshot !== 'offer' ? { screenshot: value.screenshot } : {}),
+          ...(value.kind ? { kind: value.kind } : {}),
+          ...(value.userCanDisable ? { userCanDisable: true } : {}),
+        };
+  let next = setKey(feedback, 'triggers', setKey(isObj(feedback.triggers) ? feedback.triggers : {}, trigger, entry));
+  const legacy = LEGACY_TRIGGER[trigger];
+  if (legacy) next = setKey(next, legacy, value.action === 'off' ? undefined : true);
+  return next;
+}

@@ -1,10 +1,77 @@
 'use client';
 import { Button, Card, CardBody, checkbox, eyebrow, panelClass } from '@/components/ui';
-import { isObj, setKey, type Obj } from '@/lib/manifest-form';
+import { FEEDBACK_TRIGGERS, isObj, readTrigger, setKey, setTrigger, type FeedbackTriggerKey, type Obj } from '@/lib/manifest-form';
 import { ConditionEditor } from './condition-editor';
 import { Field, ItemActions, move, NumberInput, Select, TextInput, Toggle } from './fields';
 
 const KINDS = ['bug', 'idea', 'question', 'praise'] as const;
+
+const TRIGGERS: Record<FeedbackTriggerKey, { label: string; hint: string; switchLabel: string }> = {
+  shake: { label: 'Shake to report', hint: 'The user shakes the device.', switchLabel: 'Users can turn shake-to-report off' },
+  error: {
+    label: 'Ask after an error',
+    hint: 'After a crash or caught error, with the error linked (its type and Sentry event, never the message). At most once every 5 minutes.',
+    switchLabel: 'Users can turn this off',
+  },
+  screenshot: {
+    label: 'Screenshot to report',
+    hint: 'The user takes a system screenshot (iOS, Android 14+). Elsewhere it never fires.',
+    switchLabel: 'Users can turn screenshot-to-report off',
+  },
+};
+
+/** One trigger: what it does, whether the screen is attached, the kind to start on, the user's switch. */
+function TriggerEditor({ value, trigger, onChange, screenshots }: { value: Obj; trigger: FeedbackTriggerKey; onChange: (v: Obj) => void; screenshots: boolean }) {
+  const t = readTrigger(value, trigger);
+  const words = TRIGGERS[trigger];
+  const set = (patch: Partial<typeof t>) => onChange(setTrigger(value, trigger, { ...t, ...patch }));
+  return (
+    <div className={`${panelClass} space-y-3 p-4`}>
+      <div>
+        <div className="text-control font-bold text-ink">{words.label}</div>
+        <div className="text-control text-muted">{words.hint}</div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <Field label="Then">
+          <Select
+            value={t.action}
+            onChange={(action) => set({ action })}
+            options={[
+              { value: 'off', label: 'Nothing (off)' },
+              { value: 'ask', label: 'Ask first, then open the form' },
+              { value: 'form', label: 'Open the form straight away' },
+            ]}
+          />
+        </Field>
+        {t.action !== 'off' ? (
+          <>
+            <Field label="Screenshot" hint={screenshots ? undefined : 'Screenshots are off for all feedback.'}>
+              <Select
+                value={t.screenshot}
+                onChange={(screenshot) => set({ screenshot })}
+                options={[
+                  { value: 'attach', label: 'Attach the screen (user can remove it)' },
+                  { value: 'offer', label: 'Offer one in the form' },
+                  { value: 'off', label: 'None' },
+                ]}
+              />
+            </Field>
+            <Field label="Form starts on">
+              <Select
+                value={t.kind ?? ''}
+                onChange={(kind) => set({ kind: kind || undefined })}
+                options={[{ value: '', label: 'First kind' }, ...KINDS.map((k) => ({ value: k, label: k }))]}
+              />
+            </Field>
+          </>
+        ) : null}
+      </div>
+      {t.action !== 'off' ? (
+        <Toggle checked={t.userCanDisable} onChange={(userCanDisable) => set({ userCanDisable })} label={words.switchLabel} hint="The form shows a switch; the choice stays on the user's device. Off here always wins." />
+      ) : null}
+    </div>
+  );
+}
 
 export function FeedbackSection({ value, onChange, platforms }: { value: Obj; onChange: (v: Obj) => void; platforms: string[] }) {
   const set = (k: string, v: unknown) => onChange(setKey(value, k, v));
@@ -14,8 +81,6 @@ export function FeedbackSection({ value, onChange, platforms }: { value: Obj; on
       <CardBody className="grid gap-5 md:grid-cols-2">
         <div className="space-y-3">
           <Toggle checked={value.enabled !== false} onChange={(v) => set('enabled', v ? undefined : false)} label="Feedback is on" hint="Turn off to hide every feedback entry point at once." />
-          <Toggle checked={value.shake === true} onChange={(v) => set('shake', v || undefined)} label="Shake to report" />
-          <Toggle checked={value.onError === true} onChange={(v) => set('onError', v || undefined)} label="Ask after an error" hint="After a crash or caught error, the app offers the form with the error linked (its type and Sentry event, never the message). At most once every 5 minutes." />
           <Toggle checked={value.screenshot !== false} onChange={(v) => set('screenshot', v ? undefined : false)} label="Offer to attach a screenshot" />
         </div>
         <div className="space-y-3">
@@ -43,6 +108,12 @@ export function FeedbackSection({ value, onChange, platforms }: { value: Obj; on
           <Field label="Longest message (characters)">
             <NumberInput value={value.maxLength as number} placeholder="4000" min={1} onChange={(v) => set('maxLength', v)} />
           </Field>
+        </div>
+        <div className="space-y-3 md:col-span-2">
+          <div className={eyebrow}>Ways to report</div>
+          {FEEDBACK_TRIGGERS.map((t) => (
+            <TriggerEditor key={t} value={value} trigger={t} onChange={onChange} screenshots={value.screenshot !== false} />
+          ))}
         </div>
         <div className="md:col-span-2">
           <div className={`${eyebrow} mb-2`}>Only for (optional)</div>

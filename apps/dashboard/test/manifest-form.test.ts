@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeWhen, localesIn, missingIn, problems, setKey, setText, storeIdFrom, storeUrlFor } from '../src/lib/manifest-form';
+import { describeWhen, localesIn, missingIn, problems, readTrigger, setKey, setText, setTrigger, storeIdFrom, storeUrlFor } from '../src/lib/manifest-form';
 
 const manifest = {
   schemaVersion: 1,
@@ -73,5 +73,25 @@ describe('problems', () => {
 describe('describeWhen while a rule is half filled in', () => {
   it('leaves out conditions without a value yet', () => {
     expect(describeWhen({ version: { lt: '' }, rollout: 10, facts: [{ fact: '', eq: '' }] })).toBe('10 % of installs');
+  });
+});
+
+describe('feedback triggers', () => {
+  it('reads triggers like the SDKs: listed wins, else the legacy boolean', () => {
+    expect(readTrigger({ shake: true }, 'shake')).toEqual({ action: 'ask', screenshot: 'offer', userCanDisable: false });
+    expect(readTrigger({}, 'error')).toEqual({ action: 'off', screenshot: 'offer', userCanDisable: false });
+    expect(readTrigger({ shake: true, triggers: { shake: { action: 'form', screenshot: 'attach', kind: 'bug', userCanDisable: true } } }, 'shake')).toEqual({
+      action: 'form',
+      screenshot: 'attach',
+      kind: 'bug',
+      userCanDisable: true,
+    });
+    expect(readTrigger({ onError: true, triggers: { error: { action: 'popup' } } }, 'error').action).toBe('ask');
+  });
+  it('writes the trigger and keeps the legacy boolean for older SDKs', () => {
+    const on = setTrigger({}, 'shake', { action: 'form', screenshot: 'attach', userCanDisable: true });
+    expect(on).toEqual({ shake: true, triggers: { shake: { action: 'form', screenshot: 'attach', userCanDisable: true } } });
+    expect(setTrigger(on, 'shake', { action: 'off', screenshot: 'offer', userCanDisable: false })).toEqual({});
+    expect(setTrigger({}, 'screenshot', { action: 'ask', screenshot: 'offer', userCanDisable: false })).toEqual({ triggers: { screenshot: { action: 'ask' } } });
   });
 });
