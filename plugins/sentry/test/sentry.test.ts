@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bundledConfig, createPlatform, feedback, memoryPlatform, memorySink, updates } from '@iauti/platform';
-import { capturedError, sentry, sentryErrors, type SentryEventLike, type SentryLike, type SentryPluginOptions } from '../src';
+import { capturedError, isUnhandledEvent, sentry, sentryErrors, type SentryEventLike, type SentryLike, type SentryPluginOptions } from '../src';
 
 function fakeSentry() {
   const tags: Record<string, string> = {};
@@ -63,7 +63,7 @@ describe('sentry plugin', () => {
       const { ops, sink } = client(S, true);
       await ops.start();
       expect(processors).toHaveLength(1);
-      const event: SentryEventLike = { event_id: 'evt-42', level: 'error', exception: { values: [{ type: 'Inner' }, { type: 'TypeError' }] } };
+      const event: SentryEventLike = { event_id: 'evt-42', level: 'error', exception: { values: [{ type: 'Inner' }, { type: 'TypeError', mechanism: { type: 'onerror', handled: false } }] } };
       const copy = structuredClone(event);
       expect(capture(event)).toBe(event);
       expect(event).toEqual(copy);
@@ -126,7 +126,8 @@ describe('sentry plugin', () => {
         };
         return { ...base, sent, capture };
       }
-      const handled = (id: string): SentryEventLike => ({ event_id: id, level: 'error', exception: { values: [{ type: 'TypeError' }] } });
+      const handled = (id: string): SentryEventLike => ({ event_id: id, level: 'error', exception: { values: [{ type: 'TypeError', mechanism: { type: 'generic', handled: true } }] } });
+      const thrown = (id: string): SentryEventLike => ({ event_id: id, level: 'error', exception: { values: [{ type: 'TypeError', mechanism: { type: 'onerror', handled: false } }] } });
       // Like Suitcase: sends unhandled crashes only.
       const unhandledOnly = (errors: ReturnType<typeof sentryErrors>) => (e: SentryEventLike) => {
         const out = e.event_id?.startsWith('crash') ? e : null;
@@ -154,7 +155,7 @@ describe('sentry plugin', () => {
         const { S, capture } = pipeline(unhandledOnly(errors));
         const { ops, sink } = client(S, true, { promptOnError: errors });
         await ops.start();
-        const crash: SentryEventLike & { message: string } = { ...handled('crash-7'), message: 'secret user text' };
+        const crash: SentryEventLike & { message: string } = { ...thrown('crash-7'), message: 'secret user text' };
         const copy = structuredClone(crash);
         expect(capture(crash)).toBe(crash);
         expect(crash).toEqual(copy);
@@ -175,7 +176,7 @@ describe('sentry plugin', () => {
         errors.forward({ type: 'transaction', event_id: 't' });
         errors.forward({ level: 'info', event_id: 'm' });
         expect(errors.lastEventId()).toBeUndefined();
-        errors.forward(handled('crash-1'));
+        errors.forward(thrown('crash-1'));
         expect(errors.lastEventId()).toBe('crash-1');
       });
 
@@ -184,7 +185,7 @@ describe('sentry plugin', () => {
         const { S, capture } = pipeline(unhandledOnly(errors));
         const { ops } = client(S, false, { promptOnError: errors });
         await ops.start();
-        capture(handled('crash-2'));
+        capture(thrown('crash-2'));
         await tick();
         expect(ops.feedback.prompt$.get()).toBeNull();
         expect((await ops.feedback.preview({ message: 'x' })).context['sentry.event']).toBe('crash-2');
@@ -197,9 +198,45 @@ describe('sentry plugin', () => {
           throw new Error('ui broke');
         });
         errors.onError((e) => void seen.push(e.eventId ?? ''));
-        expect(() => errors.forward(handled('crash-3'))).not.toThrow();
+        expect(() => errors.forward(thrown('crash-3'))).not.toThrow();
         await tick();
         expect(seen).toEqual(['crash-3']);
+      });
+
+      it('links a handled error but prompts only for an unhandled one, unless prompt is all', async () => {
+        const errors = sentryErrors();
+        const { ops } = client({ setTag: () => {} }, true, { promptOnError: errors });
+        await ops.start();
+        errors.forward(handled('evt-503'));
+        await tick();
+        expect(ops.feedback.prompt$.get()).toBeNull();
+        expect(errors.lastEventId()).toBe('evt-503');
+        const all = sentryErrors({ prompt: 'all' });
+        const second = client({ setTag: () => {} }, true, { promptOnError: all }).ops;
+        await second.start();
+        all.forward(handled('evt-504'));
+        await tick();
+        expect(second.feedback.prompt$.get()).toMatchObject({ trigger: 'error', eventId: 'evt-504' });
+      });
+
+      it('wraps beforeSend: forwards what it keeps, sync or async, and nothing it drops', async () => {
+        const errors = sentryErrors();
+        const ids: string[] = [];
+        errors.onError((e) => void ids.push(e.eventId ?? ''));
+        const keep = errors.beforeSend((e: SentryEventLike) => e);
+        const drop = errors.beforeSend((): SentryEventLike | null => null);
+        const later = errors.beforeSend(async (e: SentryEventLike) => e);
+        const plain = errors.beforeSend<SentryEventLike, unknown>();
+        const crash = thrown('crash-8');
+        expect(keep(crash, {})).toBe(crash);
+        expect(drop(thrown('crash-9'), {})).toBeNull();
+        await expect(later(thrown('crash-10'), {})).resolves.toMatchObject({ event_id: 'crash-10' });
+        expect(plain(thrown('crash-11'), {})).toMatchObject({ event_id: 'crash-11' });
+        await tick();
+        expect(ids.sort()).toEqual(['crash-10', 'crash-11', 'crash-8']);
+        expect(isUnhandledEvent(crash)).toBe(true);
+        expect(isUnhandledEvent(handled('h'))).toBe(false);
+        expect(isUnhandledEvent({ level: 'error' })).toBe(false);
       });
     });
   });
