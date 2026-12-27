@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iauti_platform_feedback_form_title">Feedback senden</string>
+    <string name="iauti_platform_feedback_form_bug">Problem</string>
+    <string name="iauti_platform_feedback_form_idea">Idee</string>
+    <string name="iauti_platform_feedback_form_question">Frage</string>
+    <string name="iauti_platform_feedback_form_praise">Lob</string>
+    <string name="iauti_platform_feedback_form_message_placeholder">Was ist passiert?</string>
+    <string name="iauti_platform_feedback_form_email">E-Mail</string>
+    <string name="iauti_platform_feedback_form_email_optional">E-Mail (optional)</string>
+    <string name="iauti_platform_feedback_form_attach_screenshot">Bildschirmfoto anhängen</string>
+    <string name="iauti_platform_feedback_form_also_sent">Wird mitgesendet</string>
+    <string name="iauti_platform_feedback_form_send">Senden</string>
+    <string name="iauti_platform_feedback_form_sent">Danke! Wir haben es erhalten.</string>
+    <string name="iauti_platform_feedback_form_queued">Gespeichert. Wird gesendet, sobald Sie online sind.</string>
+    <string name="iauti_platform_feedback_form_error_empty">Bitte schreiben Sie ein paar Worte.</string>
+    <string name="iauti_platform_feedback_form_error_too_long">Das ist zu lang.</string>
+    <string name="iauti_platform_feedback_form_error_email_required">Bitte geben Sie Ihre E-Mail-Adresse an.</string>
+    <string name="iauti_platform_feedback_form_error_invalid_email">Diese E-Mail-Adresse scheint nicht zu stimmen.</string>
+    <string name="iauti_platform_feedback_form_error_disabled">Feedback ist gerade ausgeschaltet.</string>
+    <string name="iauti_platform_feedback_form_error_no_sink">Feedback ist in dieser Version nicht eingerichtet.</string>
+    <string name="iauti_platform_feedback_prompt_error_title">Etwas ist schiefgelaufen</string>
+    <string name="iauti_platform_feedback_prompt_error_message">Möchten Sie es melden? Schreiben Sie uns, was Sie gerade getan haben.</string>
+    <string name="iauti_platform_feedback_prompt_shake_title">Problem melden?</string>
+    <string name="iauti_platform_feedback_prompt_shake_message">Beschreiben Sie, was passiert ist. Ein Bildschirmfoto dieser Ansicht kann mitgesendet werden.</string>
+    <string name="iauti_platform_feedback_prompt_report">Melden</string>
+    <string name="iauti_platform_feedback_prompt_not_now">Nicht jetzt</string>
+    <string name="iauti_platform_notices_close">Schließen</string>
+    <string name="iauti_platform_update_recommended_title">Update verfügbar</string>
+    <string name="iauti_platform_update_required_title">Update erforderlich</string>
+    <string name="iauti_platform_update_blocked_title">Diese Version funktioniert nicht mehr</string>
+    <string name="iauti_platform_update_update">Aktualisieren</string>
+    <string name="iauti_platform_update_later">Später</string>
+</resources>

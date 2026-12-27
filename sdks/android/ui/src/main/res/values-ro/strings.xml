@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iauti_platform_feedback_form_title">Trimiteți feedback</string>
+    <string name="iauti_platform_feedback_form_bug">Problemă</string>
+    <string name="iauti_platform_feedback_form_idea">Idee</string>
+    <string name="iauti_platform_feedback_form_question">Întrebare</string>
+    <string name="iauti_platform_feedback_form_praise">Laudă</string>
+    <string name="iauti_platform_feedback_form_message_placeholder">Ce s-a întâmplat?</string>
+    <string name="iauti_platform_feedback_form_email">E-mail</string>
+    <string name="iauti_platform_feedback_form_email_optional">E-mail (opțional)</string>
+    <string name="iauti_platform_feedback_form_attach_screenshot">Atașați captura de ecran</string>
+    <string name="iauti_platform_feedback_form_also_sent">Se trimit și</string>
+    <string name="iauti_platform_feedback_form_send">Trimiteți</string>
+    <string name="iauti_platform_feedback_form_sent">Mulțumim! Am primit mesajul.</string>
+    <string name="iauti_platform_feedback_form_queued">Salvat. Se trimite când sunteți online.</string>
+    <string name="iauti_platform_feedback_form_error_empty">Vă rugăm să scrieți câteva cuvinte.</string>
+    <string name="iauti_platform_feedback_form_error_too_long">Textul este prea lung.</string>
+    <string name="iauti_platform_feedback_form_error_email_required">Vă rugăm să adăugați adresa de e-mail.</string>
+    <string name="iauti_platform_feedback_form_error_invalid_email">Adresa de e-mail nu pare corectă.</string>
+    <string name="iauti_platform_feedback_form_error_disabled">Feedbackul este dezactivat momentan.</string>
+    <string name="iauti_platform_feedback_form_error_no_sink">Feedbackul nu este configurat în această versiune.</string>
+    <string name="iauti_platform_feedback_prompt_error_title">Ceva nu a mers bine</string>
+    <string name="iauti_platform_feedback_prompt_error_message">Raportați problema? Spuneți-ne ce făceați.</string>
+    <string name="iauti_platform_feedback_prompt_shake_title">Raportați o problemă?</string>
+    <string name="iauti_platform_feedback_prompt_shake_message">Spuneți-ne ce s-a întâmplat. Puteți trimite și o captură a acestui ecran.</string>
+    <string name="iauti_platform_feedback_prompt_report">Raportați</string>
+    <string name="iauti_platform_feedback_prompt_not_now">Nu acum</string>
+    <string name="iauti_platform_notices_close">Închideți</string>
+    <string name="iauti_platform_update_recommended_title">Actualizare disponibilă</string>
+    <string name="iauti_platform_update_required_title">Actualizare necesară</string>
+    <string name="iauti_platform_update_blocked_title">Această versiune nu mai funcționează</string>
+    <string name="iauti_platform_update_update">Actualizați</string>
+    <string name="iauti_platform_update_later">Mai târziu</string>
+</resources>

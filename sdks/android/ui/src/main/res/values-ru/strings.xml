@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iauti_platform_feedback_form_title">Отправить отзыв</string>
+    <string name="iauti_platform_feedback_form_bug">Проблема</string>
+    <string name="iauti_platform_feedback_form_idea">Идея</string>
+    <string name="iauti_platform_feedback_form_question">Вопрос</string>
+    <string name="iauti_platform_feedback_form_praise">Похвала</string>
+    <string name="iauti_platform_feedback_form_message_placeholder">Что случилось?</string>
+    <string name="iauti_platform_feedback_form_email">Эл. почта</string>
+    <string name="iauti_platform_feedback_form_email_optional">Эл. почта (необязательно)</string>
+    <string name="iauti_platform_feedback_form_attach_screenshot">Приложить снимок экрана</string>
+    <string name="iauti_platform_feedback_form_also_sent">Также отправляется</string>
+    <string name="iauti_platform_feedback_form_send">Отправить</string>
+    <string name="iauti_platform_feedback_form_sent">Спасибо! Мы получили.</string>
+    <string name="iauti_platform_feedback_form_queued">Сохранено. Отправим, когда появится интернет.</string>
+    <string name="iauti_platform_feedback_form_error_empty">Напишите хотя бы пару слов.</string>
+    <string name="iauti_platform_feedback_form_error_too_long">Слишком длинный текст.</string>
+    <string name="iauti_platform_feedback_form_error_email_required">Укажите адрес эл. почты.</string>
+    <string name="iauti_platform_feedback_form_error_invalid_email">Похоже, адрес эл. почты указан неверно.</string>
+    <string name="iauti_platform_feedback_form_error_disabled">Отзывы сейчас отключены.</string>
+    <string name="iauti_platform_feedback_form_error_no_sink">В этой сборке отзывы не настроены.</string>
+    <string name="iauti_platform_feedback_prompt_error_title">Что-то пошло не так</string>
+    <string name="iauti_platform_feedback_prompt_error_message">Сообщить об ошибке? Расскажите, что вы делали.</string>
+    <string name="iauti_platform_feedback_prompt_shake_title">Сообщить о проблеме?</string>
+    <string name="iauti_platform_feedback_prompt_shake_message">Расскажите, что случилось. Можно приложить снимок этого экрана.</string>
+    <string name="iauti_platform_feedback_prompt_report">Сообщить</string>
+    <string name="iauti_platform_feedback_prompt_not_now">Не сейчас</string>
+    <string name="iauti_platform_notices_close">Закрыть</string>
+    <string name="iauti_platform_update_recommended_title">Доступно обновление</string>
+    <string name="iauti_platform_update_required_title">Требуется обновление</string>
+    <string name="iauti_platform_update_blocked_title">Эта версия больше не работает</string>
+    <string name="iauti_platform_update_update">Обновить</string>
+    <string name="iauti_platform_update_later">Позже</string>
+</resources>

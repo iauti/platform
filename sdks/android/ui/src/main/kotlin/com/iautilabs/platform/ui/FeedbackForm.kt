@@ -43,27 +43,31 @@ import com.iautilabs.platform.ReportApp
 import com.iautilabs.platform.SubmitResult
 import kotlinx.coroutines.launch
 
-/** The words the feedback form uses. Pass your own translations. */
+/**
+ * The words the feedback form uses. An empty field (the default) shows the SDK's own text in
+ * the app's language (en, de, ro, ru, from the module's `strings.xml`); set a field to use your
+ * own text. [localized] fills the empty fields.
+ */
 public data class FeedbackFormStrings(
-    val title: String = "Send feedback",
-    val bug: String = "Problem",
-    val idea: String = "Idea",
-    val question: String = "Question",
-    val praise: String = "Praise",
-    val messagePlaceholder: String = "What happened?",
-    val email: String = "Email",
-    val emailOptional: String = "Email (optional)",
-    val attachScreenshot: String = "Attach screenshot",
-    val alsoSent: String = "Also sent",
-    val send: String = "Send",
-    val sent: String = "Thanks! We got it.",
-    val queued: String = "Saved. It is sent when you are online.",
-    val errorEmpty: String = "Please write a few words.",
-    val errorTooLong: String = "That is too long.",
-    val errorEmailRequired: String = "Please add your email.",
-    val errorInvalidEmail: String = "That email does not look right.",
-    val errorDisabled: String = "Feedback is turned off right now.",
-    val errorNoSink: String = "Feedback is not set up in this build.",
+    val title: String = "",
+    val bug: String = "",
+    val idea: String = "",
+    val question: String = "",
+    val praise: String = "",
+    val messagePlaceholder: String = "",
+    val email: String = "",
+    val emailOptional: String = "",
+    val attachScreenshot: String = "",
+    val alsoSent: String = "",
+    val send: String = "",
+    val sent: String = "",
+    val queued: String = "",
+    val errorEmpty: String = "",
+    val errorTooLong: String = "",
+    val errorEmailRequired: String = "",
+    val errorInvalidEmail: String = "",
+    val errorDisabled: String = "",
+    val errorNoSink: String = "",
 ) {
     /** The label for a manifest kind; unknown kinds show as they are. */
     public fun label(kind: String): String = when (kind) {
@@ -112,6 +116,7 @@ public fun FeedbackForm(
     strings: FeedbackFormStrings = FeedbackFormStrings(),
     onDone: (SubmitResult.Queued) -> Unit = {},
 ) {
+    val words = strings.localized()
     val config by platform.feedback.config.collectAsState()
     if (!config.enabled) return
     val kinds = config.kinds.ifEmpty { listOf("bug") }
@@ -140,14 +145,14 @@ public fun FeedbackForm(
         modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(strings.title, style = MaterialTheme.typography.titleLarge)
+        Text(words.title, style = MaterialTheme.typography.titleLarge)
         if (kinds.size > 1) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (k in kinds) {
                     FilterChip(
                         selected = k == kind,
                         onClick = { kind = k },
-                        label = { Text(strings.label(k)) },
+                        label = { Text(words.label(k)) },
                         modifier = Modifier.testTag("platform-feedback-kind-$k"),
                     )
                 }
@@ -156,7 +161,7 @@ public fun FeedbackForm(
         OutlinedTextField(
             value = message,
             onValueChange = { message = it },
-            placeholder = { Text(strings.messagePlaceholder) },
+            placeholder = { Text(words.messagePlaceholder) },
             minLines = 4,
             modifier = Modifier.fillMaxWidth().testTag("platform-feedback-message"),
         )
@@ -164,7 +169,7 @@ public fun FeedbackForm(
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
-                label = { Text(if (config.email == "required") strings.email else strings.emailOptional) },
+                label = { Text(if (config.email == "required") words.email else words.emailOptional) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth().testTag("platform-feedback-email"),
@@ -172,7 +177,7 @@ public fun FeedbackForm(
         }
         if (offersScreenshot) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(strings.attachScreenshot, Modifier.weight(1f))
+                Text(words.attachScreenshot, Modifier.weight(1f))
                 Switch(attach, { attach = it }, Modifier.testTag("platform-feedback-screenshot"))
             }
             val bitmap = remember(screenshot) {
@@ -188,14 +193,14 @@ public fun FeedbackForm(
             }
         }
         preview?.let { report ->
-            Text(strings.alsoSent, style = MaterialTheme.typography.labelLarge)
+            Text(words.alsoSent, style = MaterialTheme.typography.labelLarge)
             for ((k, v) in report.context.toSortedMap()) Text("$k: $v", style = MaterialTheme.typography.bodySmall)
             Text(appLine(report.app), style = MaterialTheme.typography.bodySmall)
         }
         error?.let {
-            Text(strings.message(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("platform-feedback-error"))
+            Text(words.message(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("platform-feedback-error"))
         }
-        done?.let { Text(if (it.sent) strings.sent else strings.queued, modifier = Modifier.testTag("platform-feedback-done")) }
+        done?.let { Text(if (it.sent) words.sent else words.queued, modifier = Modifier.testTag("platform-feedback-done")) }
         Button(
             onClick = {
                 error = null
@@ -213,6 +218,6 @@ public fun FeedbackForm(
             },
             enabled = !sending && done == null,
             modifier = Modifier.fillMaxWidth().testTag("platform-feedback-send"),
-        ) { Text(strings.send) }
+        ) { Text(words.send) }
     }
 }

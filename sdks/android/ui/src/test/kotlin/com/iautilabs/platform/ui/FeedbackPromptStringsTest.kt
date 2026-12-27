@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class FeedbackPromptStringsTest {
     @Test
     fun errorAndShakeAskDifferently() {
-        val strings = FeedbackPromptStrings()
+        val strings = FeedbackPromptStrings().resolve(resourceLookup("en"))
         val error = FeedbackPrompt(FeedbackPrompt.Trigger.ERROR, 0, errorName = "IOException")
         val shake = FeedbackPrompt(FeedbackPrompt.Trigger.SHAKE, 0)
         assertEquals("Something went wrong", strings.title(error))

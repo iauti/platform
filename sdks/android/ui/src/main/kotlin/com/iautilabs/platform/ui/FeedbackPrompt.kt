@@ -21,14 +21,18 @@ import com.iautilabs.platform.IautiPlatform
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The words the feedback prompt uses. Pass your own translations. */
+/**
+ * The words the feedback prompt uses. An empty field (the default) shows the SDK's own text in
+ * the app's language (en, de, ro, ru, from the module's `strings.xml`); set a field to use your
+ * own text. [localized] fills the empty fields.
+ */
 public data class FeedbackPromptStrings(
-    val errorTitle: String = "Something went wrong",
-    val errorMessage: String = "Report it? Tell us what you were doing.",
-    val shakeTitle: String = "Report a problem?",
-    val shakeMessage: String = "Tell us what happened. A screenshot of this screen can go with it.",
-    val report: String = "Report",
-    val notNow: String = "Not now",
+    val errorTitle: String = "",
+    val errorMessage: String = "",
+    val shakeTitle: String = "",
+    val shakeMessage: String = "",
+    val report: String = "",
+    val notNow: String = "",
 ) {
     public fun title(prompt: FeedbackPrompt): String =
         if (prompt.trigger == FeedbackPrompt.Trigger.ERROR) errorTitle else shakeTitle
@@ -57,6 +61,7 @@ public fun PlatformFeedbackPrompt(
     form: FeedbackFormStrings = FeedbackFormStrings(),
     screenshot: () -> Attachment? = { null },
 ) {
+    val words = strings.localized()
     val prompt by ops.feedback.prompt.collectAsState()
     var reporting by remember { mutableStateOf(false) }
     var shot by remember { mutableStateOf<Attachment?>(null) }
@@ -83,8 +88,8 @@ public fun PlatformFeedbackPrompt(
     val current = prompt ?: return
     AlertDialog(
         onDismissRequest = { ops.feedback.dismissPrompt() },
-        title = { Text(strings.title(current)) },
-        text = { Text(strings.message(current)) },
+        title = { Text(words.title(current)) },
+        text = { Text(words.message(current)) },
         confirmButton = {
             TextButton(
                 onClick = {
@@ -92,8 +97,8 @@ public fun PlatformFeedbackPrompt(
                     reporting = true
                 },
                 modifier = Modifier.testTag("platform-feedback-prompt-report"),
-            ) { Text(strings.report) }
+            ) { Text(words.report) }
         },
-        dismissButton = { TextButton(onClick = { ops.feedback.dismissPrompt() }) { Text(strings.notNow) } },
+        dismissButton = { TextButton(onClick = { ops.feedback.dismissPrompt() }) { Text(words.notNow) } },
     )
 }

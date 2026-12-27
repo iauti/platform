@@ -37,13 +37,17 @@ import com.iautilabs.platform.pickText
 import com.iautilabs.platform.updatePromptKey
 import kotlinx.coroutines.launch
 
-/** The words the update prompt uses when the manifest gives none. Pass your own translations. */
+/**
+ * The words the update prompt uses when the manifest gives none. An empty field (the default) shows the SDK's own text in
+ * the app's language (en, de, ro, ru, from the module's `strings.xml`); set a field to use your
+ * own text. [localized] fills the empty fields.
+ */
 public data class UpdatePromptStrings(
-    val recommendedTitle: String = "Update available",
-    val requiredTitle: String = "Update required",
-    val blockedTitle: String = "This version no longer works",
-    val update: String = "Update",
-    val later: String = "Later",
+    val recommendedTitle: String = "",
+    val requiredTitle: String = "",
+    val blockedTitle: String = "",
+    val update: String = "",
+    val later: String = "",
 )
 
 internal data class UpdateContent(
@@ -66,6 +70,7 @@ internal data class UpdateContent(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 public fun PlatformUpdatePrompt(ops: IautiPlatform, strings: UpdatePromptStrings = UpdatePromptStrings()) {
+    val words = strings.localized()
     val update by ops.updates.state.collectAsState()
     val settled by ops.updates.settled.collectAsState()
     val uri = LocalUriHandler.current
@@ -81,14 +86,14 @@ public fun PlatformUpdatePrompt(ops: IautiPlatform, strings: UpdatePromptStrings
     val text = pickText(update.message, ops.info.locale)
     val content = UpdateContent(
         title = text?.title ?: when (update.outcome) {
-            Outcome.BLOCK -> strings.blockedTitle
-            Outcome.REQUIRED -> strings.requiredTitle
-            else -> strings.recommendedTitle
+            Outcome.BLOCK -> words.blockedTitle
+            Outcome.REQUIRED -> words.requiredTitle
+            else -> words.recommendedTitle
         },
         body = text?.body,
         format = update.format ?: TextFormat.PLAIN,
-        action = text?.action ?: strings.update,
-        later = if (mandatory) null else strings.later,
+        action = text?.action ?: words.update,
+        later = if (mandatory) null else words.later,
     )
     val openStore = {
         if (recommended) handledKey = promptKey
@@ -111,7 +116,7 @@ public fun PlatformUpdatePrompt(ops: IautiPlatform, strings: UpdatePromptStrings
             title = { Text(content.title) },
             text = content.body?.let { body -> { Text(body) } },
             confirmButton = { TextButton(onClick = openStore) { Text(content.action) } },
-            dismissButton = { TextButton(onClick = later) { Text(strings.later) } },
+            dismissButton = { TextButton(onClick = later) { Text(words.later) } },
         )
         else -> ModalBottomSheet(onDismissRequest = later) {
             PromptBody(content, openStore, later, Modifier.navigationBarsPadding())

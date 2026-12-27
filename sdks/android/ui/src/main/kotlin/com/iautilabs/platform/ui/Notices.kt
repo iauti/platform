@@ -45,12 +45,15 @@ import kotlinx.coroutines.launch
  * - `sheet`, formatted text: a bottom sheet; not dismissible: a full-screen dialog.
  *
  * A notice's button opens its `url`. Closing a dismissible notice hides it for good.
+ *
+ * @param close the close button's text and accessibility label; empty (the default) uses the
+ *   SDK's own ("Close" in the app's language).
  */
 @Composable
 public fun PlatformNotices(
     ops: IautiPlatform,
     modifier: Modifier = Modifier,
-    close: String = "Close",
+    close: String = "",
     content: @Composable () -> Unit,
 ) {
     Column(modifier) {
@@ -62,14 +65,15 @@ public fun PlatformNotices(
 
 /** Just the banners, for layouts that place them themselves. */
 @Composable
-public fun PlatformNoticeBanners(ops: IautiPlatform, modifier: Modifier = Modifier, close: String = "Close") {
+public fun PlatformNoticeBanners(ops: IautiPlatform, modifier: Modifier = Modifier, close: String = "") {
+    val closeLabel = localizedClose(close)
     val notices by ops.notices.state.collectAsState()
     val banners = notices.filter { it.style == NoticeStyle.BANNER }
     if (banners.isEmpty()) return
     val scope = rememberCoroutineScope()
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (notice in banners) {
-            NoticeBanner(ops, notice, close) { scope.launch { ops.notices.dismiss(notice.id) } }
+            NoticeBanner(ops, notice, closeLabel) { scope.launch { ops.notices.dismiss(notice.id) } }
         }
     }
 }
@@ -99,7 +103,8 @@ private fun NoticeBanner(ops: IautiPlatform, notice: Notice, close: String, onCl
 /** The first `sheet` notice, one at a time in manifest order. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-public fun PlatformNoticeSheet(ops: IautiPlatform, close: String = "Close") {
+public fun PlatformNoticeSheet(ops: IautiPlatform, close: String = "") {
+    val closeLabel = localizedClose(close)
     val notices by ops.notices.state.collectAsState()
     val notice = notices.firstOrNull { it.style == NoticeStyle.SHEET } ?: return
     val text = pickText(notice.text, ops.info.locale)
@@ -123,11 +128,11 @@ public fun PlatformNoticeSheet(ops: IautiPlatform, close: String = "Close") {
             onDismissRequest = dismiss,
             title = text?.title?.let { { Text(it) } },
             text = text?.body?.let { { Text(it) } },
-            confirmButton = { TextButton(onClick = dismiss) { Text(close) } },
+            confirmButton = { TextButton(onClick = dismiss) { Text(closeLabel) } },
             dismissButton = open?.let { { TextButton(onClick = it) { Text(action!!) } } },
         )
         else -> ModalBottomSheet(onDismissRequest = dismiss) {
-            SheetBody(notice, text?.title, text?.body, action, open, close to dismiss, Modifier.navigationBarsPadding())
+            SheetBody(notice, text?.title, text?.body, action, open, closeLabel to dismiss, Modifier.navigationBarsPadding())
         }
     }
 }

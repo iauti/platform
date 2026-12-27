@@ -15,7 +15,7 @@ class FeedbackFormTest {
 
     @Test
     fun everyKindAndErrorHasWords() {
-        val strings = FeedbackFormStrings()
+        val strings = FeedbackFormStrings().resolve(resourceLookup("en"))
         assertEquals(4, listOf("bug", "idea", "question", "praise").map(strings::label).toSet().size)
         assertEquals("custom", strings.label("custom"))
         for (e in FeedbackError.entries) assertTrue(strings.message(e).isNotEmpty())

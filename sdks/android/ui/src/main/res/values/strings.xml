@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The SDK's own UI text. Names start with iauti_platform_ so they never clash with app resources;
+     an app can override one by declaring the same name in its own res/values*. -->
+<resources>
+    <string name="iauti_platform_feedback_form_title">Send feedback</string>
+    <string name="iauti_platform_feedback_form_bug">Problem</string>
+    <string name="iauti_platform_feedback_form_idea">Idea</string>
+    <string name="iauti_platform_feedback_form_question">Question</string>
+    <string name="iauti_platform_feedback_form_praise">Praise</string>
+    <string name="iauti_platform_feedback_form_message_placeholder">What happened?</string>
+    <string name="iauti_platform_feedback_form_email">Email</string>
+    <string name="iauti_platform_feedback_form_email_optional">Email (optional)</string>
+    <string name="iauti_platform_feedback_form_attach_screenshot">Attach screenshot</string>
+    <string name="iauti_platform_feedback_form_also_sent">Also sent</string>
+    <string name="iauti_platform_feedback_form_send">Send</string>
+    <string name="iauti_platform_feedback_form_sent">Thanks! We got it.</string>
+    <string name="iauti_platform_feedback_form_queued">Saved. It is sent when you are online.</string>
+    <string name="iauti_platform_feedback_form_error_empty">Please write a few words.</string>
+    <string name="iauti_platform_feedback_form_error_too_long">That is too long.</string>
+    <string name="iauti_platform_feedback_form_error_email_required">Please add your email.</string>
+    <string name="iauti_platform_feedback_form_error_invalid_email">That email does not look right.</string>
+    <string name="iauti_platform_feedback_form_error_disabled">Feedback is turned off right now.</string>
+    <string name="iauti_platform_feedback_form_error_no_sink">Feedback is not set up in this build.</string>
+    <string name="iauti_platform_feedback_prompt_error_title">Something went wrong</string>
+    <string name="iauti_platform_feedback_prompt_error_message">Report it? Tell us what you were doing.</string>
+    <string name="iauti_platform_feedback_prompt_shake_title">Report a problem?</string>
+    <string name="iauti_platform_feedback_prompt_shake_message">Tell us what happened. A screenshot of this screen can go with it.</string>
+    <string name="iauti_platform_feedback_prompt_report">Report</string>
+    <string name="iauti_platform_feedback_prompt_not_now">Not now</string>
+    <string name="iauti_platform_notices_close">Close</string>
+    <string name="iauti_platform_update_recommended_title">Update available</string>
+    <string name="iauti_platform_update_required_title">Update required</string>
+    <string name="iauti_platform_update_blocked_title">This version no longer works</string>
+    <string name="iauti_platform_update_update">Update</string>
+    <string name="iauti_platform_update_later">Later</string>
+</resources>
