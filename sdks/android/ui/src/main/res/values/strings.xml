@@ -11,6 +11,11 @@
     <string name="iauti_platform_feedback_form_email">Email</string>
     <string name="iauti_platform_feedback_form_email_optional">Email (optional)</string>
     <string name="iauti_platform_feedback_form_attach_screenshot">Attach screenshot</string>
+    <string name="iauti_platform_feedback_form_remove_screenshot">Remove screenshot</string>
+    <string name="iauti_platform_feedback_form_switch_shake">Shake to report a problem</string>
+    <string name="iauti_platform_feedback_form_switch_screenshot">Take a screenshot to report a problem</string>
+    <string name="iauti_platform_feedback_form_switch_error">Offer to report after an error</string>
+    <string name="iauti_platform_feedback_form_switch_hint">Turn off to stop this on this device.</string>
     <string name="iauti_platform_feedback_form_also_sent">Also sent</string>
     <string name="iauti_platform_feedback_form_send">Send</string>
     <string name="iauti_platform_feedback_form_sent">Thanks! We got it.</string>

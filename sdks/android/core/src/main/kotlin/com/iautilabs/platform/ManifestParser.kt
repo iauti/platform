@@ -102,7 +102,26 @@ internal object ManifestParser {
         email = o.string("email")?.takeIf { it in setOf("optional", "required", "hidden") },
         kinds = o.strings("kinds"),
         maxLength = o.number("maxLength")?.toInt(),
+        triggers = (o["triggers"] as? JsonObject)?.let { triggers(it) },
     )
+
+    private val KINDS = setOf("bug", "idea", "question", "praise")
+
+    private fun triggers(o: JsonObject): Map<FeedbackTrigger, FeedbackTriggerSettings> = buildMap {
+        for (trigger in FeedbackTrigger.entries) {
+            val t = o[trigger.wire] as? JsonObject ?: continue
+            val action = if (t["action"] == null) null else FeedbackTriggerAction.fromWire(t.string("action")) ?: continue
+            put(
+                trigger,
+                FeedbackTriggerSettings(
+                    action = action,
+                    screenshot = FeedbackScreenshotMode.fromWire(t.string("screenshot")),
+                    kind = t.string("kind")?.takeIf { it in KINDS },
+                    userCanDisable = t.bool("userCanDisable"),
+                ),
+            )
+        }
+    }
 
     private fun review(o: JsonObject) = ReviewSettings(
         enabled = o.bool("enabled"),

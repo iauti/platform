@@ -69,6 +69,21 @@ public fun interface ShakeSource {
     public fun onShake(listener: () -> Unit): AutoCloseable
 }
 
+/**
+ * Calls back when the user takes a system screenshot (`SystemScreenshots` in the android artifact,
+ * Android 14+). The runtime listens only while someone collects `feedback.prompt` and the
+ * screenshot trigger is on.
+ */
+public fun interface ScreenshotSource {
+    /** The listener may run on any thread. */
+    public fun onScreenshot(listener: () -> Unit): AutoCloseable
+}
+
+/** Captures what the user sees, for triggers with `screenshot: attach` (`ActivityScreenCapture`). */
+public fun interface ScreenCapture {
+    public suspend fun capture(): Attachment?
+}
+
 /** An error an error tracker captured: what was thrown and the tracker's event id, never the message. */
 public data class CapturedError(
     /** The error's type, e.g. `IllegalStateException`. */
@@ -113,7 +128,7 @@ public data class Hooks(
     val onReportFailed: ((reportId: String, sink: String, permanent: Boolean) -> Unit)? = null,
     val onReviewMoment: ((momentId: String, shown: Boolean, reason: ReviewReason) -> Unit)? = null,
     val onError: ((where: String, error: Throwable) -> Unit)? = null,
-    /** A feedback prompt was raised (shake or error). Ids and names only. */
+    /** A feedback prompt was raised (shake, screenshot or error). Ids and names only: a pre-attached screenshot comes without its data. */
     val onFeedbackPrompt: ((FeedbackPrompt) -> Unit)? = null,
 )
 
@@ -124,7 +139,7 @@ public interface PluginProvider {
 
 /**
  * A bundle of ports and hooks. Single-claim ports (config source, store version source, review
- * presenter, storage, presence, shake, error source): the last `use()` wins. Feedback sinks, facts, report context and hooks
+ * presenter, storage, presence, shake, error source, screenshots, screen capture): the last `use()` wins. Feedback sinks, facts, report context and hooks
  * accumulate; the first sink is the primary.
  */
 public data class Plugin(
@@ -144,6 +159,10 @@ public data class Plugin(
     val shake: ShakeSource? = null,
     /** Captured errors for the feedback prompt (Sentry). */
     val errorSource: ErrorSource? = null,
+    /** System screenshots for the `screenshot` trigger. */
+    val screenshots: ScreenshotSource? = null,
+    /** Screen captures for `screenshot: attach`. */
+    val screenCapture: ScreenCapture? = null,
 ) {
     public companion object {
         /** The plugin API this SDK speaks. Plugins asking for a higher one are refused. */

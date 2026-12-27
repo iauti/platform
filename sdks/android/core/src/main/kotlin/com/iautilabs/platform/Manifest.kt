@@ -148,16 +148,48 @@ public data class Notice(
     val format: TextFormat = TextFormat.PLAIN,
 )
 
+/** `ask`: a prompt the app asks about first; `form`: open the form straight away; `off` (spec §9.1). */
+public enum class FeedbackTriggerAction(public val wire: String) {
+    ASK("ask"), FORM("form"), OFF("off");
+
+    public companion object {
+        public fun fromWire(value: String?): FeedbackTriggerAction? = entries.firstOrNull { it.wire == value }
+    }
+}
+
+/** `attach`: capture the screen when the trigger fires and pre-attach it; `offer`; `off`. */
+public enum class FeedbackScreenshotMode(public val wire: String) {
+    ATTACH("attach"), OFFER("offer"), OFF("off");
+
+    public companion object {
+        public fun fromWire(value: String?): FeedbackScreenshotMode? = entries.firstOrNull { it.wire == value }
+    }
+}
+
+/**
+ * One entry of `feedback.triggers` as written. An entry with an unknown `action` is not kept (the
+ * trigger follows its legacy boolean); unknown `screenshot` and `kind` values read as unset.
+ */
+public data class FeedbackTriggerSettings(
+    val action: FeedbackTriggerAction? = null,
+    val screenshot: FeedbackScreenshotMode? = null,
+    val kind: String? = null,
+    val userCanDisable: Boolean? = null,
+)
+
 public data class FeedbackSettings(
     val enabled: Boolean? = null,
     val `when`: Condition? = null,
+    /** Legacy: `true` is `triggers[SHAKE] = FeedbackTriggerSettings(ASK)`. */
     val shake: Boolean? = null,
     val screenshot: Boolean? = null,
     val email: String? = null,
     val kinds: List<String>? = null,
     val maxLength: Int? = null,
-    /** Offer the feedback form after an error (`feedback.reportError`, spec §9.1). */
+    /** Legacy: `true` is `triggers[ERROR] = FeedbackTriggerSettings(ASK)` (`feedback.reportError`). */
     val onError: Boolean? = null,
+    /** Per trigger; wins over [shake] and [onError] (spec §9.1). */
+    val triggers: Map<FeedbackTrigger, FeedbackTriggerSettings>? = null,
 )
 
 public data class ReviewMoment(

@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +39,7 @@ import com.iautilabs.platform.Attachment
 import com.iautilabs.platform.FeedbackDraft
 import com.iautilabs.platform.FeedbackError
 import com.iautilabs.platform.FeedbackReport
+import com.iautilabs.platform.FeedbackTrigger
 import com.iautilabs.platform.IautiPlatform
 import com.iautilabs.platform.ReportApp
 import com.iautilabs.platform.SubmitResult
@@ -58,6 +60,11 @@ public data class FeedbackFormStrings(
     val email: String = "",
     val emailOptional: String = "",
     val attachScreenshot: String = "",
+    val removeScreenshot: String = "",
+    val switchShake: String = "",
+    val switchScreenshot: String = "",
+    val switchError: String = "",
+    val switchHint: String = "",
     val alsoSent: String = "",
     val send: String = "",
     val sent: String = "",
@@ -76,6 +83,13 @@ public data class FeedbackFormStrings(
         "question" -> question
         "praise" -> praise
         else -> kind
+    }
+
+    /** The label of the user's switch for a trigger ("Shake to report a problem"). */
+    public fun switchLabel(trigger: FeedbackTrigger): String = when (trigger) {
+        FeedbackTrigger.SHAKE -> switchShake
+        FeedbackTrigger.SCREENSHOT -> switchScreenshot
+        FeedbackTrigger.ERROR -> switchError
     }
 
     public fun message(error: FeedbackError): String = when (error) {
@@ -99,13 +113,16 @@ internal fun appLine(app: ReportApp): String = buildString {
 
 /**
  * A ready-made feedback form (spec §9): kind, message, email as the manifest asks for it, an
- * optional screenshot, and everything else that will be sent, shown before sending. Sending goes
- * through `platform.feedback.submit`, so the offline queue and every installed sink apply.
+ * optional screenshot (a thumbnail the user can remove), the user's trigger switches ("Shake to
+ * report a problem", spec §9.1), and everything else that will be sent, shown before sending.
+ * Sending goes through `platform.feedback.submit`, so the offline queue and every installed sink
+ * apply.
  *
  * Take the screenshot before you show the form (`Screenshot.capture(activity)` from
- * `com.iautilabs.platform:android`) and pass it as [screenshot]. Shows nothing when the manifest
- * turns feedback off.
+ * `com.iautilabs.platform:android`, or a prompt's `screenshot`) and pass it as [screenshot]. Shows
+ * nothing when the manifest turns feedback off.
  *
+ * @param initialKind the kind the form starts on, e.g. the prompt's `kind`.
  * @param onDone called once the report was sent or queued.
  */
 @Composable
@@ -114,13 +131,15 @@ public fun FeedbackForm(
     modifier: Modifier = Modifier,
     screenshot: Attachment? = null,
     strings: FeedbackFormStrings = FeedbackFormStrings(),
+    initialKind: String? = null,
     onDone: (SubmitResult.Queued) -> Unit = {},
 ) {
     val words = strings.localized()
     val config by platform.feedback.config.collectAsState()
+    val switches by platform.feedback.switches.collectAsState()
     if (!config.enabled) return
     val kinds = config.kinds.ifEmpty { listOf("bug") }
-    var kind by remember { mutableStateOf(kinds.first()) }
+    var kind by remember { mutableStateOf(initialKind?.takeIf { it in kinds } ?: kinds.first()) }
     if (kind !in kinds) kind = kinds.first()
     var message by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -176,10 +195,6 @@ public fun FeedbackForm(
             )
         }
         if (offersScreenshot) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(words.attachScreenshot, Modifier.weight(1f))
-                Switch(attach, { attach = it }, Modifier.testTag("platform-feedback-screenshot"))
-            }
             val bitmap = remember(screenshot) {
                 screenshot?.data?.let { data ->
                     runCatching {
@@ -188,9 +203,34 @@ public fun FeedbackForm(
                     }.getOrNull()
                 }
             }
-            if (attach && bitmap != null) {
-                Image(bitmap, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp))
+            if (attach) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap, contentDescription = null, contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).testTag("platform-feedback-screenshot-image"),
+                    )
+                }
+                TextButton(onClick = { attach = false }, modifier = Modifier.testTag("platform-feedback-screenshot-remove")) {
+                    Text(words.removeScreenshot, color = MaterialTheme.colorScheme.error)
+                }
+            } else {
+                TextButton(onClick = { attach = true }, modifier = Modifier.testTag("platform-feedback-screenshot")) {
+                    Text(words.attachScreenshot)
+                }
             }
+        }
+        if (switches.isNotEmpty()) {
+            for (item in switches) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(words.switchLabel(item.trigger), Modifier.weight(1f))
+                    Switch(
+                        item.on,
+                        { platform.feedback.setTriggerEnabled(item.trigger, it) },
+                        Modifier.testTag("platform-feedback-switch-${item.trigger.wire}"),
+                    )
+                }
+            }
+            Text(words.switchHint, style = MaterialTheme.typography.bodySmall)
         }
         preview?.let { report ->
             Text(words.alsoSent, style = MaterialTheme.typography.labelLarge)

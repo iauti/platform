@@ -66,6 +66,8 @@ public class IautiPlatform private constructor(
     private val shakeSource: ShakeSource?,
     private val errorSource: ErrorSource?,
     private val errorPromptCooldownMs: Long,
+    private val screenshotSource: ScreenshotSource?,
+    private val screenCapture: ScreenCapture?,
 ) {
     public companion object {
         public fun builder(app: String, info: AppInfo): Builder = Builder(app, info)
@@ -212,6 +214,7 @@ public class IautiPlatform private constructor(
         if (!started) {
             loadIdentity()
             feedback.loadQueue()
+            feedback.loadSwitches()
             started = true
             guard("cache") {
                 storage.get(key + "manifest")?.let { Manifest.parse(it) }?.let { cached ->
@@ -490,44 +493,110 @@ public class IautiPlatform private constructor(
         private val promptLock = Any()
         private var lastErrorPromptAt: Long? = null
         private var errorSubscription: AutoCloseable? = null
+        private val _userOff = MutableStateFlow<Set<FeedbackTrigger>>(emptySet())
+        private val _switches = MutableStateFlow<List<FeedbackTriggerSwitch>>(emptyList())
+        private val switchesMutex = Mutex()
 
         /**
-         * Spec §9.1: the current prompt (shake or error), or null. While it is collected and the
-         * manifest sets `feedback.shake`, the installed [ShakeSource] listens. Cleared by
-         * [dismissPrompt] and by a submitted report.
+         * Spec §9.1: the current prompt (shake, screenshot or error), or null. While it is collected
+         * and those triggers fire, the installed [ShakeSource] and [ScreenshotSource] listen.
+         * Cleared by [dismissPrompt] and by a submitted report.
          */
         public val prompt: StateFlow<FeedbackPrompt?> = _prompt.asStateFlow()
 
+        /**
+         * The switches a form shows ("Shake to report a problem"): triggers on in the manifest
+         * with `userCanDisable`, in spec order, with the user's choice.
+         */
+        public val switches: StateFlow<List<FeedbackTriggerSwitch>> = _switches.asStateFlow()
+
         init {
-            // Shakes feed the prompt only while someone collects it, so the sensor stays off otherwise.
-            val source = shakeSource
-            if (source != null) {
-                scope.launchSafely("shake") {
-                    var handle: AutoCloseable? = null
-                    try {
-                        combine(_prompt.subscriptionCount, _config) { watchers, c -> watchers > 0 && c.enabled && c.shake }
-                            .distinctUntilChanged()
-                            .collect { on ->
-                                if (on && handle == null) {
-                                    handle = guard("shake") { source.onShake { shake() } }
-                                } else if (!on) {
-                                    handle?.let { h -> guard("shake") { h.close() } }
-                                    handle = null
-                                }
+            // Shakes and screenshots feed the prompt only while someone collects it, so the sensors
+            // stay off otherwise.
+            shakeSource?.let { source -> gate("shake", FeedbackTrigger.SHAKE) { source.onShake { shake() } } }
+            screenshotSource?.let { source ->
+                gate("screenshots", FeedbackTrigger.SCREENSHOT) { source.onScreenshot { screenshotTaken() } }
+            }
+        }
+
+        private fun gate(where: String, trigger: FeedbackTrigger, subscribe: () -> AutoCloseable) {
+            scope.launchSafely(where) {
+                var handle: AutoCloseable? = null
+                try {
+                    combine(_prompt.subscriptionCount, _config, _userOff) { watchers, c, off -> watchers > 0 && fires(trigger, c, off) }
+                        .distinctUntilChanged()
+                        .collect { on ->
+                            if (on && handle == null) {
+                                handle = guard(where) { subscribe() }
+                            } else if (!on) {
+                                handle?.let { h -> guard(where) { h.close() } }
+                                handle = null
                             }
-                    } finally {
-                        handle?.close()
-                    }
+                        }
+                } finally {
+                    handle?.close()
                 }
             }
         }
 
+        private fun fires(trigger: FeedbackTrigger, c: FeedbackConfig = _config.value, off: Set<FeedbackTrigger> = _userOff.value): Boolean {
+            val t = c.trigger(trigger)
+            return c.enabled && t.action != FeedbackTriggerAction.OFF && !(t.userCanDisable && trigger in off)
+        }
+
+        private fun publishSwitches() {
+            val c = _config.value
+            val off = _userOff.value
+            _switches.value = if (!c.enabled) emptyList() else FeedbackTrigger.entries.mapNotNull { t ->
+                val tc = c.trigger(t)
+                if (tc.action == FeedbackTriggerAction.OFF || !tc.userCanDisable) null else FeedbackTriggerSwitch(t, t !in off)
+            }
+        }
+
+        /** Whether a trigger fires now: on in the manifest, feedback enabled, not switched off by the user. */
+        public fun triggerEnabled(trigger: FeedbackTrigger): Boolean = fires(trigger)
+
         /**
-         * After an error (a caught exception, a failed sync): raises an error prompt when the
-         * manifest sets `feedback.onError`, [start] finished, no error prompt was raised within the
-         * cooldown (default 5 min) and no fresher prompt is up. Only the error's type is kept, never
-         * its message or stack. [eventId] links the report to the crash; [source] is a short label
-         * (`sync`). Returns whether a prompt was raised. Safe from any thread.
+         * The user's own switch for a trigger, kept on the device. Applies only where the manifest
+         * sets `userCanDisable`; the manifest's `off` always wins. Safe from any thread.
+         */
+        public fun setTriggerEnabled(trigger: FeedbackTrigger, on: Boolean) {
+            synchronized(promptLock) {
+                val current = _userOff.value
+                val next = if (on) current - trigger else current + trigger
+                if (next == current) return
+                _userOff.value = next
+            }
+            publishSwitches()
+            syncErrorSource()
+            scope.launchSafely("storage") { saveSwitches() }
+        }
+
+        /** Writes the switches as they are when the write runs, so the last change always lands. */
+        internal suspend fun saveSwitches() {
+            switchesMutex.withLock {
+                val off = _userOff.value
+                guard("storage") {
+                    storage.set(key + "feedback.triggersOff", JsonArray(FeedbackTrigger.entries.filter { it in off }.map { JsonPrimitive(it.wire) }).toString())
+                }
+            }
+        }
+
+        internal suspend fun loadSwitches() {
+            val stored = guard("storage") { storage.get(key + "feedback.triggersOff") }?.let { text ->
+                runCatching { (Json.parseToJsonElement(text) as? JsonArray)?.mapNotNull { FeedbackTrigger.fromWire((it as? JsonPrimitive)?.content) } }.getOrNull()
+            }
+            if (stored != null) _userOff.value = stored.toSet()
+            publishSwitches()
+        }
+
+        /**
+         * After an error (a caught exception, a failed sync): raises an error prompt when the error
+         * trigger fires, [start] finished, no error prompt was raised within the cooldown (default
+         * 5 min) and no fresher prompt is up. Only the error's type is kept, never its message or
+         * stack. [eventId] links the report to the crash; [source] is a short label (`sync`).
+         * Returns whether a prompt was raised (with `screenshot: attach` it arrives once the screen
+         * is captured). Safe from any thread.
          */
         public fun reportError(error: Throwable, eventId: String? = null, source: String? = null): Boolean =
             raiseError(PromptFilter.nameOf(error), eventId, source)
@@ -537,24 +606,57 @@ public class IautiPlatform private constructor(
             raiseError(name, eventId, source)
 
         /**
-         * The device was shaken: raises a shake prompt when the manifest sets `feedback.shake`. The
-         * installed [ShakeSource] calls it for you; call it when you detect shakes yourself.
+         * The device was shaken: raises a shake prompt when the shake trigger fires. The installed
+         * [ShakeSource] calls it for you; call it when you detect shakes yourself.
          */
-        public fun shake(): Boolean {
-            val c = _config.value
-            if (!c.enabled || !c.shake) return false
-            raise(FeedbackPrompt(FeedbackPrompt.Trigger.SHAKE, clock()))
-            return true
-        }
+        public fun shake(): Boolean = raiseTrigger(FeedbackTrigger.SHAKE)
+
+        /**
+         * The user took a system screenshot: raises a screenshot prompt when that trigger fires.
+         * The installed [ScreenshotSource] calls it for you.
+         */
+        public fun screenshotTaken(): Boolean = raiseTrigger(FeedbackTrigger.SCREENSHOT)
 
         /** The user declined or closed the form: forget the prompt. */
         public fun dismissPrompt() {
             _prompt.value = null
         }
 
+        /** Captures the screen with the installed [ScreenCapture] when the manifest allows screenshots (3 s at most). */
+        public suspend fun captureScreen(): Attachment? {
+            val capture = screenCapture ?: return null
+            if (!_config.value.screenshot) return null
+            return bounded("captureScreen", 3_000) { capture.capture() }
+        }
+
+        /** The prompt [trigger] raises as the manifest configures it, before any screenshot. */
+        private fun promptFor(trigger: FeedbackTrigger, at: Long): FeedbackPrompt {
+            val t = _config.value.trigger(trigger)
+            return FeedbackPrompt(
+                trigger, at,
+                action = if (t.action == FeedbackTriggerAction.FORM) FeedbackPrompt.Action.FORM else FeedbackPrompt.Action.ASK,
+                kind = t.kind,
+                screenshotMode = t.screenshot,
+            )
+        }
+
+        /** Raises [prompt]; with `screenshot: attach` the screen is captured first, at trigger time. */
+        private fun deliver(prompt: FeedbackPrompt) {
+            if (prompt.screenshotMode != FeedbackScreenshotMode.ATTACH || screenCapture == null) {
+                raise(prompt)
+                return
+            }
+            scope.launchSafely("captureScreen") { raise(prompt.copy(screenshot = captureScreen())) }
+        }
+
+        private fun raiseTrigger(trigger: FeedbackTrigger): Boolean {
+            if (!fires(trigger)) return false
+            deliver(promptFor(trigger, clock()))
+            return true
+        }
+
         private fun raiseError(name: String?, eventId: String?, source: String?): Boolean {
-            val c = _config.value
-            if (!updates.settled.value || !c.enabled || !c.onError) return false
+            if (!updates.settled.value || !fires(FeedbackTrigger.ERROR)) return false
             val prompt = synchronized(promptLock) {
                 val now = clock()
                 val last = lastErrorPromptAt
@@ -563,27 +665,26 @@ public class IautiPlatform private constructor(
                 val current = _prompt.value
                 if (current != null && now - current.at < errorPromptCooldownMs) return false
                 lastErrorPromptAt = now
-                FeedbackPrompt(
-                    FeedbackPrompt.Trigger.ERROR, now,
+                promptFor(FeedbackTrigger.ERROR, now).copy(
                     eventId = PromptFilter.token(eventId),
                     errorName = PromptFilter.errorName(name),
                     source = PromptFilter.token(source),
-                ).also { _prompt.value = it }
+                )
             }
-            emit { it.onFeedbackPrompt?.invoke(prompt) }
+            deliver(prompt)
             return true
         }
 
         private fun raise(prompt: FeedbackPrompt) {
             _prompt.value = prompt
-            emit { it.onFeedbackPrompt?.invoke(prompt) }
+            val event = prompt.copy(screenshot = prompt.screenshot?.copy(data = null))
+            emit { it.onFeedbackPrompt?.invoke(event) }
         }
 
-        /** Listens to the [ErrorSource] while `feedback.onError` is on and start has finished. */
+        /** Listens to the [ErrorSource] while the error trigger fires and start has finished. */
         internal fun syncErrorSource() {
             val source = errorSource ?: return
-            val c = _config.value
-            val want = updates.settled.value && c.enabled && c.onError
+            val want = updates.settled.value && fires(FeedbackTrigger.ERROR)
             synchronized(promptLock) {
                 if (want && errorSubscription == null) {
                     errorSubscription = try {
@@ -765,6 +866,7 @@ public class IautiPlatform private constructor(
 
         internal fun publishConfig(m: Manifest?, ctx: EvalContext) {
             _config.value = resolveFeedbackConfig(m, ctx, facts)
+            publishSwitches()
             syncErrorSource()
         }
     }
@@ -846,6 +948,8 @@ public class IautiPlatform private constructor(
         private var shake: ShakeSource? = null
         private var errorSource: ErrorSource? = null
         private var errorPromptCooldownMs = 5 * 60 * 1000L
+        private var screenshots: ScreenshotSource? = null
+        private var screenCapture: ScreenCapture? = null
 
         /** @throws IllegalArgumentException when the plugin needs a newer plugin API than this SDK has. */
         public fun use(plugin: Plugin): Builder = apply {
@@ -863,6 +967,8 @@ public class IautiPlatform private constructor(
             plugin.presence?.let { presence = it }
             plugin.shake?.let { shake = it }
             plugin.errorSource?.let { errorSource = it }
+            plugin.screenshots?.let { screenshots = it }
+            plugin.screenCapture?.let { screenCapture = it }
         }
 
         /** Installs a plugin bundle such as `PlatformCloud(key)`. */
@@ -880,6 +986,8 @@ public class IautiPlatform private constructor(
         public fun use(hooks: Hooks): Builder = use(Plugin(name = "hooks", hooks = hooks))
         public fun use(source: ShakeSource): Builder = use(Plugin(name = "shake", shake = source))
         public fun use(source: ErrorSource): Builder = use(Plugin(name = source.name, errorSource = source))
+        public fun use(source: ScreenshotSource): Builder = use(Plugin(name = "screenshots", screenshots = source))
+        public fun use(capture: ScreenCapture): Builder = use(Plugin(name = "screen-capture", screenCapture = capture))
 
         /** Spec §9.1: at most one error prompt per this long, so an error loop never nags. Default 5 min. */
         public fun errorPromptCooldown(ms: Long): Builder = apply { errorPromptCooldownMs = ms }
@@ -923,6 +1031,8 @@ public class IautiPlatform private constructor(
             shakeSource = shake,
             errorSource = errorSource,
             errorPromptCooldownMs = errorPromptCooldownMs,
+            screenshotSource = screenshots,
+            screenCapture = screenCapture,
         )
     }
 }

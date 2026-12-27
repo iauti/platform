@@ -9,6 +9,11 @@
     <string name="iauti_platform_feedback_form_email">E-Mail</string>
     <string name="iauti_platform_feedback_form_email_optional">E-Mail (optional)</string>
     <string name="iauti_platform_feedback_form_attach_screenshot">Bildschirmfoto anhängen</string>
+    <string name="iauti_platform_feedback_form_remove_screenshot">Bildschirmfoto entfernen</string>
+    <string name="iauti_platform_feedback_form_switch_shake">Schütteln, um ein Problem zu melden</string>
+    <string name="iauti_platform_feedback_form_switch_screenshot">Bildschirmfoto aufnehmen, um ein Problem zu melden</string>
+    <string name="iauti_platform_feedback_form_switch_error">Nach einem Fehler anbieten, ihn zu melden</string>
+    <string name="iauti_platform_feedback_form_switch_hint">Ausschalten, um das auf diesem Gerät zu beenden.</string>
     <string name="iauti_platform_feedback_form_also_sent">Wird mitgesendet</string>
     <string name="iauti_platform_feedback_form_send">Senden</string>
     <string name="iauti_platform_feedback_form_sent">Danke! Wir haben es erhalten.</string>

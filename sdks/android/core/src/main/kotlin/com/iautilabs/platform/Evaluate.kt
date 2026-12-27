@@ -262,33 +262,82 @@ public fun evaluateReview(
     return ReviewDecision(true, ReviewReason.OK)
 }
 
+/** How one trigger behaves, resolved from the manifest (spec §9.1). */
+public data class FeedbackTriggerConfig(
+    val action: FeedbackTriggerAction = FeedbackTriggerAction.OFF,
+    val screenshot: FeedbackScreenshotMode = FeedbackScreenshotMode.OFFER,
+    val kind: String? = null,
+    val userCanDisable: Boolean = false,
+)
+
 public data class FeedbackConfig(
     val enabled: Boolean,
+    /** The shake trigger's action is not `off`. */
     val shake: Boolean,
     val screenshot: Boolean,
     /** `optional`, `required` or `hidden`. */
     val email: String,
     val kinds: List<String>,
     val maxLength: Int,
-    /** Offer the feedback form after an error (acted on by the JS/React Native SDK for now). */
+    /** The error trigger's action is not `off`. */
     val onError: Boolean = false,
+    /** Every trigger, resolved (spec §9.1). Defaults to `ask` for [shake] / [onError]. */
+    val triggers: Map<FeedbackTrigger, FeedbackTriggerConfig> = legacyTriggers(shake, onError, screenshot),
 ) {
+    /** One trigger's config. */
+    public fun trigger(trigger: FeedbackTrigger): FeedbackTriggerConfig =
+        triggers[trigger] ?: FeedbackTriggerConfig(screenshot = if (screenshot) FeedbackScreenshotMode.OFFER else FeedbackScreenshotMode.OFF)
+
     public companion object {
         public val DEFAULT_KINDS: List<String> = listOf("bug", "idea", "question", "praise")
+
+        internal fun legacyTriggers(shake: Boolean, onError: Boolean, screenshot: Boolean): Map<FeedbackTrigger, FeedbackTriggerConfig> {
+            val mode = if (screenshot) FeedbackScreenshotMode.OFFER else FeedbackScreenshotMode.OFF
+            fun t(on: Boolean) = FeedbackTriggerConfig(if (on) FeedbackTriggerAction.ASK else FeedbackTriggerAction.OFF, mode)
+            return mapOf(FeedbackTrigger.SHAKE to t(shake), FeedbackTrigger.ERROR to t(onError), FeedbackTrigger.SCREENSHOT to t(false))
+        }
     }
+}
+
+/**
+ * Spec §9.1: a listed trigger is `ask` unless it says otherwise; an unlisted one follows its legacy
+ * boolean. Screenshots off in the manifest turn every mode off.
+ */
+internal fun resolveFeedbackTrigger(t: FeedbackTriggerSettings?, legacy: Boolean?, screenshots: Boolean): FeedbackTriggerConfig {
+    val off = FeedbackScreenshotMode.OFF
+    if (t == null) {
+        return FeedbackTriggerConfig(
+            if (legacy == true) FeedbackTriggerAction.ASK else FeedbackTriggerAction.OFF,
+            if (screenshots) FeedbackScreenshotMode.OFFER else off,
+        )
+    }
+    return FeedbackTriggerConfig(
+        action = t.action ?: FeedbackTriggerAction.ASK,
+        screenshot = if (screenshots) t.screenshot ?: FeedbackScreenshotMode.OFFER else off,
+        kind = t.kind,
+        userCanDisable = t.userCanDisable == true,
+    )
 }
 
 /** Spec §9. */
 public fun resolveFeedbackConfig(manifest: Manifest?, ctx: EvalContext, facts: Facts = emptyMap()): FeedbackConfig {
     val f = manifest?.feedback ?: FeedbackSettings()
+    val screenshot = f.screenshot ?: true
+    val listed = f.triggers.orEmpty()
+    val triggers = mapOf(
+        FeedbackTrigger.SHAKE to resolveFeedbackTrigger(listed[FeedbackTrigger.SHAKE], f.shake, screenshot),
+        FeedbackTrigger.ERROR to resolveFeedbackTrigger(listed[FeedbackTrigger.ERROR], f.onError, screenshot),
+        FeedbackTrigger.SCREENSHOT to resolveFeedbackTrigger(listed[FeedbackTrigger.SCREENSHOT], null, screenshot),
+    )
     return FeedbackConfig(
         enabled = (f.enabled ?: true) && matches(f.`when`, ctx, facts, "feedback"),
-        shake = f.shake ?: false,
-        screenshot = f.screenshot ?: true,
+        shake = triggers.getValue(FeedbackTrigger.SHAKE).action != FeedbackTriggerAction.OFF,
+        screenshot = screenshot,
         email = f.email ?: "optional",
         kinds = f.kinds?.takeIf { it.isNotEmpty() } ?: FeedbackConfig.DEFAULT_KINDS,
         maxLength = f.maxLength ?: 4000,
-        onError = f.onError ?: false,
+        onError = triggers.getValue(FeedbackTrigger.ERROR).action != FeedbackTriggerAction.OFF,
+        triggers = triggers,
     )
 }
 

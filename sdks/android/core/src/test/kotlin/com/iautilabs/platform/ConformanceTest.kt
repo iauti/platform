@@ -176,6 +176,17 @@ class ConformanceTest {
                 "maxLength" to f.maxLength,
             )
             for ((key, value) in c.getValue("expect").jsonObject) {
+                if (key == "triggers") {
+                    for ((name, want) in value.jsonObject) {
+                        val t = f.trigger(FeedbackTrigger.fromWire(name)!!)
+                        val w = want.jsonObject
+                        assertEquals(w.getValue("action").jsonPrimitive.content, t.action.wire, "$name action")
+                        assertEquals(w.getValue("screenshot").jsonPrimitive.content, t.screenshot.wire, "$name screenshot")
+                        assertEquals((w["kind"] as? JsonPrimitive)?.content, t.kind, "$name kind")
+                        assertEquals(w.getValue("userCanDisable").jsonPrimitive.booleanOrNull, t.userCanDisable, "$name userCanDisable")
+                    }
+                    continue
+                }
                 val expected: Any = when {
                     value is JsonArray -> value.map { it.jsonPrimitive.content }
                     value.jsonPrimitive.isString -> value.jsonPrimitive.content

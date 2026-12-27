@@ -9,6 +9,11 @@
     <string name="iauti_platform_feedback_form_email">Эл. почта</string>
     <string name="iauti_platform_feedback_form_email_optional">Эл. почта (необязательно)</string>
     <string name="iauti_platform_feedback_form_attach_screenshot">Приложить снимок экрана</string>
+    <string name="iauti_platform_feedback_form_remove_screenshot">Убрать снимок экрана</string>
+    <string name="iauti_platform_feedback_form_switch_shake">Встряхните, чтобы сообщить о проблеме</string>
+    <string name="iauti_platform_feedback_form_switch_screenshot">Сделайте снимок экрана, чтобы сообщить о проблеме</string>
+    <string name="iauti_platform_feedback_form_switch_error">Предлагать сообщить после ошибки</string>
+    <string name="iauti_platform_feedback_form_switch_hint">Выключите, чтобы отключить это на этом устройстве.</string>
     <string name="iauti_platform_feedback_form_also_sent">Также отправляется</string>
     <string name="iauti_platform_feedback_form_send">Отправить</string>
     <string name="iauti_platform_feedback_form_sent">Спасибо! Мы получили.</string>

@@ -9,6 +9,11 @@
     <string name="iauti_platform_feedback_form_email">E-mail</string>
     <string name="iauti_platform_feedback_form_email_optional">E-mail (opțional)</string>
     <string name="iauti_platform_feedback_form_attach_screenshot">Atașați captura de ecran</string>
+    <string name="iauti_platform_feedback_form_remove_screenshot">Eliminați captura de ecran</string>
+    <string name="iauti_platform_feedback_form_switch_shake">Scuturați pentru a raporta o problemă</string>
+    <string name="iauti_platform_feedback_form_switch_screenshot">Faceți o captură de ecran pentru a raporta o problemă</string>
+    <string name="iauti_platform_feedback_form_switch_error">Oferiți raportarea după o eroare</string>
+    <string name="iauti_platform_feedback_form_switch_hint">Dezactivați pentru a opri acest lucru pe acest dispozitiv.</string>
     <string name="iauti_platform_feedback_form_also_sent">Se trimit și</string>
     <string name="iauti_platform_feedback_form_send">Trimiteți</string>
     <string name="iauti_platform_feedback_form_sent">Mulțumim! Am primit mesajul.</string>

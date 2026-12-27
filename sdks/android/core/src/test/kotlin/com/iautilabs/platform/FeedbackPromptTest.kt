@@ -16,6 +16,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.jupiter.api.DynamicTest
@@ -39,6 +40,21 @@ internal class FakeShake : ShakeSource {
     fun fire() = listeners.forEach { it() }
 }
 
+/** A system-screenshot source and a screen capture the test drives by hand. */
+internal class FakeScreen : ScreenshotSource, ScreenCapture {
+    val listeners = CopyOnWriteArrayList<() -> Unit>()
+    @Volatile var captures = 0
+    override fun onScreenshot(listener: () -> Unit): AutoCloseable {
+        listeners += listener
+        return AutoCloseable { listeners -= listener }
+    }
+    override suspend fun capture(): Attachment {
+        captures += 1
+        return Attachment("screen.jpg", "image/jpeg", data = "AAAA", bytes = 3)
+    }
+    fun fire() = listeners.forEach { it() }
+}
+
 internal class AcceptingSink : FeedbackSink {
     val received = CopyOnWriteArrayList<FeedbackReport>()
     override val name = "primary"
@@ -54,15 +70,24 @@ internal suspend fun eventually(condition: () -> Boolean) {
     withTimeout(2_000) { while (!condition()) delay(5) }
 }
 
-internal class PromptClient(feedback: String, cooldownMs: Long? = null, extra: (IautiPlatform.Builder) -> Unit = {}) {
+internal class PromptClient(
+    feedback: String,
+    cooldownMs: Long? = null,
+    val storage: KeyValueStorage = MemoryStorage(),
+    extra: (IautiPlatform.Builder) -> Unit = {},
+) {
     var now = 1_766_397_600_000L // 2026-12-22T10:00:00Z
     val sink = AcceptingSink()
     val shake = FakeShake()
+    val screen = FakeScreen()
     val prompts = CopyOnWriteArrayList<FeedbackPrompt>()
     val ops: IautiPlatform = IautiPlatform.builder("test", AppInfo(platform = "ios", version = "1.0.0"))
         .use(BundledConfig("""{"schemaVersion":1,"feedback":$feedback}"""))
         .use(sink)
         .use(shake)
+        .use(screen as ScreenshotSource)
+        .use(screen as ScreenCapture)
+        .use(storage)
         .use(Hooks(onFeedbackPrompt = { prompts += it }))
         .clock { now }
         .autoRetry(false)
@@ -88,19 +113,38 @@ class FeedbackPromptTest {
             when (step.str("do")) {
                 "start" -> {
                     ops.start()
-                    if (ops.feedback.config.value.shake) eventually { client.shake.listeners.isNotEmpty() }
+                    if (ops.feedback.triggerEnabled(FeedbackTrigger.SHAKE)) eventually { client.shake.listeners.isNotEmpty() }
+                    if (ops.feedback.triggerEnabled(FeedbackTrigger.SCREENSHOT)) eventually { client.screen.listeners.isNotEmpty() }
                 }
                 "advance" -> client.now += step.getValue("ms").jsonPrimitive.long
-                "error" -> assertEquals(
-                    step.getValue("expect").jsonPrimitive.booleanOrNull,
-                    ops.feedback.reportError(name = step.str("name"), eventId = step.str("eventId"), source = step.str("source")),
-                    label,
-                )
-                "shake" -> client.shake.fire()
+                "error" -> {
+                    assertEquals(
+                        step.getValue("expect").jsonPrimitive.booleanOrNull,
+                        ops.feedback.reportError(name = step.str("name"), eventId = step.str("eventId"), source = step.str("source")),
+                        label,
+                    )
+                    settle(ops, step)
+                }
+                "shake" -> {
+                    client.shake.fire()
+                    settle(ops, step)
+                }
+                "screenshot" -> {
+                    client.screen.fire()
+                    settle(ops, step)
+                }
+                "setTrigger" -> {
+                    val trigger = FeedbackTrigger.fromWire(step.str("trigger"))!!
+                    val on = step.getValue("on").jsonPrimitive.booleanOrNull!!
+                    ops.feedback.setTriggerEnabled(trigger, on)
+                    // The shake gate follows on a background collector.
+                    if (trigger == FeedbackTrigger.SHAKE) eventually { client.shake.listeners.isNotEmpty() == ops.feedback.triggerEnabled(trigger) }
+                }
                 "dismiss" -> ops.feedback.dismissPrompt()
                 "submit" -> {
                     val before = client.sink.received.size
-                    val result = ops.feedback.submit(FeedbackDraft(step.str("message")!!))
+                    val shot = if (step["attach"]?.jsonPrimitive?.booleanOrNull == true) ops.feedback.prompt.value?.screenshot else null
+                    val result = ops.feedback.submit(FeedbackDraft(step.str("message")!!, attachments = listOfNotNull(shot)))
                     if (step["invalid"]?.jsonPrimitive?.booleanOrNull == true) {
                         assertIs<SubmitResult.Invalid>(result, label)
                     } else {
@@ -108,6 +152,7 @@ class FeedbackPromptTest {
                         assertEquals(before + 1, client.sink.received.size, label)
                         val expected = step.getValue("context").jsonObject.mapValues { it.value.jsonPrimitive.content }
                         assertEquals(expected, client.sink.received.last().context, label)
+                        step["attachments"]?.let { assertEquals(it.jsonPrimitive.int, client.sink.received.last().attachments.size, "$label attachments") }
                     }
                 }
                 else -> error("unknown step $label")
@@ -123,11 +168,30 @@ class FeedbackPromptTest {
                     assertEquals(o.str("errorName"), prompt?.errorName, label)
                     assertEquals(o.str("eventId"), prompt?.eventId, label)
                     assertEquals(o.str("source"), prompt?.source, label)
+                    assertEquals(o.str("action"), prompt?.action?.wire, "$label action")
+                    assertEquals(o.str("kind"), prompt?.kind, "$label kind")
+                    assertEquals(o.str("screenshotMode") ?: "offer", prompt?.screenshotMode?.wire, "$label mode")
+                    assertEquals(o["screenshot"]?.jsonPrimitive?.booleanOrNull ?: false, prompt?.screenshot != null, "$label screenshot")
                 }
+            }
+            step["captures"]?.let { assertEquals(it.jsonPrimitive.int, client.screen.captures, "$label captures") }
+            step["switches"]?.let { want ->
+                val expected = want.jsonArray.map {
+                    val o = it.jsonObject
+                    FeedbackTriggerSwitch(FeedbackTrigger.fromWire(o.str("trigger"))!!, o.getValue("on").jsonPrimitive.booleanOrNull!!)
+                }
+                assertEquals(expected, ops.feedback.switches.value, "$label switches")
             }
         }
         watch.cancel()
         ops.close()
+    }
+
+    /** An `attach` capture runs in the background: wait for the prompt the step expects. */
+    private suspend fun settle(ops: IautiPlatform, step: JsonObject) {
+        val want = step["prompt"]
+        if (want is JsonObject) eventually { ops.feedback.prompt.value?.trigger?.wire == want.str("trigger") && (want["screenshot"] == null || ops.feedback.prompt.value?.screenshot != null) }
+        else delay(20)
     }
 
     @TestFactory
@@ -249,5 +313,36 @@ class FeedbackPromptTest {
         assertEquals(FeedbackPrompt(FeedbackPrompt.Trigger.ERROR, on.now, "abc123", "TypeError", "tracker"), prompt)
         off.ops.close()
         on.ops.close()
+    }
+
+    @Test
+    fun theUsersSwitchIsKeptOnTheDevice() = runBlocking {
+        val storage = MemoryStorage()
+        val feedback = """{"triggers":{"shake":{"action":"form","userCanDisable":true}}}"""
+        val first = PromptClient(feedback, storage = storage)
+        first.ops.start()
+        assertTrue(first.ops.feedback.triggerEnabled(FeedbackTrigger.SHAKE))
+        first.ops.feedback.setTriggerEnabled(FeedbackTrigger.SHAKE, false)
+        assertFalse(first.ops.feedback.triggerEnabled(FeedbackTrigger.SHAKE))
+        eventually { kotlinx.coroutines.runBlocking { storage.get("platform.test.feedback.triggersOff") } == "[\"shake\"]" }
+        first.ops.close()
+        val again = PromptClient(feedback, storage = storage)
+        again.ops.start()
+        assertFalse(again.ops.feedback.triggerEnabled(FeedbackTrigger.SHAKE))
+        assertEquals(listOf(FeedbackTriggerSwitch(FeedbackTrigger.SHAKE, false)), again.ops.feedback.switches.value)
+        assertFalse(again.ops.feedback.shake())
+        again.ops.close()
+    }
+
+    @Test
+    fun hooksGetThePromptWithoutTheImage() = runBlocking {
+        val client = PromptClient("""{"triggers":{"shake":{"action":"form","screenshot":"attach"}}}""")
+        client.ops.start()
+        assertTrue(client.ops.feedback.shake())
+        eventually { client.prompts.isNotEmpty() }
+        assertEquals("AAAA", client.ops.feedback.prompt.value?.screenshot?.data)
+        assertEquals("screen.jpg", client.prompts.single().screenshot?.filename)
+        assertNull(client.prompts.single().screenshot?.data)
+        client.ops.close()
     }
 }
