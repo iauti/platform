@@ -86,6 +86,18 @@ outcome and the identity from `ops.identify()`. Sent after `start()`/`refresh()`
 changed or the last one is older than `presenceIntervalMs` (12 h). See [cloud.md](../cloud.md).
 Write one to send check-ins to your own backend or analytics.
 
+## `errorSource: ErrorSource`
+
+```ts
+onError(listener: (e: { errorName?: string; eventId?: string }) => void): () => void
+```
+
+Errors another tool captured, so `feedback()` can offer a report after one (manifest
+`feedback.onError`). `feedback()` subscribes on start while `onError` is on and calls
+`feedback.reportError` for each. Pass the error's type and the tracker's event id only, never the
+message or stack, and never change or drop the tool's own events. `sentry(Sentry, { promptOnError:
+true })` provides one.
+
 ## Facts, context, hooks
 
 ```ts
@@ -93,6 +105,7 @@ facts?: () => Facts | Promise<Facts>                         // 300 ms budget
 context?: () => Record<string, string> | Promise<…>          // added to report.context, visible in preview
 hooks?: {
   onStart({ info }), onConfig({ manifest, source }), onUpdateOutcome(result), onNotice({ id, style }),
+  onFeedbackPrompt({ trigger, errorName, eventId, source }),
   onReportQueued({ id, kind }), onReportSent({ id, sink, primary }),
   onReportFailed({ id, sink, willRetry, error }), onReviewMoment({ moment, shown, reason }),
   onError({ plugin, where, error }),

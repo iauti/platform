@@ -27,6 +27,35 @@ export type SubmitResult =
   | { status: 'invalid'; error: 'empty' | 'too_long' | 'invalid_email' | 'email_required' | 'disabled' }
   | { status: 'failed'; id: string };
 
+/**
+ * A moment to offer the feedback form: the user shook the device, or an error happened. The app
+ * shows its own "Something went wrong. Tell us what happened?" and opens the form; a report sent
+ * while the prompt is up carries it as context (`trigger`, `error.name`, `sentry.event`).
+ */
+export interface FeedbackPrompt {
+  trigger: 'shake' | 'error';
+  /** When it was raised (ms). */
+  at: number;
+  /** The error tracker's event id (Sentry), when there is one. */
+  eventId?: string;
+  /** The error's type, e.g. `TypeError`. Never its message. */
+  errorName?: string;
+  /** Who reported the error: `sentry`, `boundary`, or what the app passed. */
+  source?: string;
+}
+
+export interface ReportErrorOptions {
+  /** The Sentry event id of this error, so the report links to the crash. */
+  eventId?: string;
+  /** A short label for where it came from (`boundary`, `sync`). */
+  source?: string;
+}
+
+export interface FeedbackOptions {
+  /** At most one error prompt per this many ms, so an error loop never spams the user. Default 5 min. */
+  errorCooldownMs?: number;
+}
+
 export interface Thread {
   token: string;
   reportId: string;
@@ -49,6 +78,19 @@ export interface FeedbackApi {
   captureScreen(): Promise<Attachment | null>;
   /** Calls back on a shake when the manifest enables shake. Returns an unsubscribe. */
   onShake(listener: () => void): () => void;
+  /**
+   * The current prompt (shake or error), or null. Subscribing listens for shakes when the manifest
+   * sets `feedback.shake`. Cleared by `dismissPrompt()` and by a submitted report.
+   */
+  prompt$: Store<FeedbackPrompt | null>;
+  /**
+   * After an error (caught exception, error boundary): raise an error prompt when the manifest sets
+   * `feedback.onError`, the client has started, and no error prompt was raised within the cooldown.
+   * Only `error.name` is kept, never the message or stack. True when a prompt was raised.
+   */
+  reportError(error: unknown, options?: ReportErrorOptions): boolean;
+  /** The user declined or closed the form: forget the prompt. */
+  dismissPrompt(): void;
   /** Needs a ThreadSource plugin. */
   messages(token: string): Promise<ThreadMessage[]>;
   reply(token: string, body: string): Promise<boolean>;
@@ -69,8 +111,30 @@ const ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024;
 const MAX_ATTEMPTS = 20;
 const backoff = (attempts: number) => Math.min(2 ** attempts * 30_000, 6 * 3_600_000);
 const base64Bytes = (data: string) => Math.floor((data.length * 3) / 4);
+const ERROR_COOLDOWN_MS = 5 * 60_000;
+/** Identifier-like values only: an error type, an event id, a label. Anything else may be a message. */
+const ERROR_NAME = /^[A-Za-z_$][\w$.]{0,63}$/;
+const TOKEN = /^[\w.:-]{1,64}$/;
 
-export function feedback(): Module<'feedback', FeedbackApi> {
+function errorNameOf(error: unknown): string | undefined {
+  const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;
+  return typeof name === 'string' && ERROR_NAME.test(name) ? name : undefined;
+}
+const tokenOf = (value: unknown) => (typeof value === 'string' && TOKEN.test(value) ? value : undefined);
+
+/** The context a report gets when it is sent while a prompt is up. */
+function promptContext(prompt: FeedbackPrompt | null): Record<string, string> {
+  if (!prompt) return {};
+  return {
+    trigger: prompt.trigger,
+    ...(prompt.errorName ? { 'error.name': prompt.errorName } : {}),
+    ...(prompt.source ? { 'error.source': prompt.source } : {}),
+    ...(prompt.eventId ? { 'sentry.event': prompt.eventId } : {}),
+  };
+}
+
+export function feedback(options: FeedbackOptions = {}): Module<'feedback', FeedbackApi> {
+  const errorCooldownMs = options.errorCooldownMs ?? ERROR_COOLDOWN_MS;
   return {
     key: 'feedback',
     requires: ['feedbackSinks'],
@@ -80,6 +144,8 @@ export function feedback(): Module<'feedback', FeedbackApi> {
       );
       const pending$ = createStore(0);
       const threads$ = createStore<Thread[]>([]);
+      const promptValue$ = createStore<FeedbackPrompt | null>(null);
+      let lastErrorPromptAt: number | null = null;
       let staticContext: Record<string, string> = {};
       let queue: QueueItem[] = [];
       let flushing: Promise<void> | null = null;
@@ -106,7 +172,8 @@ export function feedback(): Module<'feedback', FeedbackApi> {
           kind: draft.kind ?? 'bug',
           message: draft.message.trim(),
           email: config$.get().email === 'hidden' ? null : email,
-          context: { ...pluginContext, ...staticContext, ...draft.context },
+          // The prompt's event id wins over the plugin's lastEventId(): it is the error the user saw.
+          context: { ...pluginContext, ...promptContext(promptValue$.get()), ...staticContext, ...draft.context },
           attachments: (draft.attachments ?? []).filter(
             (a) => !a.data || base64Bytes(a.data) <= ATTACHMENT_MAX_BYTES,
           ),
@@ -210,8 +277,61 @@ export function feedback(): Module<'feedback', FeedbackApi> {
         return flushing;
       };
 
+      const raise = (prompt: FeedbackPrompt) => {
+        promptValue$.set(prompt);
+        rt.emit('onFeedbackPrompt', {
+          trigger: prompt.trigger,
+          ...(prompt.errorName ? { errorName: prompt.errorName } : {}),
+          ...(prompt.eventId ? { eventId: prompt.eventId } : {}),
+          ...(prompt.source ? { source: prompt.source } : {}),
+        });
+      };
+
+      /** Subscribe while `want()` holds for the resolved config; follows manifest changes. */
+      const whileConfig = (want: (c: FeedbackConfig) => boolean, subscribe: () => () => void) => {
+        let off: (() => void) | null = null;
+        const sync = () => {
+          const on = want(config$.get());
+          if (on && !off) off = subscribe();
+          if (!on && off) {
+            off();
+            off = null;
+          }
+        };
+        const unsub = config$.subscribe(sync);
+        sync();
+        return () => {
+          unsub();
+          off?.();
+          off = null;
+        };
+      };
+
+      // Shakes feed prompt$ only while someone watches it, so the accelerometer stays off otherwise.
+      let watchers = 0;
+      let stopShake: (() => void) | null = null;
+      const prompt$: Store<FeedbackPrompt | null> = {
+        get: promptValue$.get,
+        subscribe(listener) {
+          const unsub = promptValue$.subscribe(listener);
+          if (watchers++ === 0)
+            stopShake = api.onShake(() => raise({ trigger: 'shake', at: rt.now() }));
+          let done = false;
+          return () => {
+            if (done) return;
+            done = true;
+            unsub();
+            if (--watchers === 0) {
+              stopShake?.();
+              stopShake = null;
+            }
+          };
+        },
+      };
+
       const api = {
         config$,
+        prompt$,
         pending$,
         threads$,
         setContext(context: Record<string, string>) {
@@ -229,6 +349,7 @@ export function feedback(): Module<'feedback', FeedbackApi> {
           if (email && config.email !== 'hidden' && !EMAIL.test(email))
             return { status: 'invalid', error: 'invalid_email' };
           const report = await build(draft);
+          promptValue$.set(null);
           const sinks = rt.sinks();
           queue.push({ report, pending: sinks.map((s) => s.name), attempts: 0, nextAt: 0 });
           await save();
@@ -251,21 +372,31 @@ export function feedback(): Module<'feedback', FeedbackApi> {
         onShake(listener: () => void) {
           const subscribe = rt.port('platform')?.onShake;
           if (!subscribe) return () => {};
-          let off: (() => void) | null = null;
-          const sync = () => {
-            const want = config$.get().enabled && config$.get().shake;
-            if (want && !off) off = subscribe(listener);
-            if (!want && off) {
-              off();
-              off = null;
-            }
-          };
-          const unsub = config$.subscribe(sync);
-          sync();
-          return () => {
-            unsub();
-            off?.();
-          };
+          return whileConfig((c) => c.enabled && c.shake, () => subscribe(listener));
+        },
+        reportError(error: unknown, options: ReportErrorOptions = {}) {
+          const config = config$.get();
+          if (!rt.started$.get() || !config.enabled || !config.onError) return false;
+          const now = rt.now();
+          if (lastErrorPromptAt !== null && now - lastErrorPromptAt < errorCooldownMs) return false;
+          // Leave a prompt the user may be answering right now (a fresh shake) alone.
+          const current = promptValue$.get();
+          if (current && now - current.at < errorCooldownMs) return false;
+          lastErrorPromptAt = now;
+          const errorName = errorNameOf(error);
+          const eventId = tokenOf(options.eventId);
+          const source = tokenOf(options.source);
+          raise({
+            trigger: 'error',
+            at: now,
+            ...(eventId ? { eventId } : {}),
+            ...(errorName ? { errorName } : {}),
+            ...(source ? { source } : {}),
+          });
+          return true;
+        },
+        dismissPrompt() {
+          promptValue$.set(null);
         },
         async messages(token: string) {
           const source = rt.port('threadSource');
@@ -306,6 +437,21 @@ export function feedback(): Module<'feedback', FeedbackApi> {
           queue = (await rt.storage.get<QueueItem[]>('feedback.queue')) ?? [];
           pending$.set(queue.length);
           threads$.set((await rt.storage.get<Thread[]>('feedback.threads')) ?? []);
+          const source = rt.port('errorSource');
+          if (source)
+            whileConfig(
+              (c) => c.enabled && c.onError,
+              () => {
+                try {
+                  return source.onError((e) =>
+                    api.reportError({ name: e?.errorName }, { ...(e?.eventId ? { eventId: e.eventId } : {}), source: source.name }),
+                  );
+                } catch (err) {
+                  rt.error('errorSource.onError', err, source.name);
+                  return () => {};
+                }
+              },
+            );
           void flush();
         },
       };

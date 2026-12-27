@@ -175,6 +175,23 @@ export interface ReviewPresenter {
 }
 
 /** Ports with one provider each: the last plugin that provides one wins. */
+/** What an error source tells the feedback module. Never the message or the stack. */
+export interface CapturedError {
+  /** The error's type (`TypeError`), when it is a plain identifier. */
+  errorName?: string;
+  /** The id the error tracker gave the event (a Sentry event id), so the report links to it. */
+  eventId?: string;
+}
+
+/**
+ * Errors another tool captured (Sentry), so `feedback()` can offer a report after one when the
+ * manifest sets `feedback.onError`. Subscribed on start; must not change or drop the events.
+ */
+export interface ErrorSource {
+  name: string;
+  onError(listener: (error: CapturedError) => void): () => void;
+}
+
 export interface SinglePorts {
   platform: PlatformPort;
   configSource: ConfigSource;
@@ -184,6 +201,7 @@ export interface SinglePorts {
   boardSource: BoardSource;
   reviewPresenter: ReviewPresenter;
   presence: PresenceSink;
+  errorSource: ErrorSource;
 }
 export type PortName = keyof SinglePorts | 'feedbackSinks';
 
@@ -192,6 +210,8 @@ export interface Hooks {
   onConfig(e: { manifest: Manifest | null; source: 'remote' | 'cache' | 'none' }): void;
   onUpdateOutcome(result: UpdateResult): void;
   onNotice(notice: Pick<Notice, 'id' | 'style'>): void;
+  /** The feedback module raised a prompt (`feedback.prompt$`): after a shake or an error. */
+  onFeedbackPrompt(e: { trigger: 'shake' | 'error'; errorName?: string; eventId?: string; source?: string }): void;
   onReportQueued(e: { id: string; kind: FeedbackKind }): void;
   onReportSent(e: { id: string; sink: string; primary: boolean }): void;
   onReportFailed(e: { id: string; sink: string; willRetry: boolean; error: unknown }): void;
