@@ -6,6 +6,7 @@ import { ButtonLink, Card, CardBody, CodeBlock, Logo } from '@/components/ui';
 import { Link } from '@/i18n/navigation';
 import { DOCS_URL, REPO_URL, RETENTION_MONTHS, SNIPPET, START_TIMEOUT_SECONDS } from '@/lib/landing';
 import { planPrices } from '@/legal/parts';
+import { Examples } from './examples';
 
 const SIGN_UP = '/login';
 export const DASHBOARD = '/dashboard';
@@ -67,6 +68,7 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <Logo />
           </Link>
           <nav className="flex items-center gap-1 sm:gap-2" aria-label={t('nav.main')}>
+            <a href="#examples" className={navLink}>{t('nav.examples')}</a>
             <a href="#features" className={navLink}>{t('nav.features')}</a>
             <a href="#pricing" className={navLink}>{t('nav.pricing')}</a>
             <a href={DOCS_URL} className={navLink}>{t('nav.docs')}</a>
@@ -99,6 +101,10 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <CodeBlock className="min-w-0 overflow-x-auto text-[13px] leading-[1.6]" aria-label={t('hero.snippetLabel')}>{SNIPPET}</CodeBlock>
           </div>
         </section>
+
+        <Section id="examples" eyebrow={t('examples.eyebrow')} title={t('examples.title')} intro={t('examples.intro')}>
+          <Examples />
+        </Section>
 
         <Section id="features" eyebrow={t('features.eyebrow')} title={t('features.title')} intro={t('features.intro')}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

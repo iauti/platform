@@ -10,6 +10,15 @@ describe('signed out', { tags: ['public'] }, () => {
     await expect(browser).toHaveURL(/\/login$/);
   });
 
+  test('the examples switch between situations', async ({ app, screen }) => {
+    await app.open('/');
+    await expect(screen.getByRole('heading', 'Version 2.3.0 can lose drafts.')).toBeVisible();
+    await expect(screen.getByRole('heading', 'Your backend is down for two hours.')).toBeHidden();
+    await screen.getByRole('tab', 'Maintenance on Saturday').click();
+    await expect(screen.getByRole('heading', 'Your backend is down for two hours.')).toBeVisible();
+    await expect(screen.getByRole('heading', 'Version 2.3.0 can lose drafts.')).toBeHidden();
+  });
+
   test('the German landing and legal pages, and the language switch', async ({ app, browser, screen }) => {
     await app.open('/de');
     await expect(screen.getByRole('heading', 'Alte App-Versionen machen Probleme. Entscheiden Sie, welche laufen dürfen.')).toBeVisible();

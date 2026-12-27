@@ -6,6 +6,7 @@
     },
     "nav": {
       "main": "Main",
+      "examples": "Examples",
       "features": "Features",
       "pricing": "Pricing",
       "docs": "Docs",
@@ -24,6 +25,76 @@
       "subtitle": "Update rules, in-app notices, feedback with screenshots and push reminders for users on old builds — one SDK for React Native, iOS and Android, one dashboard for every app you ship.",
       "note": "Free for one app. No card needed. MIT-licensed SDKs, data in the EU.",
       "snippetLabel": "Setup in a React Native app"
+    },
+    "examples": {
+      "eyebrow": "See it in action",
+      "title": "Fix it in the dashboard, not with a new release.",
+      "intro": "Four everyday situations. You change something in the dashboard; the apps pick it up on their next start, with no store review in between.",
+      "tabsLabel": "Examples",
+      "inDashboard": "In the dashboard",
+      "inApp": "In the app",
+      "appName": "My Notes",
+      "items": {
+        "bugfix": {
+          "tab": "A bad build shipped",
+          "situation": "Version 2.3.0 can lose drafts.",
+          "action": "Set the minimum version to 2.3.1.",
+          "result": "Users still on 2.3.0 have to update before they continue. Everyone else sees nothing.",
+          "card": "Update rule",
+          "live": "Live",
+          "minimum": "Minimum version",
+          "platforms": "Platforms",
+          "platformsValue": "iOS, Android",
+          "outcome": "Outcome",
+          "required": "Update required",
+          "sheetTitle": "Update required",
+          "sheetBody": "This version can lose your drafts. Please update to keep going.",
+          "button": "Update",
+          "current": "You have version {version}"
+        },
+        "maintenance": {
+          "tab": "Maintenance on Saturday",
+          "situation": "Your backend is down for two hours.",
+          "action": "Publish a banner for iOS users in Germany, shown only during the maintenance window.",
+          "result": "They see it in the app right away, without a release.",
+          "card": "Notice",
+          "style": "Style",
+          "banner": "Banner",
+          "audience": "Audience",
+          "audienceValue": "iOS · Germany",
+          "window": "Shown",
+          "bannerText": "Scheduled maintenance: {range}. Syncing pauses during that time."
+        },
+        "feedback": {
+          "tab": "A user reports a bug",
+          "situation": "Someone can't see the checkout button.",
+          "action": "Read the report with its screenshot and device details, then reply.",
+          "result": "Your answer appears in the app. No email needed.",
+          "card": "Feedback",
+          "kind": "Bug",
+          "report": "The checkout button is hidden on my phone.",
+          "device": "iPhone SE · iOS 18.2 · 2.4.0",
+          "screenshot": "Screenshot",
+          "reply": "Thanks! It's fixed in 2.4.1, out tomorrow.",
+          "send": "Reply",
+          "screen": "Your feedback",
+          "you": "You",
+          "team": "Support"
+        },
+        "reminder": {
+          "tab": "Users stuck on old versions",
+          "situation": "Many people never open the store to update.",
+          "action": "Send a push reminder only to installs below 2.4.0.",
+          "result": "Only they get it. Users who are up to date hear nothing.",
+          "card": "Push reminder",
+          "audience": "Audience",
+          "below": "Installs below {version}",
+          "message": "Message",
+          "push": "Version 2.4 is here: offline mode and faster sync. Tap to update.",
+          "send": "Send reminder",
+          "now": "now"
+        }
+      }
     },
     "features": {
       "eyebrow": "What you get",

@@ -6,6 +6,7 @@
     },
     "nav": {
       "main": "Hauptmenü",
+      "examples": "Beispiele",
       "features": "Funktionen",
       "pricing": "Preise",
       "docs": "Doku",
@@ -24,6 +25,76 @@
       "subtitle": "Update-Regeln, In-App-Hinweise, Feedback mit Screenshots und Push-Erinnerungen für Nutzer alter Builds — ein SDK für React Native, iOS und Android, ein Dashboard für alle Ihre Apps.",
       "note": "Kostenlos für eine App. Keine Kreditkarte nötig. SDKs unter MIT-Lizenz, Daten in der EU.",
       "snippetLabel": "Einrichtung in einer React-Native-App"
+    },
+    "examples": {
+      "eyebrow": "So sieht es aus",
+      "title": "Im Dashboard beheben, nicht mit einem neuen Release.",
+      "intro": "Vier alltägliche Situationen. Sie ändern etwas im Dashboard; die Apps übernehmen es beim nächsten Start, ohne Store-Review dazwischen.",
+      "tabsLabel": "Beispiele",
+      "inDashboard": "Im Dashboard",
+      "inApp": "In der App",
+      "appName": "Meine Notizen",
+      "items": {
+        "bugfix": {
+          "tab": "Fehlerhafter Build",
+          "situation": "Version 2.3.0 kann Entwürfe verlieren.",
+          "action": "Setzen Sie die Mindestversion auf 2.3.1.",
+          "result": "Wer noch 2.3.0 nutzt, muss aktualisieren, bevor es weitergeht. Alle anderen merken nichts.",
+          "card": "Update-Regel",
+          "live": "Aktiv",
+          "minimum": "Mindestversion",
+          "platforms": "Plattformen",
+          "platformsValue": "iOS, Android",
+          "outcome": "Ergebnis",
+          "required": "Update erforderlich",
+          "sheetTitle": "Update erforderlich",
+          "sheetBody": "Diese Version kann Ihre Entwürfe verlieren. Bitte aktualisieren Sie, um fortzufahren.",
+          "button": "Aktualisieren",
+          "current": "Sie haben Version {version}"
+        },
+        "maintenance": {
+          "tab": "Wartung am Samstag",
+          "situation": "Ihr Backend ist zwei Stunden offline.",
+          "action": "Veröffentlichen Sie einen Banner für iOS-Nutzer in Deutschland, nur während des Wartungsfensters.",
+          "result": "Sie sehen ihn sofort in der App, ohne Release.",
+          "card": "Hinweis",
+          "style": "Darstellung",
+          "banner": "Banner",
+          "audience": "Zielgruppe",
+          "audienceValue": "iOS · Deutschland",
+          "window": "Angezeigt",
+          "bannerText": "Geplante Wartung: {range}. Die Synchronisierung pausiert in dieser Zeit."
+        },
+        "feedback": {
+          "tab": "Ein Nutzer meldet einen Fehler",
+          "situation": "Jemand sieht den Bezahlen-Button nicht.",
+          "action": "Lesen Sie die Meldung mit Screenshot und Gerätedaten und antworten Sie.",
+          "result": "Ihre Antwort erscheint in der App. Keine E-Mail nötig.",
+          "card": "Feedback",
+          "kind": "Fehler",
+          "report": "Der Bezahlen-Button ist auf meinem Handy verdeckt.",
+          "device": "iPhone SE · iOS 18.2 · 2.4.0",
+          "screenshot": "Screenshot",
+          "reply": "Danke! Behoben in 2.4.1, kommt morgen.",
+          "send": "Antworten",
+          "screen": "Ihr Feedback",
+          "you": "Sie",
+          "team": "Support"
+        },
+        "reminder": {
+          "tab": "Nutzer auf alten Versionen",
+          "situation": "Viele öffnen nie den Store, um zu aktualisieren.",
+          "action": "Senden Sie eine Push-Erinnerung nur an Installationen unter 2.4.0.",
+          "result": "Nur diese erhalten sie. Wer aktuell ist, bekommt nichts.",
+          "card": "Push-Erinnerung",
+          "audience": "Zielgruppe",
+          "below": "Installationen unter {version}",
+          "message": "Nachricht",
+          "push": "Version 2.4 ist da: Offline-Modus und schnellere Synchronisierung. Zum Aktualisieren tippen.",
+          "send": "Erinnerung senden",
+          "now": "jetzt"
+        }
+      }
     },
     "features": {
       "eyebrow": "Was Sie bekommen",
