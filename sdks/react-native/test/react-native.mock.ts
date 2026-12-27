@@ -6,3 +6,5 @@ export const Linking = {
 };
 export const Text = 'Text';
 export const View = 'View';
+export const NativeModules: Record<string, unknown> = {};
+export const TurboModuleRegistry = { get: (_name: string): unknown => null };

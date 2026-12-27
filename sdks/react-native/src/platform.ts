@@ -2,7 +2,7 @@
  * The React Native platform plugin. Every native capability is optional: it uses the Expo module
  * when the app has it and degrades when it does not, so it runs in Expo Go and bare apps alike.
  */
-import { Linking, Platform } from 'react-native';
+import { Linking, NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 import {
   definePlugin,
   memoryStorage,
@@ -22,8 +22,31 @@ declare const __DEV__: boolean | undefined;
  * throws at run time and the catch skips the feature. So each require below is written inline in
  * its own try block, never through a helper, and apps need no resolver workaround. Apps can also
  * pass the modules in (`modules` option), which skips the lookup altogether.
+ *
+ * A module whose JavaScript is installed but whose native side is not linked (hoisted into a
+ * monorepo, or pulled in by another package) throws while it loads. In a release build Metro
+ * reports that as a fatal error before our catch runs, so the app would crash on start. Each
+ * lookup therefore checks first that the native module is registered, and skips it if not.
  */
+const expoModules = () => (globalThis as { expo?: { modules?: Record<string, unknown> } }).expo?.modules;
+/** True when Expo Modules registered this native module (expo-modules-core installs `global.expo.modules`). */
+function expoLinked(name: string): boolean {
+  try {
+    return expoModules()?.[name] != null;
+  } catch {
+    return false;
+  }
+}
+/** True when a classic or TurboModule with this name is registered. */
+function nativeLinked(name: string): boolean {
+  try {
+    return TurboModuleRegistry.get(name) != null || NativeModules[name] != null;
+  } catch {
+    return false;
+  }
+}
 function loadApplication(): unknown {
+  if (!expoLinked('ExpoApplication')) return undefined;
   try {
     return require('expo-application');
   } catch {
@@ -38,6 +61,7 @@ function loadConstants(): unknown {
   }
 }
 function loadLocalization(): unknown {
+  if (!expoLinked('ExpoLocalization')) return undefined;
   try {
     return require('expo-localization');
   } catch {
@@ -45,6 +69,7 @@ function loadLocalization(): unknown {
   }
 }
 function loadViewShot(): unknown {
+  if (!nativeLinked('RNViewShot')) return undefined;
   try {
     return require('react-native-view-shot');
   } catch {
@@ -52,6 +77,7 @@ function loadViewShot(): unknown {
   }
 }
 function loadSensors(): unknown {
+  if (!expoLinked('ExponentAccelerometer')) return undefined;
   try {
     return require('expo-sensors');
   } catch {
@@ -66,6 +92,7 @@ function loadMmkv(): unknown {
   }
 }
 function loadStoreReview(): unknown {
+  if (!expoLinked('ExpoStoreReview')) return undefined;
   try {
     return require('expo-store-review');
   } catch {

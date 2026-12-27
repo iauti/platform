@@ -52,4 +52,23 @@ describe('optional peers are safe for Metro', () => {
       for (const name of OPTIONAL_PEERS)
         expect(code, `${file} imports ${name}`).not.toMatch(new RegExp(`from\\s+['"]${name}['"]`));
   });
+
+  // A peer whose JavaScript is installed but whose native side is not linked throws while loading,
+  // and in a release build Metro turns that into a fatal crash before the catch runs. Each such
+  // lookup must check that the native module is registered first. expo-constants loads its native
+  // module optionally, so it needs no check; react-native-mmkv is not checked yet (apps that hoist
+  // it without linking should pass `storage`).
+  it.each([
+    ['expo-application', "expoLinked('ExpoApplication')"],
+    ['expo-localization', "expoLinked('ExpoLocalization')"],
+    ['expo-sensors', "expoLinked('ExponentAccelerometer')"],
+    ['expo-store-review', "expoLinked('ExpoStoreReview')"],
+    ['react-native-view-shot', "nativeLinked('RNViewShot')"],
+  ])('%s is required only after %s', (peer, guard) => {
+    const code = sources.map((s) => s.code).join('\n');
+    const at = code.indexOf(`require('${peer}')`);
+    expect(at).toBeGreaterThan(-1);
+    const fn = code.lastIndexOf('function ', at);
+    expect(code.slice(fn, at)).toContain(`if (!${guard}) return undefined;`);
+  });
 });
