@@ -71,7 +71,21 @@ export interface FeedbackStep {
   advanceMinutes?: number;
   /** Retry the queue instead of submitting. */
   flush?: boolean;
-  expect: { status?: SubmitStatus; pending: number; requests?: number };
+  /** The user declines the prompt first (`dismissPrompt`). */
+  dismiss?: boolean;
+  /** An error happens first (`feedback.reportError`). Its message must never reach a report. */
+  error?: { name: string; message: string; eventId?: string };
+  expect: {
+    status?: SubmitStatus;
+    pending: number;
+    requests?: number;
+    /** What `reportError` returned. */
+    raised?: boolean;
+    /** The prompt up after the step (`null`: none). */
+    prompt?: 'error' | 'shake' | null;
+    /** Keys of the last report's context the endpoint received; `null` means absent. */
+    context?: Record<string, string | null>;
+  };
 }
 
 export interface Expect {

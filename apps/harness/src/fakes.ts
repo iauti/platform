@@ -46,6 +46,9 @@ export interface TransportEntry {
   reportId: string;
   kind: string;
   attachments: number;
+  context: Record<string, string>;
+  /** The whole body as sent, to check nothing private is in it. */
+  body: string;
 }
 
 const response = (status: number, body: unknown) =>
@@ -108,6 +111,8 @@ export function fakeTransport(initial: TransportMode, threads: FakeThreads) {
       reportId: report.id,
       kind: report.kind,
       attachments: report.attachments.length,
+      context: report.context,
+      body: String(init?.body),
     });
     if (mode === 'offline') {
       log$.set([...log$.get(), entry('offline')]);

@@ -58,6 +58,8 @@ export interface Session {
   reviews$: WritableStore<string[]>;
   /** Notices the user dismissed on this device; kept across restarts like the storage. */
   dismissed$: WritableStore<string[]>;
+  /** Messages of errors the steps raised: none may appear in a request. */
+  errorMessages: string[];
   advance(minutes: number): void;
 }
 
@@ -83,6 +85,7 @@ export function createSession(scenario: Scenario, c: Case, previous?: Session): 
     errors$: createStore<string[]>([]),
     reviews$: createStore<string[]>([]),
     dismissed$: keep ? previous!.dismissed$ : createStore<string[]>([]),
+    errorMessages: keep ? previous!.errorMessages : [],
     advance(minutes: number) {
       offset$.set(offset$.get() + minutes * 60_000);
     },

@@ -426,6 +426,81 @@ export const SCENARIOS: Scenario[] = [
     ),
   },
   {
+    id: 'feedback-on-error',
+    group: 'feedback',
+    title: 'Ask after an error',
+    summary: 'feedback.onError: an error raises a prompt; the report links its type and Sentry event, never the message.',
+    surfaces: ['feedback'],
+    cases: [
+      harness({
+        id: 'on',
+        label: 'onError on',
+        manifest: { schemaVersion: 1, feedback: { onError: true } },
+        transport: 'ok',
+        expect: {
+          feedback: {
+            config: { onError: true },
+            steps: [
+              {
+                error: { name: 'TypeError', message: "Cannot read 'total' of undefined", eventId: 'evt-1' },
+                expect: { raised: true, prompt: 'error', pending: 0, requests: 0 },
+              },
+              {
+                draft: { message: 'It crashed when I tapped Export' },
+                expect: {
+                  status: 'sent',
+                  pending: 0,
+                  requests: 1,
+                  prompt: null,
+                  context: { trigger: 'error', 'error.name': 'TypeError', 'sentry.event': 'evt-1' },
+                },
+              },
+              {
+                draft: { message: 'An unrelated idea', kind: 'idea' },
+                expect: { status: 'sent', pending: 0, requests: 2, context: { trigger: null, 'error.name': null } },
+              },
+            ],
+          },
+        },
+      }),
+      harness({
+        id: 'off',
+        label: 'onError off',
+        manifest: feedbackManifest,
+        transport: 'ok',
+        expect: {
+          feedback: {
+            config: { onError: false },
+            steps: [
+              { error: { name: 'TypeError', message: 'boom' }, expect: { raised: false, prompt: null, pending: 0, requests: 0 } },
+              { draft: { message: 'Something broke' }, expect: { status: 'sent', pending: 0, requests: 1, context: { trigger: null, 'sentry.event': null } } },
+            ],
+          },
+        },
+      }),
+      harness({
+        id: 'rate-limit',
+        label: 'one prompt per 5 min',
+        manifest: { schemaVersion: 1, feedback: { onError: true } },
+        transport: 'ok',
+        expect: {
+          feedback: {
+            steps: [
+              { error: { name: 'TypeError', message: 'first' }, expect: { raised: true, prompt: 'error', pending: 0 } },
+              { dismiss: true, error: { name: 'TypeError', message: 'again' }, expect: { raised: false, prompt: null, pending: 0 } },
+              { advanceMinutes: 4, error: { name: 'TypeError', message: 'still looping' }, expect: { raised: false, prompt: null, pending: 0 } },
+              { advanceMinutes: 1, error: { name: 'RangeError', message: 'later', eventId: 'evt-2' }, expect: { raised: true, prompt: 'error', pending: 0 } },
+              {
+                draft: { message: 'Crashed twice' },
+                expect: { status: 'sent', pending: 0, requests: 1, context: { 'error.name': 'RangeError', 'sentry.event': 'evt-2' } },
+              },
+            ],
+          },
+        },
+      }),
+    ],
+  },
+  {
     id: 'feedback-validation',
     group: 'feedback',
     title: 'Form validation',

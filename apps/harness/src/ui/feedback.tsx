@@ -169,7 +169,7 @@ export function FeedbackPanel() {
           <Text style={{ color: t.muted, fontSize: 12, fontWeight: '600', marginTop: 4 }}>SCRIPTED STEPS</Text>
           {want.steps.map((s, i) => (
             <Text key={i} testID={`step-${i}`} style={{ color: steps[i] ? (steps[i]!.ok ? t.pass : t.fail) : t.text, fontSize: 13 }}>
-              {`${i + 1}. ${describeStep(s)}${steps[i] ? `  [got ${steps[i]!.status ?? '-'}, pending ${steps[i]!.pending}, requests ${steps[i]!.requests}]` : ''}`}
+              {`${i + 1}. ${describeStep(s)}${steps[i] ? `  [got ${steps[i]!.status ?? '-'}, pending ${steps[i]!.pending}, requests ${steps[i]!.requests}, prompt ${steps[i]!.prompt ?? 'none'}${steps[i]!.leaked ? ', MESSAGE LEAKED' : ''}]` : ''}`}
             </Text>
           ))}
           <View style={[kit.row, { alignItems: 'center' }]}>
