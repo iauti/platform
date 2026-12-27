@@ -4,7 +4,7 @@ The Kotlin SDK. It reads your manifest on launch and decides on the device:
 update outcome, notices, feedback form, review prompt. It follows [the spec](../spec/README.md)
 and passes every case in `spec/conformance`.
 
-Six artifacts, group `com.iautilabs.platform`, version `0.3.4`:
+Six artifacts, group `com.iautilabs.platform`, version `0.4.0`:
 
 | Artifact | What it is |
 |---|---|
@@ -35,12 +35,12 @@ Then:
 
 ```kotlin
 dependencies {
-    implementation("com.iautilabs.platform:core:0.3.4")
-    implementation("com.iautilabs.platform:cloud:0.3.4")   // IAUTI Platform Cloud (or your own server)
-    implementation("com.iautilabs.platform:android:0.3.4")
-    implementation("com.iautilabs.platform:review:0.3.4")  // optional: Play in-app review
-    implementation("com.iautilabs.platform:sentry:0.3.4")  // optional: Sentry tags and feedback mirror
-    implementation("com.iautilabs.platform:ui:0.3.4")      // optional: ready-made Compose prompts
+    implementation("com.iautilabs.platform:core:0.4.0")
+    implementation("com.iautilabs.platform:cloud:0.4.0")   // IAUTI Platform Cloud (or your own server)
+    implementation("com.iautilabs.platform:android:0.4.0")
+    implementation("com.iautilabs.platform:review:0.4.0")  // optional: Play in-app review
+    implementation("com.iautilabs.platform:sentry:0.4.0")  // optional: Sentry tags and feedback mirror
+    implementation("com.iautilabs.platform:ui:0.4.0")      // optional: ready-made Compose prompts
 }
 ```
 
