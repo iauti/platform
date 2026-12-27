@@ -60,6 +60,35 @@ public interface KeyValueStorage {
     public suspend fun remove(key: String)
 }
 
+/**
+ * Calls back when the user shakes the device (`AccelerometerShake` in the android artifact). The
+ * runtime listens only while someone collects `feedback.prompt` and the manifest sets `feedback.shake`.
+ */
+public fun interface ShakeSource {
+    /** Start listening; stop when the returned handle is closed. The listener may run on any thread. */
+    public fun onShake(listener: () -> Unit): AutoCloseable
+}
+
+/** An error an error tracker captured: what was thrown and the tracker's event id, never the message. */
+public data class CapturedError(
+    /** The error's type, e.g. `IllegalStateException`. */
+    val errorName: String? = null,
+    /** The tracker's event id (Sentry), so a report links to the crash. */
+    val eventId: String? = null,
+)
+
+/**
+ * An error tracker's captured errors (Sentry's `promptOnError`). The runtime listens while the
+ * manifest sets `feedback.onError` and passes each one to `feedback.reportError`.
+ */
+public interface ErrorSource {
+    /** Becomes the prompt's `source`, e.g. `sentry`. */
+    public val name: String
+
+    /** The listener may run on any thread. */
+    public fun onError(listener: (CapturedError) -> Unit): AutoCloseable
+}
+
 /** Supplies extra facts before evaluation. Bounded by the facts timeout (300 ms by default). */
 public typealias FactsProvider = suspend () -> Facts
 
@@ -84,6 +113,8 @@ public data class Hooks(
     val onReportFailed: ((reportId: String, sink: String, permanent: Boolean) -> Unit)? = null,
     val onReviewMoment: ((momentId: String, shown: Boolean, reason: ReviewReason) -> Unit)? = null,
     val onError: ((where: String, error: Throwable) -> Unit)? = null,
+    /** A feedback prompt was raised (shake or error). Ids and names only. */
+    val onFeedbackPrompt: ((FeedbackPrompt) -> Unit)? = null,
 )
 
 /** Anything that can install itself as a [Plugin] (`PlatformCloud`, …): pass it to `Builder.use`. */
@@ -93,7 +124,7 @@ public interface PluginProvider {
 
 /**
  * A bundle of ports and hooks. Single-claim ports (config source, store version source, review
- * presenter, storage, presence): the last `use()` wins. Feedback sinks, facts, report context and hooks
+ * presenter, storage, presence, shake, error source): the last `use()` wins. Feedback sinks, facts, report context and hooks
  * accumulate; the first sink is the primary.
  */
 public data class Plugin(
@@ -109,6 +140,10 @@ public data class Plugin(
     val hooks: Hooks? = null,
     /** Receives check-ins (spec §12). */
     val presence: PresenceSink? = null,
+    /** Device shakes for the feedback prompt. */
+    val shake: ShakeSource? = null,
+    /** Captured errors for the feedback prompt (Sentry). */
+    val errorSource: ErrorSource? = null,
 ) {
     public companion object {
         /** The plugin API this SDK speaks. Plugins asking for a higher one are refused. */

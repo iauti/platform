@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -61,6 +63,9 @@ public class IautiPlatform private constructor(
     private val autoRetry: Boolean,
     private val presenceSink: PresenceSink?,
     private val presenceIntervalMs: Long,
+    private val shakeSource: ShakeSource?,
+    private val errorSource: ErrorSource?,
+    private val errorPromptCooldownMs: Long,
 ) {
     public companion object {
         public fun builder(app: String, info: AppInfo): Builder = Builder(app, info)
@@ -221,6 +226,7 @@ public class IautiPlatform private constructor(
             loadConfig()
         } finally {
             updates.settle()
+            feedback.syncErrorSource()
         }
     }
 
@@ -480,6 +486,119 @@ public class IautiPlatform private constructor(
         private val appContext = LinkedHashMap<String, String>()
         private var retryJob: Job? = null
 
+        private val _prompt = MutableStateFlow<FeedbackPrompt?>(null)
+        private val promptLock = Any()
+        private var lastErrorPromptAt: Long? = null
+        private var errorSubscription: AutoCloseable? = null
+
+        /**
+         * Spec §9.1: the current prompt (shake or error), or null. While it is collected and the
+         * manifest sets `feedback.shake`, the installed [ShakeSource] listens. Cleared by
+         * [dismissPrompt] and by a submitted report.
+         */
+        public val prompt: StateFlow<FeedbackPrompt?> = _prompt.asStateFlow()
+
+        init {
+            // Shakes feed the prompt only while someone collects it, so the sensor stays off otherwise.
+            val source = shakeSource
+            if (source != null) {
+                scope.launchSafely("shake") {
+                    var handle: AutoCloseable? = null
+                    try {
+                        combine(_prompt.subscriptionCount, _config) { watchers, c -> watchers > 0 && c.enabled && c.shake }
+                            .distinctUntilChanged()
+                            .collect { on ->
+                                if (on && handle == null) {
+                                    handle = guard("shake") { source.onShake { shake() } }
+                                } else if (!on) {
+                                    handle?.let { h -> guard("shake") { h.close() } }
+                                    handle = null
+                                }
+                            }
+                    } finally {
+                        handle?.close()
+                    }
+                }
+            }
+        }
+
+        /**
+         * After an error (a caught exception, a failed sync): raises an error prompt when the
+         * manifest sets `feedback.onError`, [start] finished, no error prompt was raised within the
+         * cooldown (default 5 min) and no fresher prompt is up. Only the error's type is kept, never
+         * its message or stack. [eventId] links the report to the crash; [source] is a short label
+         * (`sync`). Returns whether a prompt was raised. Safe from any thread.
+         */
+        public fun reportError(error: Throwable, eventId: String? = null, source: String? = null): Boolean =
+            raiseError(PromptFilter.nameOf(error), eventId, source)
+
+        /** [reportError] with the error's type name, e.g. from a crash reporter. */
+        public fun reportError(name: String?, eventId: String? = null, source: String? = null): Boolean =
+            raiseError(name, eventId, source)
+
+        /**
+         * The device was shaken: raises a shake prompt when the manifest sets `feedback.shake`. The
+         * installed [ShakeSource] calls it for you; call it when you detect shakes yourself.
+         */
+        public fun shake(): Boolean {
+            val c = _config.value
+            if (!c.enabled || !c.shake) return false
+            raise(FeedbackPrompt(FeedbackPrompt.Trigger.SHAKE, clock()))
+            return true
+        }
+
+        /** The user declined or closed the form: forget the prompt. */
+        public fun dismissPrompt() {
+            _prompt.value = null
+        }
+
+        private fun raiseError(name: String?, eventId: String?, source: String?): Boolean {
+            val c = _config.value
+            if (!updates.settled.value || !c.enabled || !c.onError) return false
+            val prompt = synchronized(promptLock) {
+                val now = clock()
+                val last = lastErrorPromptAt
+                if (last != null && now - last < errorPromptCooldownMs) return false
+                // Leave a prompt the user may be answering right now (a fresh shake) alone.
+                val current = _prompt.value
+                if (current != null && now - current.at < errorPromptCooldownMs) return false
+                lastErrorPromptAt = now
+                FeedbackPrompt(
+                    FeedbackPrompt.Trigger.ERROR, now,
+                    eventId = PromptFilter.token(eventId),
+                    errorName = PromptFilter.errorName(name),
+                    source = PromptFilter.token(source),
+                ).also { _prompt.value = it }
+            }
+            emit { it.onFeedbackPrompt?.invoke(prompt) }
+            return true
+        }
+
+        private fun raise(prompt: FeedbackPrompt) {
+            _prompt.value = prompt
+            emit { it.onFeedbackPrompt?.invoke(prompt) }
+        }
+
+        /** Listens to the [ErrorSource] while `feedback.onError` is on and start has finished. */
+        internal fun syncErrorSource() {
+            val source = errorSource ?: return
+            val c = _config.value
+            val want = updates.settled.value && c.enabled && c.onError
+            synchronized(promptLock) {
+                if (want && errorSubscription == null) {
+                    errorSubscription = try {
+                        source.onError { e -> raiseError(e.errorName, e.eventId, source.name) }
+                    } catch (e: Throwable) {
+                        error("errorSource", e)
+                        null
+                    }
+                } else if (!want) {
+                    errorSubscription?.let { runCatching { it.close() } }
+                    errorSubscription = null
+                }
+            }
+        }
+
         /** The primary sink's thread token per report sent this session, for [submit]'s answer. */
         private val threadTokens = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -496,10 +615,14 @@ public class IautiPlatform private constructor(
 
         /** The exact report [submit] would send, to show the user first. */
         public suspend fun preview(draft: FeedbackDraft): FeedbackReport {
-            val context = LinkedHashMap(synchronized(appContext) { LinkedHashMap(appContext) })
+            // Plugins first, then the prompt (its event id wins over a plugin's last event id: it is
+            // the error the user saw), then the app's own lines.
+            val context = LinkedHashMap<String, String>()
             contextProviders.forEachIndexed { i, provider ->
                 bounded("reportContext[$i]", factsTimeoutMs) { provider() }?.let { context.putAll(it) }
             }
+            _prompt.value?.let { context.putAll(it.context) }
+            context.putAll(synchronized(appContext) { LinkedHashMap(appContext) })
             val config = _config.value
             val m = _manifest.value
             val update = rawUpdate
@@ -525,6 +648,7 @@ public class IautiPlatform private constructor(
         /** Sends a report from [preview] as it was shown. */
         public suspend fun submit(report: FeedbackReport): SubmitResult {
             validate(report.message, report.email)?.let { return SubmitResult.Invalid(it) }
+            _prompt.value = null
             val now = clock()
             val item = QueueItem(report, sinks.first().name, sinks.associate { it.name to SinkState(0, now) }.toMutableMap(), false)
             queueMutex.withLock {
@@ -641,6 +765,7 @@ public class IautiPlatform private constructor(
 
         internal fun publishConfig(m: Manifest?, ctx: EvalContext) {
             _config.value = resolveFeedbackConfig(m, ctx, facts)
+            syncErrorSource()
         }
     }
 
@@ -718,6 +843,9 @@ public class IautiPlatform private constructor(
         private var autoRetry = true
         private var presence: PresenceSink? = null
         private var presenceIntervalMs = 12 * 60 * 60 * 1000L
+        private var shake: ShakeSource? = null
+        private var errorSource: ErrorSource? = null
+        private var errorPromptCooldownMs = 5 * 60 * 1000L
 
         /** @throws IllegalArgumentException when the plugin needs a newer plugin API than this SDK has. */
         public fun use(plugin: Plugin): Builder = apply {
@@ -733,6 +861,8 @@ public class IautiPlatform private constructor(
             plugin.reportContext?.let { contextProviders += it }
             plugin.hooks?.let { hooks += it }
             plugin.presence?.let { presence = it }
+            plugin.shake?.let { shake = it }
+            plugin.errorSource?.let { errorSource = it }
         }
 
         /** Installs a plugin bundle such as `PlatformCloud(key)`. */
@@ -748,6 +878,11 @@ public class IautiPlatform private constructor(
         public fun use(presenter: ReviewPresenter): Builder = use(Plugin(name = "review", reviewPresenter = presenter))
         public fun use(storage: KeyValueStorage): Builder = use(Plugin(name = "storage", storage = storage))
         public fun use(hooks: Hooks): Builder = use(Plugin(name = "hooks", hooks = hooks))
+        public fun use(source: ShakeSource): Builder = use(Plugin(name = "shake", shake = source))
+        public fun use(source: ErrorSource): Builder = use(Plugin(name = source.name, errorSource = source))
+
+        /** Spec §9.1: at most one error prompt per this long, so an error loop never nags. Default 5 min. */
+        public fun errorPromptCooldown(ms: Long): Builder = apply { errorPromptCooldownMs = ms }
         public fun facts(provider: FactsProvider): Builder = use(Plugin(name = "facts", facts = provider))
         public fun reportContext(provider: ReportContextProvider): Builder = use(Plugin(name = "context", reportContext = provider))
 
@@ -785,6 +920,9 @@ public class IautiPlatform private constructor(
             autoRetry = autoRetry,
             presenceSink = presence,
             presenceIntervalMs = presenceIntervalMs,
+            shakeSource = shake,
+            errorSource = errorSource,
+            errorPromptCooldownMs = errorPromptCooldownMs,
         )
     }
 }
