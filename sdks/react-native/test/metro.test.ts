@@ -13,6 +13,7 @@ const OPTIONAL_PEERS = [
   'expo-application',
   'expo-constants',
   'expo-localization',
+  'expo-screen-capture',
   'expo-sensors',
   'expo-store-review',
   'react-native-view-shot',
@@ -61,6 +62,7 @@ describe('optional peers are safe for Metro', () => {
   it.each([
     ['expo-application', "expoLinked('ExpoApplication')"],
     ['expo-localization', "expoLinked('ExpoLocalization')"],
+    ['expo-screen-capture', "expoLinked('ExpoScreenCapture')"],
     ['expo-sensors', "expoLinked('ExponentAccelerometer')"],
     ['expo-store-review', "expoLinked('ExpoStoreReview')"],
     ['react-native-view-shot', "nativeLinked('RNViewShot')"],

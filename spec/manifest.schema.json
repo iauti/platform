@@ -145,8 +145,16 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "when": { "$ref": "#/$defs/condition" },
-        "shake": { "type": "boolean" },
-        "onError": { "type": "boolean" },
+        "shake": { "type": "boolean", "description": "Legacy: true is triggers.shake = { action: ask }." },
+        "onError": { "type": "boolean", "description": "Legacy: true is triggers.error = { action: ask }." },
+        "triggers": {
+          "type": "object",
+          "properties": {
+            "shake": { "$ref": "#/$defs/feedbackTrigger" },
+            "error": { "$ref": "#/$defs/feedbackTrigger" },
+            "screenshot": { "$ref": "#/$defs/feedbackTrigger" }
+          }
+        },
         "screenshot": { "type": "boolean" },
         "email": { "enum": ["optional", "required", "hidden"] },
         "kinds": {
@@ -154,6 +162,15 @@
           "items": { "enum": ["bug", "idea", "question", "praise"] }
         },
         "maxLength": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "feedbackTrigger": {
+      "type": "object",
+      "properties": {
+        "action": { "enum": ["ask", "form", "off"] },
+        "screenshot": { "enum": ["attach", "offer", "off"] },
+        "kind": { "enum": ["bug", "idea", "question", "praise"] },
+        "userCanDisable": { "type": "boolean" }
       }
     },
     "review": {

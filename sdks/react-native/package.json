@@ -71,6 +71,7 @@
     "expo-application": "*",
     "expo-constants": "*",
     "expo-localization": "*",
+    "expo-screen-capture": "*",
     "expo-sensors": "*",
     "expo-store-review": "*",
     "react-native-view-shot": "*",
@@ -84,6 +85,9 @@
       "optional": true
     },
     "expo-localization": {
+      "optional": true
+    },
+    "expo-screen-capture": {
       "optional": true
     },
     "expo-sensors": {

@@ -5,6 +5,9 @@ import {
   type Condition,
   type FactCondition,
   type FeedbackKind,
+  type FeedbackScreenshotMode,
+  type FeedbackTrigger,
+  type FeedbackTriggerAction,
   type Facts,
   type LocalizedText,
   type Manifest,
@@ -277,14 +280,48 @@ export function evaluateReview(
   return { show: true, reason: 'ok' };
 }
 
+/** How one trigger behaves, resolved from the manifest (spec §9.1). */
+export interface FeedbackTriggerConfig {
+  action: FeedbackTriggerAction;
+  screenshot: FeedbackScreenshotMode;
+  kind?: FeedbackKind;
+  userCanDisable: boolean;
+}
+
 export interface FeedbackConfig {
   enabled: boolean;
+  /** `triggers.shake.action` is not `off`. */
   shake: boolean;
+  /** `triggers.error.action` is not `off`. */
   onError: boolean;
   screenshot: boolean;
   email: 'optional' | 'required' | 'hidden';
   kinds: FeedbackKind[];
   maxLength: number;
+  triggers: Record<FeedbackTrigger, FeedbackTriggerConfig>;
+}
+
+export const FEEDBACK_TRIGGERS: readonly FeedbackTrigger[] = ['shake', 'error', 'screenshot'];
+const TRIGGER_ACTIONS: readonly string[] = ['ask', 'form', 'off'];
+const SCREENSHOT_MODES: readonly string[] = ['attach', 'offer', 'off'];
+const KINDS: readonly string[] = ['bug', 'idea', 'question', 'praise'];
+
+/**
+ * Spec §9.1: a listed trigger is `ask` unless it says otherwise; an unlisted one (or one with an
+ * unknown action) follows the legacy boolean. Screenshots off in the manifest turn every mode off.
+ */
+function resolveTrigger(raw: unknown, legacy: boolean | undefined, screenshots: boolean): FeedbackTriggerConfig {
+  const t = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : undefined;
+  const listed = t !== undefined && (t.action === undefined || TRIGGER_ACTIONS.includes(t.action as string));
+  const action: FeedbackTriggerAction = listed ? ((t.action as FeedbackTriggerAction | undefined) ?? 'ask') : legacy === true ? 'ask' : 'off';
+  const mode = listed && SCREENSHOT_MODES.includes(t.screenshot as string) ? (t.screenshot as FeedbackScreenshotMode) : 'offer';
+  const kind = listed && KINDS.includes(t.kind as string) ? (t.kind as FeedbackKind) : undefined;
+  return {
+    action,
+    screenshot: screenshots ? mode : 'off',
+    ...(kind ? { kind } : {}),
+    userCanDisable: listed && t.userCanDisable === true,
+  };
 }
 
 /** Spec §9. */
@@ -294,14 +331,22 @@ export function resolveFeedbackConfig(
   facts: Facts = {},
 ): FeedbackConfig {
   const f = manifest?.feedback ?? {};
+  const screenshot = f.screenshot ?? true;
+  const raw = typeof f.triggers === 'object' && f.triggers !== null ? (f.triggers as Record<string, unknown>) : {};
+  const triggers = {
+    shake: resolveTrigger(raw.shake, f.shake, screenshot),
+    error: resolveTrigger(raw.error, f.onError, screenshot),
+    screenshot: resolveTrigger(raw.screenshot, undefined, screenshot),
+  };
   return {
     enabled: (f.enabled ?? true) && matches(f.when, ctx, facts, 'feedback'),
-    shake: f.shake ?? false,
-    onError: f.onError ?? false,
-    screenshot: f.screenshot ?? true,
+    shake: triggers.shake.action !== 'off',
+    onError: triggers.error.action !== 'off',
+    screenshot,
     email: f.email ?? 'optional',
     kinds: f.kinds?.length ? f.kinds : ['bug', 'idea', 'question', 'praise'],
     maxLength: f.maxLength ?? 4000,
+    triggers,
   };
 }
 

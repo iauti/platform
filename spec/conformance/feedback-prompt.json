@@ -1,158 +1,892 @@
 {
-  "$comment": "Spec §9.1: feedback prompts. `names` and `tokens` are the identifier filters for the error name and for the event id and source. Each case runs a client whose manifest has the case's `feedback` block, a clock starting at 2026-12-22T10:00:00Z, one feedback sink that accepts everything, a shake source the runner can fire, and no other context; the runner watches the prompt for the whole case. Steps: `start`; `advance` (ms); `error` (name, eventId, source: what reportError receives; `expect`: whether it raised a prompt); `shake`; `dismiss`; `submit` (message; `invalid`: true when the draft must be refused; `context`: the sent report's exact context). `prompt` after a step is the prompt then (null for none), without its time.",
+  "$comment": "Spec §9.1: feedback prompts. `names` and `tokens` are the identifier filters for the error name and for the event id and source. Each case runs a client whose manifest has the case's `feedback` block, a clock starting at 2026-12-22T10:00:00Z, one feedback sink that accepts everything, a shake source and a system-screenshot source the runner can fire, a screen capture that returns `screen.jpg` and counts its calls, empty storage, and no other context; the runner watches the prompt for the whole case. Steps: `start`; `advance` (ms); `error` (name, eventId, source: what reportError receives; `expect`: whether it raised a prompt); `shake`; `screenshot` (the user took a system screenshot); `setTrigger` (trigger, on: the user's own switch); `dismiss`; `submit` (message; `attach`: true to put the prompt's screenshot in the draft; `invalid`: true when the draft must be refused; `context`: the sent report's exact context; `attachments`: how many it carries). After a step: `prompt` is the prompt then (null for none), without its time, `screenshotMode` left out when it is `offer`, and `screenshot: true` when one is attached; `captures` is how many times the screen was captured so far; `switches` is `feedback.switches` ([{trigger, on}]).",
   "names": [
-    { "input": "TypeError", "expect": "TypeError" },
-    { "input": "URLError", "expect": "URLError" },
-    { "input": "java.io.IOException", "expect": "java.io.IOException" },
-    { "input": "$wrapped_1", "expect": "$wrapped_1" },
-    { "input": "a234567890123456789012345678901234567890123456789012345678901234", "expect": "a234567890123456789012345678901234567890123456789012345678901234" },
-    { "input": "a2345678901234567890123456789012345678901234567890123456789012345", "expect": null },
-    { "input": "Error: token sk-123", "expect": null },
-    { "input": "Some Name", "expect": null },
-    { "input": "Result<Int>", "expect": null },
-    { "input": "1Error", "expect": null },
-    { "input": "", "expect": null }
+    {
+      "input": "TypeError",
+      "expect": "TypeError"
+    },
+    {
+      "input": "URLError",
+      "expect": "URLError"
+    },
+    {
+      "input": "java.io.IOException",
+      "expect": "java.io.IOException"
+    },
+    {
+      "input": "$wrapped_1",
+      "expect": "$wrapped_1"
+    },
+    {
+      "input": "a234567890123456789012345678901234567890123456789012345678901234",
+      "expect": "a234567890123456789012345678901234567890123456789012345678901234"
+    },
+    {
+      "input": "a2345678901234567890123456789012345678901234567890123456789012345",
+      "expect": null
+    },
+    {
+      "input": "Error: token sk-123",
+      "expect": null
+    },
+    {
+      "input": "Some Name",
+      "expect": null
+    },
+    {
+      "input": "Result<Int>",
+      "expect": null
+    },
+    {
+      "input": "1Error",
+      "expect": null
+    },
+    {
+      "input": "",
+      "expect": null
+    }
   ],
   "tokens": [
-    { "input": "evt-9", "expect": "evt-9" },
-    { "input": "9f3c2a1b4d5e6f708192a3b4c5d6e7f8", "expect": "9f3c2a1b4d5e6f708192a3b4c5d6e7f8" },
-    { "input": "boundary", "expect": "boundary" },
-    { "input": "sync.v2:retry-1_a", "expect": "sync.v2:retry-1_a" },
-    { "input": "1234567890123456789012345678901234567890123456789012345678901234", "expect": "1234567890123456789012345678901234567890123456789012345678901234" },
-    { "input": "12345678901234567890123456789012345678901234567890123456789012345", "expect": null },
-    { "input": "not an id", "expect": null },
-    { "input": "anna@example.com", "expect": null },
-    { "input": "", "expect": null }
+    {
+      "input": "evt-9",
+      "expect": "evt-9"
+    },
+    {
+      "input": "9f3c2a1b4d5e6f708192a3b4c5d6e7f8",
+      "expect": "9f3c2a1b4d5e6f708192a3b4c5d6e7f8"
+    },
+    {
+      "input": "boundary",
+      "expect": "boundary"
+    },
+    {
+      "input": "sync.v2:retry-1_a",
+      "expect": "sync.v2:retry-1_a"
+    },
+    {
+      "input": "1234567890123456789012345678901234567890123456789012345678901234",
+      "expect": "1234567890123456789012345678901234567890123456789012345678901234"
+    },
+    {
+      "input": "12345678901234567890123456789012345678901234567890123456789012345",
+      "expect": null
+    },
+    {
+      "input": "not an id",
+      "expect": null
+    },
+    {
+      "input": "anna@example.com",
+      "expect": null
+    },
+    {
+      "input": "",
+      "expect": null
+    }
   ],
   "cases": [
     {
       "name": "an error raises a prompt when onError is on",
-      "feedback": { "onError": true },
+      "feedback": {
+        "onError": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "error", "name": "TypeError", "eventId": "evt-9", "expect": true, "prompt": { "trigger": "error", "errorName": "TypeError", "eventId": "evt-9" } }
+        {
+          "do": "start"
+        },
+        {
+          "do": "error",
+          "name": "TypeError",
+          "eventId": "evt-9",
+          "expect": true,
+          "prompt": {
+            "trigger": "error",
+            "action": "ask",
+            "errorName": "TypeError",
+            "eventId": "evt-9"
+          }
+        }
       ]
     },
     {
       "name": "onError off",
-      "feedback": { "shake": true },
+      "feedback": {
+        "shake": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "error", "name": "TypeError", "expect": false, "prompt": null }
+        {
+          "do": "start"
+        },
+        {
+          "do": "error",
+          "name": "TypeError",
+          "expect": false,
+          "prompt": null
+        }
       ]
     },
     {
       "name": "feedback disabled",
-      "feedback": { "enabled": false, "onError": true },
+      "feedback": {
+        "enabled": false,
+        "onError": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "error", "name": "TypeError", "expect": false, "prompt": null }
+        {
+          "do": "start"
+        },
+        {
+          "do": "error",
+          "name": "TypeError",
+          "expect": false,
+          "prompt": null
+        }
       ]
     },
     {
       "name": "not started",
-      "feedback": { "onError": true },
+      "feedback": {
+        "onError": true
+      },
       "steps": [
-        { "do": "error", "name": "TypeError", "expect": false, "prompt": null },
-        { "do": "start", "prompt": null }
+        {
+          "do": "error",
+          "name": "TypeError",
+          "expect": false,
+          "prompt": null
+        },
+        {
+          "do": "start",
+          "prompt": null
+        }
       ]
     },
     {
       "name": "one error prompt per 5 minutes by default",
-      "feedback": { "onError": true },
+      "feedback": {
+        "onError": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "error", "name": "Error", "expect": true },
-        { "do": "dismiss", "prompt": null },
-        { "do": "advance", "ms": 240000 },
-        { "do": "error", "name": "Error", "expect": false, "prompt": null },
-        { "do": "advance", "ms": 60000 },
-        { "do": "error", "name": "RangeError", "expect": true, "prompt": { "trigger": "error", "errorName": "RangeError" } }
+        {
+          "do": "start"
+        },
+        {
+          "do": "error",
+          "name": "Error",
+          "expect": true
+        },
+        {
+          "do": "dismiss",
+          "prompt": null
+        },
+        {
+          "do": "advance",
+          "ms": 240000
+        },
+        {
+          "do": "error",
+          "name": "Error",
+          "expect": false,
+          "prompt": null
+        },
+        {
+          "do": "advance",
+          "ms": 60000
+        },
+        {
+          "do": "error",
+          "name": "RangeError",
+          "expect": true,
+          "prompt": {
+            "trigger": "error",
+            "action": "ask",
+            "errorName": "RangeError"
+          }
+        }
       ]
     },
     {
       "name": "the cooldown is an option",
-      "feedback": { "onError": true },
+      "feedback": {
+        "onError": true
+      },
       "cooldownMs": 1000,
       "steps": [
-        { "do": "start" },
-        { "do": "error", "name": "Error", "expect": true },
-        { "do": "advance", "ms": 1000 },
-        { "do": "error", "name": "Error", "expect": true }
+        {
+          "do": "start"
+        },
+        {
+          "do": "error",
+          "name": "Error",
+          "expect": true
+        },
+        {
+          "do": "advance",
+          "ms": 1000
+        },
+        {
+          "do": "error",
+          "name": "Error",
+          "expect": true
+        }
       ]
     },
     {
       "name": "never keeps a message-like name, id or source",
-      "feedback": { "onError": true },
+      "feedback": {
+        "onError": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "error", "name": "Error: token sk-123 for anna@example.com", "eventId": "not an id sk-123", "source": "token sk-123", "expect": true, "prompt": { "trigger": "error" } },
-        { "do": "submit", "message": "it broke", "context": { "trigger": "error" } }
+        {
+          "do": "start"
+        },
+        {
+          "do": "error",
+          "name": "Error: token sk-123 for anna@example.com",
+          "eventId": "not an id sk-123",
+          "source": "token sk-123",
+          "expect": true,
+          "prompt": {
+            "trigger": "error",
+            "action": "ask"
+          }
+        },
+        {
+          "do": "submit",
+          "message": "it broke",
+          "context": {
+            "trigger": "error"
+          }
+        }
       ]
     },
     {
       "name": "the next report carries the prompt, then it clears",
-      "feedback": { "onError": true },
+      "feedback": {
+        "onError": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "error", "name": "TypeError", "eventId": "evt-1", "source": "boundary", "expect": true },
-        { "do": "submit", "message": "Export crashed", "context": { "trigger": "error", "error.name": "TypeError", "error.source": "boundary", "sentry.event": "evt-1" }, "prompt": null },
-        { "do": "submit", "message": "later, unrelated", "context": {} }
+        {
+          "do": "start"
+        },
+        {
+          "do": "error",
+          "name": "TypeError",
+          "eventId": "evt-1",
+          "source": "boundary",
+          "expect": true
+        },
+        {
+          "do": "submit",
+          "message": "Export crashed",
+          "context": {
+            "trigger": "error",
+            "error.name": "TypeError",
+            "error.source": "boundary",
+            "sentry.event": "evt-1"
+          },
+          "prompt": null
+        },
+        {
+          "do": "submit",
+          "message": "later, unrelated",
+          "context": {}
+        }
       ]
     },
     {
       "name": "a dismissed prompt links nothing",
-      "feedback": { "onError": true },
+      "feedback": {
+        "onError": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "error", "name": "TypeError", "eventId": "evt-1", "expect": true },
-        { "do": "dismiss", "prompt": null },
-        { "do": "submit", "message": "x", "context": {} }
+        {
+          "do": "start"
+        },
+        {
+          "do": "error",
+          "name": "TypeError",
+          "eventId": "evt-1",
+          "expect": true
+        },
+        {
+          "do": "dismiss",
+          "prompt": null
+        },
+        {
+          "do": "submit",
+          "message": "x",
+          "context": {}
+        }
       ]
     },
     {
       "name": "an invalid draft keeps the prompt",
-      "feedback": { "onError": true },
+      "feedback": {
+        "onError": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "error", "name": "Error", "expect": true },
-        { "do": "submit", "message": " ", "invalid": true, "prompt": { "trigger": "error", "errorName": "Error" } }
+        {
+          "do": "start"
+        },
+        {
+          "do": "error",
+          "name": "Error",
+          "expect": true
+        },
+        {
+          "do": "submit",
+          "message": " ",
+          "invalid": true,
+          "prompt": {
+            "trigger": "error",
+            "action": "ask",
+            "errorName": "Error"
+          }
+        }
       ]
     },
     {
       "name": "a shake raises a shake prompt when shake is on",
-      "feedback": { "shake": true },
+      "feedback": {
+        "shake": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "shake", "prompt": { "trigger": "shake" } },
-        { "do": "submit", "message": "shaken", "context": { "trigger": "shake" }, "prompt": null }
+        {
+          "do": "start"
+        },
+        {
+          "do": "shake",
+          "prompt": {
+            "trigger": "shake",
+            "action": "ask"
+          }
+        },
+        {
+          "do": "submit",
+          "message": "shaken",
+          "context": {
+            "trigger": "shake"
+          },
+          "prompt": null
+        }
       ]
     },
     {
       "name": "shake off",
       "feedback": {},
       "steps": [
-        { "do": "start" },
-        { "do": "shake", "prompt": null }
+        {
+          "do": "start"
+        },
+        {
+          "do": "shake",
+          "prompt": null
+        }
       ]
     },
     {
       "name": "an error does not replace a fresh shake prompt",
-      "feedback": { "shake": true, "onError": true },
+      "feedback": {
+        "shake": true,
+        "onError": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "shake" },
-        { "do": "error", "name": "Error", "expect": false, "prompt": { "trigger": "shake" } }
+        {
+          "do": "start"
+        },
+        {
+          "do": "shake"
+        },
+        {
+          "do": "error",
+          "name": "Error",
+          "expect": false,
+          "prompt": {
+            "trigger": "shake",
+            "action": "ask"
+          }
+        }
       ]
     },
     {
       "name": "an error replaces a shake prompt older than the cooldown",
-      "feedback": { "shake": true, "onError": true },
+      "feedback": {
+        "shake": true,
+        "onError": true
+      },
       "steps": [
-        { "do": "start" },
-        { "do": "shake" },
-        { "do": "advance", "ms": 300000 },
-        { "do": "error", "name": "Error", "expect": true, "prompt": { "trigger": "error", "errorName": "Error" } }
+        {
+          "do": "start"
+        },
+        {
+          "do": "shake"
+        },
+        {
+          "do": "advance",
+          "ms": 300000
+        },
+        {
+          "do": "error",
+          "name": "Error",
+          "expect": true,
+          "prompt": {
+            "trigger": "error",
+            "action": "ask",
+            "errorName": "Error"
+          }
+        }
+      ]
+    },
+    {
+      "name": "form opens the form directly, with the trigger's kind",
+      "feedback": {
+        "triggers": {
+          "shake": {
+            "action": "form",
+            "kind": "bug"
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start"
+        },
+        {
+          "do": "shake",
+          "prompt": {
+            "trigger": "shake",
+            "action": "form",
+            "kind": "bug"
+          },
+          "captures": 0
+        },
+        {
+          "do": "submit",
+          "message": "shaken",
+          "context": {
+            "trigger": "shake"
+          },
+          "attachments": 0,
+          "prompt": null
+        }
+      ]
+    },
+    {
+      "name": "a listed trigger wins over the legacy boolean",
+      "feedback": {
+        "shake": true,
+        "triggers": {
+          "shake": {
+            "action": "off"
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start"
+        },
+        {
+          "do": "shake",
+          "prompt": null
+        }
+      ]
+    },
+    {
+      "name": "screenshot attach captures the screen when the trigger fires",
+      "feedback": {
+        "triggers": {
+          "shake": {
+            "action": "form",
+            "screenshot": "attach"
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start",
+          "captures": 0
+        },
+        {
+          "do": "shake",
+          "prompt": {
+            "trigger": "shake",
+            "action": "form",
+            "screenshotMode": "attach",
+            "screenshot": true
+          },
+          "captures": 1
+        },
+        {
+          "do": "submit",
+          "message": "see the screen",
+          "attach": true,
+          "context": {
+            "trigger": "shake"
+          },
+          "attachments": 1,
+          "captures": 1
+        }
+      ]
+    },
+    {
+      "name": "the user removes the pre-attached screenshot",
+      "feedback": {
+        "triggers": {
+          "shake": {
+            "action": "ask",
+            "screenshot": "attach"
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start"
+        },
+        {
+          "do": "shake",
+          "prompt": {
+            "trigger": "shake",
+            "action": "ask",
+            "screenshotMode": "attach",
+            "screenshot": true
+          },
+          "captures": 1
+        },
+        {
+          "do": "submit",
+          "message": "no picture",
+          "context": {
+            "trigger": "shake"
+          },
+          "attachments": 0
+        }
+      ]
+    },
+    {
+      "name": "screenshot offer captures nothing at trigger time",
+      "feedback": {
+        "triggers": {
+          "shake": {
+            "action": "form",
+            "screenshot": "offer"
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start"
+        },
+        {
+          "do": "shake",
+          "prompt": {
+            "trigger": "shake",
+            "action": "form"
+          },
+          "captures": 0
+        }
+      ]
+    },
+    {
+      "name": "screenshots off in the manifest beat attach",
+      "feedback": {
+        "screenshot": false,
+        "triggers": {
+          "shake": {
+            "action": "form",
+            "screenshot": "attach"
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start"
+        },
+        {
+          "do": "shake",
+          "prompt": {
+            "trigger": "shake",
+            "action": "form",
+            "screenshotMode": "off"
+          },
+          "captures": 0
+        }
+      ]
+    },
+    {
+      "name": "a system screenshot raises a screenshot prompt",
+      "feedback": {
+        "triggers": {
+          "screenshot": {
+            "action": "form",
+            "screenshot": "attach",
+            "kind": "bug"
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start"
+        },
+        {
+          "do": "shake",
+          "prompt": null
+        },
+        {
+          "do": "screenshot",
+          "prompt": {
+            "trigger": "screenshot",
+            "action": "form",
+            "kind": "bug",
+            "screenshotMode": "attach",
+            "screenshot": true
+          },
+          "captures": 1
+        },
+        {
+          "do": "submit",
+          "message": "this screen",
+          "attach": true,
+          "context": {
+            "trigger": "screenshot"
+          },
+          "attachments": 1
+        }
+      ]
+    },
+    {
+      "name": "the screenshot trigger is off by default",
+      "feedback": {
+        "shake": true
+      },
+      "steps": [
+        {
+          "do": "start"
+        },
+        {
+          "do": "screenshot",
+          "prompt": null,
+          "captures": 0
+        }
+      ]
+    },
+    {
+      "name": "an error can open the form with the screen attached",
+      "feedback": {
+        "triggers": {
+          "error": {
+            "action": "form",
+            "screenshot": "attach",
+            "kind": "bug"
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start"
+        },
+        {
+          "do": "error",
+          "name": "TypeError",
+          "eventId": "evt-2",
+          "expect": true,
+          "prompt": {
+            "trigger": "error",
+            "action": "form",
+            "kind": "bug",
+            "screenshotMode": "attach",
+            "screenshot": true,
+            "errorName": "TypeError",
+            "eventId": "evt-2"
+          },
+          "captures": 1
+        }
+      ]
+    },
+    {
+      "name": "the user switches a trigger off and on again",
+      "feedback": {
+        "triggers": {
+          "shake": {
+            "action": "form",
+            "userCanDisable": true
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start",
+          "switches": [
+            {
+              "trigger": "shake",
+              "on": true
+            }
+          ]
+        },
+        {
+          "do": "setTrigger",
+          "trigger": "shake",
+          "on": false,
+          "switches": [
+            {
+              "trigger": "shake",
+              "on": false
+            }
+          ]
+        },
+        {
+          "do": "shake",
+          "prompt": null
+        },
+        {
+          "do": "setTrigger",
+          "trigger": "shake",
+          "on": true,
+          "switches": [
+            {
+              "trigger": "shake",
+              "on": true
+            }
+          ]
+        },
+        {
+          "do": "shake",
+          "prompt": {
+            "trigger": "shake",
+            "action": "form"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the user's switch is ignored unless userCanDisable",
+      "feedback": {
+        "shake": true
+      },
+      "steps": [
+        {
+          "do": "start",
+          "switches": []
+        },
+        {
+          "do": "setTrigger",
+          "trigger": "shake",
+          "on": false,
+          "switches": []
+        },
+        {
+          "do": "shake",
+          "prompt": {
+            "trigger": "shake",
+            "action": "ask"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the manifest's off beats the user's on",
+      "feedback": {
+        "triggers": {
+          "shake": {
+            "action": "off",
+            "userCanDisable": true
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start",
+          "switches": []
+        },
+        {
+          "do": "setTrigger",
+          "trigger": "shake",
+          "on": true,
+          "switches": []
+        },
+        {
+          "do": "shake",
+          "prompt": null
+        }
+      ]
+    },
+    {
+      "name": "the user switches error prompts off",
+      "feedback": {
+        "triggers": {
+          "error": {
+            "action": "ask",
+            "userCanDisable": true
+          },
+          "shake": {
+            "action": "ask",
+            "userCanDisable": true
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start",
+          "switches": [
+            {
+              "trigger": "shake",
+              "on": true
+            },
+            {
+              "trigger": "error",
+              "on": true
+            }
+          ]
+        },
+        {
+          "do": "setTrigger",
+          "trigger": "error",
+          "on": false,
+          "switches": [
+            {
+              "trigger": "shake",
+              "on": true
+            },
+            {
+              "trigger": "error",
+              "on": false
+            }
+          ]
+        },
+        {
+          "do": "error",
+          "name": "TypeError",
+          "expect": false,
+          "prompt": null
+        },
+        {
+          "do": "shake",
+          "prompt": {
+            "trigger": "shake",
+            "action": "ask"
+          }
+        }
+      ]
+    },
+    {
+      "name": "feedback off shows no switches",
+      "feedback": {
+        "enabled": false,
+        "triggers": {
+          "shake": {
+            "userCanDisable": true
+          }
+        }
+      },
+      "steps": [
+        {
+          "do": "start",
+          "switches": []
+        },
+        {
+          "do": "shake",
+          "prompt": null
+        }
       ]
     }
   ]

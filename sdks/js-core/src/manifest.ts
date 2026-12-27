@@ -85,12 +85,31 @@ export interface Notice {
   format?: TextFormat;
 }
 export type FeedbackKind = 'bug' | 'idea' | 'question' | 'praise';
+/** What raises a feedback prompt (spec §9.1). */
+export type FeedbackTrigger = 'shake' | 'error' | 'screenshot';
+/** `ask`: raise a prompt the app asks about first; `form`: open the form straight away; `off`. */
+export type FeedbackTriggerAction = 'ask' | 'form' | 'off';
+/** `attach`: capture the screen when the trigger fires and pre-attach it; `offer`: the form offers one; `off`. */
+export type FeedbackScreenshotMode = 'attach' | 'offer' | 'off';
+export interface FeedbackTriggerSettings {
+  /** Default `ask` when the trigger is listed. */
+  action?: FeedbackTriggerAction;
+  /** Default `offer`. */
+  screenshot?: FeedbackScreenshotMode;
+  /** The kind the form starts on. */
+  kind?: FeedbackKind;
+  /** The user may switch this trigger off on their device (`feedback.setTriggerEnabled`). Default false. */
+  userCanDisable?: boolean;
+}
 export interface FeedbackSettings {
   enabled?: boolean;
   when?: Condition;
+  /** Legacy: `true` is `triggers.shake = { action: 'ask' }`. */
   shake?: boolean;
-  /** Offer the feedback form after an error (`feedback.reportError`). Default false. */
+  /** Legacy: `true` is `triggers.error = { action: 'ask' }` (`feedback.reportError`). */
   onError?: boolean;
+  /** Per trigger; wins over `shake` / `onError`. */
+  triggers?: Partial<Record<FeedbackTrigger, FeedbackTriggerSettings>>;
   screenshot?: boolean;
   email?: 'optional' | 'required' | 'hidden';
   kinds?: FeedbackKind[];

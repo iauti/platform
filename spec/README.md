@@ -50,7 +50,8 @@ bundle. Reading it sends nothing about the user.
       "style": "banner", "dismissible": true,
       "text": { "en": { "title": "Sync is paused tonight", "body": "Back by 8:00." } } }
   ],
-  "feedback": { "enabled": true, "shake": true, "screenshot": true, "email": "optional" },
+  "feedback": { "enabled": true, "screenshot": true, "email": "optional",
+                "triggers": { "shake": { "action": "form", "screenshot": "attach", "userCanDisable": true } } },
   "review": {
     "cooldownDays": 120, "maxPerYear": 3,
     "moments": [{ "id": "export_done", "minSessions": 3, "minDaysSinceInstall": 2 }]
@@ -210,25 +211,52 @@ the user **did**, never by what they said they feel.
 ## 9. Feedback config
 
 `feedback.enabled` (default `true`) and `feedback.when` (optional condition) decide whether the
-feedback entry points show. `shake` (default `false`), `onError` (default `false`: after an error
-the app may offer the feedback form, at most once per cooldown, with the error's type and event id
-linked, never its message), `screenshot` (default `true`),
-`email` (`optional` | `required` | `hidden`, default `optional`), `kinds` (default
-`["bug","idea","question","praise"]`), `maxLength` (default 4000).
+feedback entry points show. `triggers` (below; legacy `shake` and `onError`, default `false`),
+`screenshot` (default `true`), `email` (`optional` | `required` | `hidden`, default `optional`),
+`kinds` (default `["bug","idea","question","praise"]`), `maxLength` (default 4000).
 
 ### 9.1 Feedback prompts
 
-A **prompt** is a moment to offer the feedback form: `trigger` `shake` or `error`, the time it was
-raised, and for errors an `errorName`, an `eventId` (the error tracker's) and a `source`. There is
-at most one; the SDK exposes it as observable state and the app shows its own question ("Something
-went wrong. Tell us what happened?") or opens the form. Checked by `conformance/feedback-prompt.json`.
+A **prompt** is a moment to offer the feedback form: its `trigger` (`shake`, `error` or
+`screenshot`), its `action` (`ask` or `form`), the time it was raised, the trigger's `kind` (when
+set), its `screenshotMode` and, for `attach`, the `screenshot` captured when it fired; for errors
+an `errorName`, an `eventId` (the error tracker's) and a `source`. There is at most one; the SDK
+exposes it as observable state. For `ask` the app shows its own question ("Something went wrong.
+Tell us what happened?") and opens the form on yes; for `form` it opens the form straight away.
+Checked by `conformance/feedback-prompt.json`.
 
-- **Shake**: while the app watches the prompt and the resolved config has `enabled` and `shake`, a
-  shake raises a `shake` prompt. The motion sensor stays off otherwise.
+**Triggers.** `feedback.triggers` maps each trigger to
+`{ action?, screenshot?, kind?, userCanDisable? }`, resolved per trigger (checked by
+`conformance/feedback.json`):
+
+- `action`: `ask` (default for a listed trigger), `form` or `off`. A trigger that is not listed, or
+  whose `action` is unknown, follows its legacy boolean: `shake: true` is `{ "action": "ask" }` for
+  `shake`, `onError: true` the same for `error`; `screenshot` has no boolean and is `off`. The
+  resolved config keeps `shake` and `onError` as "that trigger's action is not `off`".
+- `screenshot`: `attach` (capture the screen when the trigger fires, before anything covers it, and
+  pre-attach it), `offer` (default: the form offers a screenshot as before) or `off`. Unknown values
+  read as `offer`; `feedback.screenshot: false` makes every trigger `off`.
+- `kind`: the kind the form starts on; unknown kinds are dropped.
+- `userCanDisable` (default `false`): the user may switch this trigger off on their device.
+
+**The user's switch.** `setTriggerEnabled(trigger, on)` keeps the user's choice in the SDK's
+storage (key `feedback.triggersOff`, the list of triggers switched off). It applies only to a
+trigger with `userCanDisable`; the manifest's `off` always wins over the user's `on`. A trigger
+**fires** when feedback is enabled, its action is not `off`, and the user has not switched it off.
+`switches` lists, in the order `shake`, `error`, `screenshot`, `{ trigger, on }` for every trigger
+whose action is not `off` and that has `userCanDisable`, while feedback is enabled: what a form
+shows as "Shake to report a problem".
+
+- **Shake**: while the app watches the prompt and the shake trigger fires, a shake raises a `shake`
+  prompt. The motion sensor stays off otherwise.
+- **Screenshot**: the same for a system screenshot (iOS `userDidTakeScreenshotNotification`,
+  Android 14+ `Activity.ScreenCaptureCallback`). Where the platform cannot tell, it never fires.
 - **Error**: `reportError(error, eventId?, source?)` raises an `error` prompt only when the client
-  has started, the config has `enabled` and `onError`, no error prompt was raised within the
-  cooldown (default 5 minutes), and the current prompt, if any, is older than the cooldown (a fresh
-  shake prompt the user may be answering stays). It returns whether it raised one.
+  has started, the error trigger fires, no error prompt was raised within the cooldown (default 5
+  minutes), and the current prompt, if any, is older than the cooldown (a fresh shake prompt the
+  user may be answering stays). It returns whether it raised one.
+- **Screenshots stay on the device until Send.** A pre-attached screenshot is only offered: the
+  form shows it with a way to remove it, and it is sent only when it is in the draft the user sends.
 - **Privacy**: the error's message and stack are never kept. `errorName` is kept only when it looks
   like an identifier (`^[A-Za-z_$][\w$.]{0,63}$`), `eventId` and `source` only when they look like
   tokens (`^[\w.:-]{1,64}$`); anything else is dropped, never truncated.

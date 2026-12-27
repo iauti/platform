@@ -5,6 +5,8 @@ import type {
   FeedbackApi,
   FeedbackConfig,
   FeedbackPrompt,
+  FeedbackTrigger,
+  FeedbackTriggerSwitch,
   Notice,
   NoticesApi,
   Store,
@@ -75,13 +77,27 @@ export function useFeedbackPrompt(): FeedbackPrompt | null {
   return useStore(need(usePlatform(), 'feedback').prompt$);
 }
 
+/**
+ * The user's own trigger switches ("Shake to report a bug") for your feedback form: one per trigger
+ * the manifest turns on with `userCanDisable`. `set` keeps the choice on the device.
+ */
+export function useFeedbackSwitches(): {
+  switches: FeedbackTriggerSwitch[];
+  set(trigger: FeedbackTrigger, on: boolean): Promise<void>;
+} {
+  const feedback = need(usePlatform(), 'feedback');
+  return { switches: useStore(feedback.switches$), set: feedback.setTriggerEnabled };
+}
+
 /** Prompts already handed to an `open` callback, so a remount does not open the form twice. */
 const opened = new WeakSet<FeedbackPrompt>();
 
 /**
- * Calls `open(prompt)` once for each shake or error prompt (manifest `feedback.shake` /
- * `feedback.onError`). Show "Something went wrong. Tell us what happened?" for `trigger: 'error'`
- * and open your form; call `ops.feedback.dismissPrompt()` when the user says no or closes it.
+ * Calls `open(prompt)` once for each shake, screenshot or error prompt (manifest
+ * `feedback.triggers`). For `action: 'ask'` show your question first ("Something went wrong. Tell
+ * us what happened?" for `trigger: 'error'`); for `action: 'form'` open the form straight away,
+ * starting on `prompt.kind` and with `prompt.screenshot` pre-attached (removable). Call
+ * `ops.feedback.dismissPrompt()` when the user says no or closes it.
  * Use it instead of `useShakeToReport`, not with it, or a shake opens the form twice.
  */
 export function useFeedbackTrigger(open: (prompt: FeedbackPrompt) => void) {

@@ -1,6 +1,6 @@
 /** The plugin API: ports a plugin can fill, facts it can add, hooks it can listen on. */
 import type { UpdateResult, ReviewReason } from './evaluate';
-import type { FeedbackKind, Facts, Manifest, Notice } from './manifest';
+import type { FeedbackKind, FeedbackTrigger, Facts, Manifest, Notice } from './manifest';
 
 /** Bumped only on a breaking change to anything in this file. */
 export const PLUGIN_API_VERSION = 1;
@@ -42,6 +42,11 @@ export interface PlatformPort {
   openUrl?(url: string): Promise<void>;
   captureScreen?(): Promise<Attachment | null>;
   onShake?(listener: () => void): () => void;
+  /**
+   * Calls back when the user takes a system screenshot (iOS; Android 14+). Returns an unsubscribe.
+   * Leave it out where the platform cannot tell: the `screenshot` trigger then never fires.
+   */
+  onScreenshot?(listener: () => void): () => void;
 }
 
 /** Where the manifest comes from: a URL, Firebase Remote Config, a Supabase bucket… */
@@ -210,8 +215,16 @@ export interface Hooks {
   onConfig(e: { manifest: Manifest | null; source: 'remote' | 'cache' | 'none' }): void;
   onUpdateOutcome(result: UpdateResult): void;
   onNotice(notice: Pick<Notice, 'id' | 'style'>): void;
-  /** The feedback module raised a prompt (`feedback.prompt$`): after a shake or an error. */
-  onFeedbackPrompt(e: { trigger: 'shake' | 'error'; errorName?: string; eventId?: string; source?: string }): void;
+  /** The feedback module raised a prompt (`feedback.prompt$`): after a shake, an error or a screenshot. */
+  onFeedbackPrompt(e: {
+    trigger: FeedbackTrigger;
+    action: 'ask' | 'form';
+    errorName?: string;
+    eventId?: string;
+    source?: string;
+    /** A screenshot was captured and pre-attached (never the image itself). */
+    screenshot?: boolean;
+  }): void;
   onReportQueued(e: { id: string; kind: FeedbackKind }): void;
   onReportSent(e: { id: string; sink: string; primary: boolean }): void;
   onReportFailed(e: { id: string; sink: string; willRetry: boolean; error: unknown }): void;

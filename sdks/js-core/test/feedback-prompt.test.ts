@@ -75,11 +75,13 @@ describe('feedback.reportError', () => {
     expect(ops.feedback.reportError(new TypeError('cannot read x of undefined'), { eventId: 'evt-9' })).toBe(true);
     expect(ops.feedback.prompt$.get()).toEqual<FeedbackPrompt>({
       trigger: 'error',
+      action: 'ask',
+      screenshotMode: 'offer',
       at: Date.parse('2026-12-22T10:00:00Z'),
       eventId: 'evt-9',
       errorName: 'TypeError',
     });
-    expect(prompts).toEqual([{ trigger: 'error', errorName: 'TypeError', eventId: 'evt-9' }]);
+    expect(prompts).toEqual([{ trigger: 'error', action: 'ask', errorName: 'TypeError', eventId: 'evt-9' }]);
   });
 
   it('does nothing when onError is off or feedback is off', async () => {
@@ -126,7 +128,7 @@ describe('feedback.reportError', () => {
     const e = new Error(secret);
     e.name = 'Error: ' + secret;
     expect(ops.feedback.reportError(e, { eventId: 'not an id ' + secret, source: secret })).toBe(true);
-    expect(ops.feedback.prompt$.get()).toEqual({ trigger: 'error', at: expect.any(Number) });
+    expect(ops.feedback.prompt$.get()).toEqual({ trigger: 'error', action: 'ask', screenshotMode: 'offer', at: expect.any(Number) });
     expect((await ops.feedback.submit({ message: 'it broke' })).status).toBe('sent');
     expect(JSON.stringify(sink.reports)).not.toContain('sk-123');
     expect(JSON.stringify(sink.reports)).not.toContain('anna@');
@@ -211,8 +213,8 @@ describe('feedback.prompt$ and shake', () => {
     const off = ops.feedback.prompt$.subscribe((p) => seen.push(p));
     expect(shakes.size).toBe(1);
     for (const l of shakes) l();
-    expect(seen).toEqual([{ trigger: 'shake', at: expect.any(Number) }]);
-    expect(prompts).toEqual([{ trigger: 'shake' }]);
+    expect(seen).toEqual([{ trigger: 'shake', action: 'ask', screenshotMode: 'offer', at: expect.any(Number) }]);
+    expect(prompts).toEqual([{ trigger: 'shake', action: 'ask' }]);
     await ops.feedback.submit({ message: 'shaken' });
     expect(sink.reports[0]?.context).toEqual({ trigger: 'shake' });
     off();
@@ -239,5 +241,85 @@ describe('feedback.prompt$ and shake', () => {
     expect(ops.feedback.reportError(new Error('x'))).toBe(false);
     expect(ops.feedback.prompt$.get()?.trigger).toBe('shake');
     off();
+  });
+});
+
+describe('feedback triggers', () => {
+  function device(storage = new Map<string, string>()) {
+    const screenshots = new Set<() => void>();
+    let captures = 0;
+    const plugin = definePlugin({
+      name: 'device',
+      provides: {
+        platform: {
+          info: () => INFO,
+          storage: { get: (k: string) => storage.get(k) ?? null, set: (k: string, v: string) => void storage.set(k, v), remove: (k: string) => void storage.delete(k) },
+          onScreenshot: (l) => {
+            screenshots.add(l);
+            return () => screenshots.delete(l);
+          },
+          captureScreen: async () => {
+            captures += 1;
+            return { filename: 'screen.jpg', contentType: 'image/jpeg', data: 'AAAA' };
+          },
+        },
+      },
+    });
+    return { plugin, storage, screenshots, captures: () => captures };
+  }
+  const manifest = (triggers: Manifest['feedback']): Manifest => ({ schemaVersion: 1, feedback: triggers });
+
+  it("keeps the user's switch on the device across launches", async () => {
+    const d = device();
+    const m = manifest({ triggers: { shake: { action: 'form', userCanDisable: true } } });
+    const first = createPlatform({ app: 't', onError: () => {} }).use(d.plugin).use(memorySink()).use(bundledConfig(m)).with(feedback());
+    await first.start();
+    expect(first.feedback.triggerEnabled('shake')).toBe(true);
+    await first.feedback.setTriggerEnabled('shake', false);
+    expect(first.feedback.triggerEnabled('shake')).toBe(false);
+    const again = createPlatform({ app: 't', onError: () => {} }).use(device(d.storage).plugin).use(memorySink()).use(bundledConfig(m)).with(feedback());
+    await again.start();
+    expect(again.feedback.triggerEnabled('shake')).toBe(false);
+    expect(again.feedback.switches$.get()).toEqual([{ trigger: 'shake', on: false }]);
+    expect(await again.feedback.trigger('shake')).toBe(false);
+  });
+
+  it('listens for system screenshots only while the prompt is watched and the trigger is on', async () => {
+    const d = device();
+    const ops = createPlatform({ app: 't', onError: () => {} })
+      .use(d.plugin)
+      .use(memorySink())
+      .use(bundledConfig(manifest({ triggers: { screenshot: { action: 'ask', userCanDisable: true } } })))
+      .with(feedback());
+    await ops.start();
+    expect(d.screenshots.size).toBe(0);
+    const off = ops.feedback.prompt$.subscribe(() => {});
+    expect(d.screenshots.size).toBe(1);
+    await ops.feedback.setTriggerEnabled('screenshot', false);
+    expect(d.screenshots.size).toBe(0);
+    await ops.feedback.setTriggerEnabled('screenshot', true);
+    expect(d.screenshots.size).toBe(1);
+    off();
+    expect(d.screenshots.size).toBe(0);
+  });
+
+  it('trigger() raises the prompt an app detected itself, capturing first for attach', async () => {
+    const d = device();
+    const ops = createPlatform({ app: 't', onError: () => {} })
+      .use(d.plugin)
+      .use(memorySink())
+      .use(bundledConfig(manifest({ triggers: { shake: { action: 'form', screenshot: 'attach', kind: 'bug' } } })))
+      .with(feedback());
+    await ops.start();
+    expect(await ops.feedback.trigger('screenshot')).toBe(false);
+    expect(await ops.feedback.trigger('shake')).toBe(true);
+    expect(d.captures()).toBe(1);
+    expect(ops.feedback.prompt$.get()).toMatchObject({
+      trigger: 'shake',
+      action: 'form',
+      kind: 'bug',
+      screenshotMode: 'attach',
+      screenshot: { filename: 'screen.jpg' },
+    });
   });
 });

@@ -142,13 +142,36 @@ dump("review.json", {"cases": [
     {"name": "old prompts fall out of the year", "manifest": R, "context": ctx("1.2.0"), "moment": "export_done", "history": H(prompts=[{"at": "2025-03-01T00:00:00Z", "version": "1.0.0"}, {"at": "2026-07-01T00:00:00Z", "version": "1.1.0"}]), "expect": {"show": True, "reason": "ok"}},
 ]})
 
+# Spec §9 / §9.1: triggers resolved from the legacy booleans and `triggers`.
+def T(action="off", screenshot="offer", kind=None, user=False):
+    t = {"action": action, "screenshot": screenshot, "userCanDisable": user}
+    if kind: t["kind"] = kind
+    return t
+OFF3 = {"shake": T(), "error": T(), "screenshot": T()}
+FB = lambda f: {"schemaVersion": 1, "feedback": f}
 dump("feedback.json", {"cases": [
-    {"name": "defaults", "manifest": BASE, "context": ctx("1.0.0"), "expect": {"enabled": True, "shake": False, "screenshot": True, "email": "optional", "kinds": ["bug", "idea", "question", "praise"], "maxLength": 4000}},
-    {"name": "no manifest", "manifest": None, "context": ctx("1.0.0"), "expect": {"enabled": True, "shake": False, "screenshot": True, "email": "optional", "kinds": ["bug", "idea", "question", "praise"], "maxLength": 4000}},
-    {"name": "configured", "manifest": {"schemaVersion": 1, "feedback": {"shake": True, "email": "hidden", "kinds": ["bug"], "maxLength": 500}}, "context": ctx("1.0.0"), "expect": {"enabled": True, "shake": True, "screenshot": True, "email": "hidden", "kinds": ["bug"], "maxLength": 500}},
-    {"name": "off by condition", "manifest": {"schemaVersion": 1, "feedback": {"when": {"platform": "android"}}}, "context": ctx("1.0.0"), "expect": {"enabled": False}},
-    {"name": "off", "manifest": {"schemaVersion": 1, "feedback": {"enabled": False}}, "context": ctx("1.0.0"), "expect": {"enabled": False}},
-    {"name": "malformed condition hides feedback", "manifest": {"schemaVersion": 1, "feedback": {"when": {"platform": 5}}}, "context": ctx("1.0.0"), "expect": {"enabled": False}},
+    {"name": "defaults", "manifest": BASE, "context": ctx("1.0.0"), "expect": {"enabled": True, "shake": False, "onError": False, "screenshot": True, "email": "optional", "kinds": ["bug", "idea", "question", "praise"], "maxLength": 4000, "triggers": OFF3}},
+    {"name": "no manifest", "manifest": None, "context": ctx("1.0.0"), "expect": {"enabled": True, "shake": False, "onError": False, "screenshot": True, "email": "optional", "kinds": ["bug", "idea", "question", "praise"], "maxLength": 4000, "triggers": OFF3}},
+    {"name": "configured", "manifest": FB({"shake": True, "onError": True, "email": "hidden", "kinds": ["bug"], "maxLength": 500}), "context": ctx("1.0.0"), "expect": {"enabled": True, "shake": True, "onError": True, "screenshot": True, "email": "hidden", "kinds": ["bug"], "maxLength": 500}},
+    {"name": "off by condition", "manifest": FB({"when": {"platform": "android"}}), "context": ctx("1.0.0"), "expect": {"enabled": False}},
+    {"name": "off", "manifest": FB({"enabled": False}), "context": ctx("1.0.0"), "expect": {"enabled": False}},
+    {"name": "malformed condition hides feedback", "manifest": FB({"when": {"platform": 5}}), "context": ctx("1.0.0"), "expect": {"enabled": False}},
+    {"name": "legacy booleans ask", "manifest": FB({"shake": True, "onError": True}), "context": ctx("1.0.0"),
+     "expect": {"shake": True, "onError": True, "triggers": {"shake": T("ask"), "error": T("ask"), "screenshot": T()}}},
+    {"name": "a listed trigger wins over its boolean", "manifest": FB({"shake": True, "onError": False, "triggers": {
+        "shake": {"action": "off"}, "error": {}, "screenshot": {"action": "form", "screenshot": "attach", "kind": "bug", "userCanDisable": True}}}),
+     "context": ctx("1.0.0"),
+     "expect": {"shake": False, "onError": True, "triggers": {"shake": T("off"), "error": T("ask"), "screenshot": T("form", "attach", "bug", True)}}},
+    {"name": "every field of a trigger", "manifest": FB({"triggers": {"shake": {"action": "form", "screenshot": "off", "kind": "idea", "userCanDisable": True}}}),
+     "context": ctx("1.0.0"),
+     "expect": {"shake": True, "onError": False, "triggers": {"shake": T("form", "off", "idea", True), "error": T(), "screenshot": T()}}},
+    {"name": "an unknown action falls back to the boolean, unknown fields to defaults", "manifest": FB({"shake": True, "triggers": {
+        "shake": {"action": "popup", "kind": "bug"}, "error": "form", "screenshot": {"action": "ask", "screenshot": "always", "kind": "rant", "userCanDisable": "yes"}}}),
+     "context": ctx("1.0.0"),
+     "expect": {"shake": True, "onError": False, "triggers": {"shake": T("ask"), "error": T(), "screenshot": T("ask")}}},
+    {"name": "screenshots off turn every screenshot mode off", "manifest": FB({"screenshot": False, "triggers": {"shake": {"screenshot": "attach"}, "error": {"screenshot": "offer"}}}),
+     "context": ctx("1.0.0"),
+     "expect": {"screenshot": False, "triggers": {"shake": T("ask", "off"), "error": T("ask", "off"), "screenshot": T("off", "off")}}},
 ]})
 
 T = {"en": {"title": "Update"}, "de": {"title": "Aktualisieren"}, "pt-BR": {"title": "Atualizar"}}

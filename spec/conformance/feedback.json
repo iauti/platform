@@ -46,7 +46,24 @@
           "question",
           "praise"
         ],
-        "maxLength": 4000
+        "maxLength": 4000,
+        "triggers": {
+          "shake": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "error": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "screenshot": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          }
+        }
       }
     },
     {
@@ -69,7 +86,24 @@
           "question",
           "praise"
         ],
-        "maxLength": 4000
+        "maxLength": 4000,
+        "triggers": {
+          "shake": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "error": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "screenshot": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          }
+        }
       }
     },
     {
@@ -156,6 +190,224 @@
       },
       "expect": {
         "enabled": false
+      }
+    },
+    {
+      "name": "legacy booleans ask",
+      "manifest": {
+        "schemaVersion": 1,
+        "feedback": {
+          "shake": true,
+          "onError": true
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "shake": true,
+        "onError": true,
+        "triggers": {
+          "shake": {
+            "action": "ask",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "error": {
+            "action": "ask",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "screenshot": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          }
+        }
+      }
+    },
+    {
+      "name": "a listed trigger wins over its boolean",
+      "manifest": {
+        "schemaVersion": 1,
+        "feedback": {
+          "shake": true,
+          "onError": false,
+          "triggers": {
+            "shake": {
+              "action": "off"
+            },
+            "error": {},
+            "screenshot": {
+              "action": "form",
+              "screenshot": "attach",
+              "kind": "bug",
+              "userCanDisable": true
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "shake": false,
+        "onError": true,
+        "triggers": {
+          "shake": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "error": {
+            "action": "ask",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "screenshot": {
+            "action": "form",
+            "screenshot": "attach",
+            "userCanDisable": true,
+            "kind": "bug"
+          }
+        }
+      }
+    },
+    {
+      "name": "every field of a trigger",
+      "manifest": {
+        "schemaVersion": 1,
+        "feedback": {
+          "triggers": {
+            "shake": {
+              "action": "form",
+              "screenshot": "off",
+              "kind": "idea",
+              "userCanDisable": true
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "shake": true,
+        "onError": false,
+        "triggers": {
+          "shake": {
+            "action": "form",
+            "screenshot": "off",
+            "userCanDisable": true,
+            "kind": "idea"
+          },
+          "error": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "screenshot": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown action falls back to the boolean, unknown fields to defaults",
+      "manifest": {
+        "schemaVersion": 1,
+        "feedback": {
+          "shake": true,
+          "triggers": {
+            "shake": {
+              "action": "popup",
+              "kind": "bug"
+            },
+            "error": "form",
+            "screenshot": {
+              "action": "ask",
+              "screenshot": "always",
+              "kind": "rant",
+              "userCanDisable": "yes"
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "shake": true,
+        "onError": false,
+        "triggers": {
+          "shake": {
+            "action": "ask",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "error": {
+            "action": "off",
+            "screenshot": "offer",
+            "userCanDisable": false
+          },
+          "screenshot": {
+            "action": "ask",
+            "screenshot": "offer",
+            "userCanDisable": false
+          }
+        }
+      }
+    },
+    {
+      "name": "screenshots off turn every screenshot mode off",
+      "manifest": {
+        "schemaVersion": 1,
+        "feedback": {
+          "screenshot": false,
+          "triggers": {
+            "shake": {
+              "screenshot": "attach"
+            },
+            "error": {
+              "screenshot": "offer"
+            }
+          }
+        }
+      },
+      "context": {
+        "platform": "ios",
+        "version": "1.0.0",
+        "now": "2026-12-22T10:00:00Z"
+      },
+      "expect": {
+        "screenshot": false,
+        "triggers": {
+          "shake": {
+            "action": "ask",
+            "screenshot": "off",
+            "userCanDisable": false
+          },
+          "error": {
+            "action": "ask",
+            "screenshot": "off",
+            "userCanDisable": false
+          },
+          "screenshot": {
+            "action": "off",
+            "screenshot": "off",
+            "userCanDisable": false
+          }
+        }
       }
     }
   ]

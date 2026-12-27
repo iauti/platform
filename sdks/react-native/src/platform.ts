@@ -84,6 +84,14 @@ function loadSensors(): unknown {
     return undefined;
   }
 }
+function loadScreenCapture(): unknown {
+  if (!expoLinked('ExpoScreenCapture')) return undefined;
+  try {
+    return require('expo-screen-capture');
+  } catch {
+    return undefined;
+  }
+}
 function loadMmkv(): unknown {
   try {
     return require('react-native-mmkv');
@@ -146,6 +154,11 @@ export interface ExpoSensorsModule {
   };
 }
 
+export interface ExpoScreenCaptureModule {
+  /** iOS, and Android 14+ (DETECT_SCREEN_CAPTURE, added by the module's config plugin). */
+  addScreenshotListener(listener: () => void): { remove(): void };
+}
+
 /**
  * The optional native modules, passed in rather than looked up:
  * `modules: { application: Application, constants: Constants }` after
@@ -158,6 +171,8 @@ export interface ReactNativeModules {
   localization?: ExpoLocalizationModule | null;
   viewShot?: ViewShotModule | null;
   sensors?: ExpoSensorsModule | null;
+  /** System screenshots for the `screenshot` feedback trigger (expo-screen-capture). */
+  screenCapture?: ExpoScreenCaptureModule | null;
 }
 
 export interface ReactNativePlatformOptions {
@@ -354,7 +369,23 @@ function shakeListener(threshold: number, modules: ReactNativeModules) {
   };
 }
 
-/** Device info, storage, links, screenshots (react-native-view-shot) and shake (expo-sensors). */
+function screenshotListener(modules: ReactNativeModules) {
+  return (listener: () => void) => {
+    const module = unwrap<ExpoScreenCaptureModule>(pick(modules.screenCapture, loadScreenCapture), 'addScreenshotListener');
+    if (!module?.addScreenshotListener) return () => {};
+    try {
+      const sub = module.addScreenshotListener(listener);
+      return () => sub.remove();
+    } catch {
+      return () => {};
+    }
+  };
+}
+
+/**
+ * Device info, storage, links, screen captures (react-native-view-shot), shake (expo-sensors) and
+ * system screenshots (expo-screen-capture, for the `screenshot` feedback trigger).
+ */
 export function reactNativePlatform(options: ReactNativePlatformOptions = {}): Plugin {
   const storage = options.storage ?? defaultStorage();
   const modules = options.modules ?? {};
@@ -372,6 +403,7 @@ export function reactNativePlatform(options: ReactNativePlatformOptions = {}): P
         openUrl: async (url) => void (await Linking.openURL(url)),
         captureScreen: screenCapture(modules),
         onShake: shakeListener(options.shakeThreshold ?? 2.6, modules),
+        onScreenshot: screenshotListener(modules),
       },
     },
   });

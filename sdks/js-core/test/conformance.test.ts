@@ -161,7 +161,11 @@ describe('feedback prompt', () => {
     let clock = Date.parse('2026-12-22T10:00:00Z');
     const sink = memorySink();
     const shakes = new Set<() => void>();
+    const screenshots = new Set<() => void>();
     const store = new Map<string, string>();
+    let captures = 0;
+    // Lets an `attach` capture (async) finish before the step is checked.
+    const settle = () => new Promise((r) => setTimeout(r, 0));
     const ops = createPlatform({ app: 'test', onError: () => {}, now: () => clock })
       .use(
         definePlugin({
@@ -173,6 +177,14 @@ describe('feedback prompt', () => {
               onShake: (l) => {
                 shakes.add(l);
                 return () => shakes.delete(l);
+              },
+              onScreenshot: (l) => {
+                screenshots.add(l);
+                return () => screenshots.delete(l);
+              },
+              captureScreen: async () => {
+                captures += 1;
+                return { filename: 'screen.jpg', contentType: 'image/jpeg', data: 'AAAA' };
               },
             },
           },
@@ -196,42 +208,62 @@ describe('feedback prompt', () => {
             { ...(step.eventId !== undefined ? { eventId: step.eventId } : {}), ...(step.source !== undefined ? { source: step.source } : {}) },
           );
           expect(raised, step.name).toBe(step.expect);
+          await settle();
           break;
         }
         case 'shake':
           for (const l of shakes) l();
+          await settle();
+          break;
+        case 'screenshot':
+          for (const l of screenshots) l();
+          await settle();
+          break;
+        case 'setTrigger':
+          await ops.feedback.setTriggerEnabled(step.trigger, step.on);
           break;
         case 'dismiss':
           ops.feedback.dismissPrompt();
           break;
         case 'submit': {
           const before = sink.reports.length;
-          const result = await ops.feedback.submit({ message: step.message });
+          const shot = ops.feedback.prompt$.get()?.screenshot;
+          const result = await ops.feedback.submit({ message: step.message, ...(step.attach && shot ? { attachments: [shot] } : {}) });
           if (step.invalid) expect(result.status).toBe('invalid');
           else {
             expect(result.status).toBe('sent');
             expect(sink.reports[before]?.context).toEqual(step.context);
+            if ('attachments' in step) expect(sink.reports[before]?.attachments.length).toBe(step.attachments);
           }
           break;
         }
       }
       if ('prompt' in step) {
         const prompt = ops.feedback.prompt$.get();
-        expect(prompt ? Object.fromEntries(Object.entries(prompt).filter(([k]) => k !== 'at')) : null).toEqual(step.prompt);
+        const shown = prompt
+          ? Object.fromEntries(
+              Object.entries(prompt)
+                .filter(([k, v]) => k !== 'at' && !(k === 'screenshotMode' && v === 'offer'))
+                .map(([k, v]) => [k, k === 'screenshot' ? true : v]),
+            )
+          : null;
+        expect(shown, step.do).toEqual(step.prompt);
       }
+      if ('captures' in step) expect(captures, `${step.do} captures`).toBe(step.captures);
+      if ('switches' in step) expect(ops.feedback.switches$.get(), `${step.do} switches`).toEqual(step.switches);
     }
     off();
   };
   for (const c of data.cases) it(c.name, () => run(c));
   it('error names', async () => {
     for (const n of data.names)
-      await run({ feedback: { onError: true }, steps: [{ do: 'start' }, { do: 'error', name: n.input, expect: true, prompt: { trigger: 'error', ...(n.expect ? { errorName: n.expect } : {}) } }] });
+      await run({ feedback: { onError: true }, steps: [{ do: 'start' }, { do: 'error', name: n.input, expect: true, prompt: { trigger: 'error', action: 'ask', ...(n.expect ? { errorName: n.expect } : {}) } }] });
   });
   it('event ids and sources', async () => {
     for (const t of data.tokens)
       await run({
         feedback: { onError: true },
-        steps: [{ do: 'start' }, { do: 'error', eventId: t.input, source: t.input, expect: true, prompt: { trigger: 'error', ...(t.expect ? { eventId: t.expect, source: t.expect } : {}) } }],
+        steps: [{ do: 'start' }, { do: 'error', eventId: t.input, source: t.input, expect: true, prompt: { trigger: 'error', action: 'ask', ...(t.expect ? { eventId: t.expect, source: t.expect } : {}) } }],
       });
   });
 });

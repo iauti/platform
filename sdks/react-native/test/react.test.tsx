@@ -17,7 +17,7 @@ vi.mock('react', async (original) => {
   };
 });
 
-const { PlatformErrorBoundary, useFeedbackPrompt, useFeedbackTrigger } = await import('../src/react');
+const { PlatformErrorBoundary, useFeedbackPrompt, useFeedbackSwitches, useFeedbackTrigger } = await import('../src/react');
 
 const shakes = new Set<() => void>();
 async function started(feedbackSettings: Record<string, unknown>) {
@@ -113,5 +113,21 @@ describe('PlatformErrorBoundary', () => {
     Object.assign(boundary.state, PlatformErrorBoundary.getDerivedStateFromError(new Error('x')));
     boundary.componentDidCatch(new Error('x'), { componentStack: '' });
     expect(boundary.render()).toBe('Oops');
+  });
+});
+
+describe('useFeedbackSwitches', () => {
+  it("lists the switches the manifest allows and turns a trigger off for this device", async () => {
+    const { ops } = await started({ triggers: { shake: { action: 'form', userCanDisable: true }, error: { action: 'ask' } } });
+    expect(useFeedbackSwitches().switches).toEqual([{ trigger: 'shake', on: true }]);
+    const open = vi.fn();
+    useFeedbackTrigger(open);
+    await useFeedbackSwitches().set('shake', false);
+    expect(useFeedbackSwitches().switches).toEqual([{ trigger: 'shake', on: false }]);
+    expect(shakes.size).toBe(0);
+    expect(ops.feedback.triggerEnabled('shake')).toBe(false);
+    await useFeedbackSwitches().set('shake', true);
+    for (const l of [...shakes]) l();
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ trigger: 'shake', action: 'form' }));
   });
 });

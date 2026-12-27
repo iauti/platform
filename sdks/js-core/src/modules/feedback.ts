@@ -1,5 +1,5 @@
-import { resolveFeedbackConfig, type FeedbackConfig } from '../evaluate';
-import type { FeedbackKind } from '../manifest';
+import { FEEDBACK_TRIGGERS, resolveFeedbackConfig, type FeedbackConfig } from '../evaluate';
+import type { FeedbackKind, FeedbackScreenshotMode, FeedbackTrigger } from '../manifest';
 import {
   isRetryable,
   type Attachment,
@@ -28,14 +28,26 @@ export type SubmitResult =
   | { status: 'failed'; id: string };
 
 /**
- * A moment to offer the feedback form: the user shook the device, or an error happened. The app
- * shows its own "Something went wrong. Tell us what happened?" and opens the form; a report sent
- * while the prompt is up carries it as context (`trigger`, `error.name`, `sentry.event`).
+ * A moment to offer the feedback form: the user shook the device, took a screenshot, or an error
+ * happened. For `action: 'ask'` the app shows its own "Something went wrong. Tell us what
+ * happened?" first; for `form` it opens the form straight away. A report sent while the prompt is
+ * up carries it as context (`trigger`, `error.name`, `sentry.event`).
  */
 export interface FeedbackPrompt {
-  trigger: 'shake' | 'error';
+  trigger: FeedbackTrigger;
+  /** `ask`: ask first; `form`: open the feedback form directly. */
+  action: 'ask' | 'form';
   /** When it was raised (ms). */
   at: number;
+  /** The kind the form starts on, when the manifest sets one for this trigger. */
+  kind?: FeedbackKind;
+  /**
+   * The screen captured when the trigger fired (`screenshot: 'attach'`). Pre-attach it in the form
+   * and let the user remove it; it is sent only if it is in the draft the user sends.
+   */
+  screenshot?: Attachment;
+  /** How the form treats screenshots for this trigger: `attach` (see `screenshot`), `offer`, `off`. */
+  screenshotMode: FeedbackScreenshotMode;
   /** The error tracker's event id (Sentry), when there is one. */
   eventId?: string;
   /** The error's type, e.g. `TypeError`. Never its message. */
@@ -54,6 +66,12 @@ export interface ReportErrorOptions {
 export interface FeedbackOptions {
   /** At most one error prompt per this many ms, so an error loop never spams the user. Default 5 min. */
   errorCooldownMs?: number;
+}
+
+/** A switch the user can flip on their device ("Shake to report a bug"), per spec §9.1. */
+export interface FeedbackTriggerSwitch {
+  trigger: FeedbackTrigger;
+  on: boolean;
 }
 
 export interface Thread {
@@ -76,19 +94,35 @@ export interface FeedbackApi {
   /** Try the queue again (app foreground, connectivity back). */
   flush(): Promise<void>;
   captureScreen(): Promise<Attachment | null>;
-  /** Calls back on a shake when the manifest enables shake. Returns an unsubscribe. */
+  /** Calls back on a shake while the shake trigger is on (manifest and user). Returns an unsubscribe. */
   onShake(listener: () => void): () => void;
   /**
-   * The current prompt (shake or error), or null. Subscribing listens for shakes when the manifest
-   * sets `feedback.shake`. Cleared by `dismissPrompt()` and by a submitted report.
+   * The current prompt (shake, screenshot or error), or null. Subscribing listens for shakes and
+   * system screenshots while those triggers are on. Cleared by `dismissPrompt()` and by a submitted
+   * report.
    */
   prompt$: Store<FeedbackPrompt | null>;
   /**
-   * After an error (caught exception, error boundary): raise an error prompt when the manifest sets
-   * `feedback.onError`, the client has started, and no error prompt was raised within the cooldown.
-   * Only `error.name` is kept, never the message or stack. True when a prompt was raised.
+   * After an error (caught exception, error boundary): raise an error prompt when the error trigger
+   * is on, the client has started, and no error prompt was raised within the cooldown. Only
+   * `error.name` is kept, never the message or stack. True when a prompt is raised (with
+   * `screenshot: 'attach'` it arrives once the screen is captured).
    */
   reportError(error: unknown, options?: ReportErrorOptions): boolean;
+  /**
+   * The app detected a shake or a system screenshot itself: raise that trigger's prompt when it is
+   * on. Resolves to whether one was raised.
+   */
+  trigger(trigger: 'shake' | 'screenshot'): Promise<boolean>;
+  /** Whether a trigger fires: on in the manifest, feedback enabled, and not switched off by the user. */
+  triggerEnabled(trigger: FeedbackTrigger): boolean;
+  /**
+   * The user's own switch for a trigger, kept on the device. Applies only where the manifest sets
+   * `userCanDisable`; the manifest's `off` always wins.
+   */
+  setTriggerEnabled(trigger: FeedbackTrigger, on: boolean): Promise<void>;
+  /** The switches a form should show: triggers that are on in the manifest and `userCanDisable`. */
+  switches$: Store<FeedbackTriggerSwitch[]>;
   /** The user declined or closed the form: forget the prompt. */
   dismissPrompt(): void;
   /** Needs a ThreadSource plugin. */
@@ -123,6 +157,8 @@ function errorNameOf(error: unknown): string | undefined {
 const tokenOf = (value: unknown) => (typeof value === 'string' && TOKEN.test(value) ? value : undefined);
 
 /** The context a report gets when it is sent while a prompt is up. */
+const USER_OFF_KEY = 'feedback.triggersOff';
+
 function promptContext(prompt: FeedbackPrompt | null): Record<string, string> {
   if (!prompt) return {};
   return {
@@ -145,6 +181,19 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
       const pending$ = createStore(0);
       const threads$ = createStore<Thread[]>([]);
       const promptValue$ = createStore<FeedbackPrompt | null>(null);
+      /** Triggers the user switched off on this device. */
+      const userOff$ = createStore<FeedbackTrigger[]>([]);
+      const triggerOn = (trigger: FeedbackTrigger, c: FeedbackConfig = config$.get()) => {
+        const t = c.triggers[trigger];
+        return c.enabled && t.action !== 'off' && !(t.userCanDisable && userOff$.get().includes(trigger));
+      };
+      const switches$ = derived([config$, userOff$], () => {
+        const c = config$.get();
+        if (!c.enabled) return [];
+        return FEEDBACK_TRIGGERS.filter((t) => c.triggers[t].action !== 'off' && c.triggers[t].userCanDisable).map(
+          (trigger) => ({ trigger, on: !userOff$.get().includes(trigger) }),
+        );
+      });
       let lastErrorPromptAt: number | null = null;
       let staticContext: Record<string, string> = {};
       let queue: QueueItem[] = [];
@@ -281,13 +330,35 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
         promptValue$.set(prompt);
         rt.emit('onFeedbackPrompt', {
           trigger: prompt.trigger,
+          action: prompt.action,
           ...(prompt.errorName ? { errorName: prompt.errorName } : {}),
           ...(prompt.eventId ? { eventId: prompt.eventId } : {}),
           ...(prompt.source ? { source: prompt.source } : {}),
+          ...(prompt.screenshot ? { screenshot: true } : {}),
         });
       };
 
-      /** Subscribe while `want()` holds for the resolved config; follows manifest changes. */
+      /**
+       * Raises `trigger`'s prompt as the manifest configures it. With `screenshot: 'attach'` the
+       * screen is captured first, at trigger time, before anything covers it.
+       */
+      const fire = async (trigger: FeedbackTrigger, extra: Partial<FeedbackPrompt> = {}) => {
+        const t = config$.get().triggers[trigger];
+        if (t.action === 'off') return;
+        const at = rt.now();
+        const shot = t.screenshot === 'attach' ? await api.captureScreen() : null;
+        raise({
+          trigger,
+          action: t.action,
+          at,
+          ...(t.kind ? { kind: t.kind } : {}),
+          ...(shot ? { screenshot: shot } : {}),
+          screenshotMode: t.screenshot,
+          ...extra,
+        });
+      };
+
+      /** Subscribe while `want()` holds; follows manifest changes and the user's switches. */
       const whileConfig = (want: (c: FeedbackConfig) => boolean, subscribe: () => () => void) => {
         let off: (() => void) | null = null;
         const sync = () => {
@@ -298,32 +369,44 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
             off = null;
           }
         };
-        const unsub = config$.subscribe(sync);
+        const unsubConfig = config$.subscribe(sync);
+        const unsubUser = userOff$.subscribe(sync);
         sync();
         return () => {
-          unsub();
+          unsubConfig();
+          unsubUser();
           off?.();
           off = null;
         };
       };
 
-      // Shakes feed prompt$ only while someone watches it, so the accelerometer stays off otherwise.
+      // Shakes and screenshots feed prompt$ only while someone watches it, so the sensors stay off otherwise.
       let watchers = 0;
-      let stopShake: (() => void) | null = null;
+      let stopSources: (() => void) | null = null;
+      const watchSources = () => {
+        const stopShake = api.onShake(() => void fire('shake'));
+        const screenshots = rt.port('platform')?.onScreenshot;
+        const stopScreenshots = screenshots
+          ? whileConfig((c) => triggerOn('screenshot', c), () => screenshots(() => void fire('screenshot')))
+          : () => {};
+        return () => {
+          stopShake();
+          stopScreenshots();
+        };
+      };
       const prompt$: Store<FeedbackPrompt | null> = {
         get: promptValue$.get,
         subscribe(listener) {
           const unsub = promptValue$.subscribe(listener);
-          if (watchers++ === 0)
-            stopShake = api.onShake(() => raise({ trigger: 'shake', at: rt.now() }));
+          if (watchers++ === 0) stopSources = watchSources();
           let done = false;
           return () => {
             if (done) return;
             done = true;
             unsub();
             if (--watchers === 0) {
-              stopShake?.();
-              stopShake = null;
+              stopSources?.();
+              stopSources = null;
             }
           };
         },
@@ -332,6 +415,7 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
       const api = {
         config$,
         prompt$,
+        switches$,
         pending$,
         threads$,
         setContext(context: Record<string, string>) {
@@ -372,11 +456,23 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
         onShake(listener: () => void) {
           const subscribe = rt.port('platform')?.onShake;
           if (!subscribe) return () => {};
-          return whileConfig((c) => c.enabled && c.shake, () => subscribe(listener));
+          return whileConfig((c) => triggerOn('shake', c), () => subscribe(listener));
+        },
+        async trigger(trigger: 'shake' | 'screenshot') {
+          if (!triggerOn(trigger)) return false;
+          await fire(trigger);
+          return true;
+        },
+        triggerEnabled: (trigger: FeedbackTrigger) => triggerOn(trigger),
+        async setTriggerEnabled(trigger: FeedbackTrigger, on: boolean) {
+          const current = userOff$.get();
+          const next = on ? current.filter((t) => t !== trigger) : current.includes(trigger) ? current : [...current, trigger];
+          if (next === current) return;
+          userOff$.set(next);
+          await rt.storage.set(USER_OFF_KEY, next);
         },
         reportError(error: unknown, options: ReportErrorOptions = {}) {
-          const config = config$.get();
-          if (!rt.started$.get() || !config.enabled || !config.onError) return false;
+          if (!rt.started$.get() || !triggerOn('error')) return false;
           const now = rt.now();
           if (lastErrorPromptAt !== null && now - lastErrorPromptAt < errorCooldownMs) return false;
           // Leave a prompt the user may be answering right now (a fresh shake) alone.
@@ -386,8 +482,7 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
           const errorName = errorNameOf(error);
           const eventId = tokenOf(options.eventId);
           const source = tokenOf(options.source);
-          raise({
-            trigger: 'error',
+          void fire('error', {
             at: now,
             ...(eventId ? { eventId } : {}),
             ...(errorName ? { errorName } : {}),
@@ -437,10 +532,12 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
           queue = (await rt.storage.get<QueueItem[]>('feedback.queue')) ?? [];
           pending$.set(queue.length);
           threads$.set((await rt.storage.get<Thread[]>('feedback.threads')) ?? []);
+          const off = await rt.storage.get<unknown>(USER_OFF_KEY);
+          if (Array.isArray(off)) userOff$.set(FEEDBACK_TRIGGERS.filter((t) => off.includes(t)));
           const source = rt.port('errorSource');
           if (source)
             whileConfig(
-              (c) => c.enabled && c.onError,
+              (c) => triggerOn('error', c),
               () => {
                 try {
                   return source.onError((e) =>
