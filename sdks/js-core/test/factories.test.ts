@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   EvalContextFactory,
+  FeedbackPromptFactory,
+  ReportAppFactory,
+  ReportUpdateFactory,
   ReviewDecisionFactory,
   ReviewMomentResultFactory,
   ReviewPromptRecordFactory,
   SessionRecordFactory,
   StartResultFactory,
+  SubmitResultFactory,
+  ThreadFactory,
   UpdateResultFactory,
+  type FeedbackTriggerConfig,
   type Manifest,
 } from '../src';
 
@@ -104,5 +110,62 @@ describe('runtime records', () => {
     expect(StartResultFactory.remote(manifest)).toEqual({ source: 'remote', manifest });
     expect(StartResultFactory.local(manifest)).toEqual({ source: 'cache', manifest });
     expect(StartResultFactory.local(null)).toEqual({ source: 'none', manifest: null });
+  });
+});
+
+describe('feedback factories', () => {
+  const ask: FeedbackTriggerConfig = { action: 'ask', screenshot: 'offer', userCanDisable: false };
+  const shot = { filename: 'screen.jpg', contentType: 'image/jpeg', data: 'AAAA' };
+
+  it('raises a prompt from the trigger settings, the screen and the error', () => {
+    expect(FeedbackPromptFactory.raised('shake', 'ask', ask, 3)).toEqual({
+      trigger: 'shake',
+      action: 'ask',
+      at: 3,
+      screenshotMode: 'offer',
+    });
+    expect(
+      FeedbackPromptFactory.raised('error', 'form', { ...ask, action: 'form', screenshot: 'attach', kind: 'bug' }, 3, shot, {
+        eventId: 'e1',
+        errorName: 'TypeError',
+        source: undefined,
+      }),
+    ).toEqual({
+      trigger: 'error',
+      action: 'form',
+      at: 3,
+      kind: 'bug',
+      screenshot: shot,
+      screenshotMode: 'attach',
+      eventId: 'e1',
+      errorName: 'TypeError',
+    });
+  });
+
+  it('builds each submit status', () => {
+    expect(SubmitResultFactory.sent('r1')).toEqual({ status: 'sent', id: 'r1' });
+    expect(SubmitResultFactory.sent('r1', 't1')).toEqual({ status: 'sent', id: 'r1', threadToken: 't1' });
+    expect(SubmitResultFactory.queued('r1')).toEqual({ status: 'queued', id: 'r1' });
+    expect(SubmitResultFactory.failed('r1')).toEqual({ status: 'failed', id: 'r1' });
+    expect(SubmitResultFactory.invalid('too_long')).toEqual({ status: 'invalid', error: 'too_long' });
+  });
+
+  it('opens a thread with nothing unread', () => {
+    expect(ThreadFactory.opened('t1', 'r1', 8)).toEqual({ token: 't1', reportId: 'r1', createdAt: 8, unread: 0 });
+  });
+
+  it("builds the report's app and update parts", () => {
+    expect(ReportAppFactory.of({ app: 'a', platform: 'ios', version: '1.0.0', build: 0, region: 'AT', bundleId: 'x' })).toEqual({
+      id: 'a',
+      platform: 'ios',
+      version: '1.0.0',
+      build: 0,
+    });
+    expect(ReportUpdateFactory.of({ outcome: 'recommended', ruleId: 'r1' }, 0)).toEqual({
+      outcome: 'recommended',
+      ruleId: 'r1',
+      manifestVersion: 0,
+    });
+    expect(ReportUpdateFactory.of({ outcome: 'none' })).toEqual({ outcome: 'none' });
   });
 });

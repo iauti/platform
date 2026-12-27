@@ -73,6 +73,39 @@ export interface ReportApp {
   installSource?: string;
 }
 
+/** Builds a report's `app` from the running app's info, leaving out what it does not know. */
+export class ReportAppFactory {
+  static of(info: AppInfo): ReportApp {
+    return {
+      id: info.app,
+      platform: info.platform,
+      version: info.version,
+      ...(info.build !== undefined ? { build: info.build } : {}),
+      ...(info.osVersion ? { osVersion: info.osVersion } : {}),
+      ...(info.locale ? { locale: info.locale } : {}),
+      ...(info.installSource ? { installSource: info.installSource } : {}),
+    };
+  }
+}
+
+/** The update decision the app was under when the report was written. */
+export interface ReportUpdate {
+  ruleId?: string;
+  outcome: string;
+  manifestVersion?: number;
+}
+
+export class ReportUpdateFactory {
+  /** The decision's outcome and rule, and the manifest version it came from. */
+  static of(update: Pick<UpdateResult, 'outcome' | 'ruleId'>, manifestVersion?: number): ReportUpdate {
+    return {
+      outcome: update.outcome,
+      ...(update.ruleId ? { ruleId: update.ruleId } : {}),
+      ...(manifestVersion !== undefined ? { manifestVersion } : {}),
+    };
+  }
+}
+
 /** Spec §11. Everything here was shown to the user before sending. */
 export interface FeedbackReport {
   id: string;
@@ -82,7 +115,7 @@ export interface FeedbackReport {
   context: Record<string, string>;
   attachments: Attachment[];
   app: ReportApp;
-  update?: { ruleId?: string; outcome: string; manifestVersion?: number };
+  update?: ReportUpdate;
   createdAt: string;
 }
 

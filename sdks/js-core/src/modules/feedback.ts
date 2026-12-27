@@ -1,7 +1,15 @@
-import { FEEDBACK_TRIGGERS, resolveFeedbackConfig, type FeedbackConfig } from '../evaluate';
+import {
+  EvalContextFactory,
+  FEEDBACK_TRIGGERS,
+  resolveFeedbackConfig,
+  type FeedbackConfig,
+  type FeedbackTriggerConfig,
+} from '../evaluate';
 import type { FeedbackKind, FeedbackScreenshotMode, FeedbackTrigger } from '../manifest';
 import {
   isRetryable,
+  ReportAppFactory,
+  ReportUpdateFactory,
   type Attachment,
   type FeedbackReport,
   type FeedbackSink,
@@ -20,12 +28,38 @@ export interface FeedbackDraft {
   attachments?: Attachment[];
 }
 
+/** Why `submit()` refused a draft before queueing it. */
+export type SubmitInvalidReason = 'empty' | 'too_long' | 'invalid_email' | 'email_required' | 'disabled';
+
 export type SubmitResult =
   | { status: 'sent'; id: string; threadToken?: string }
   /** Saved on the device; the queue sends it when the sink is reachable again. */
   | { status: 'queued'; id: string }
-  | { status: 'invalid'; error: 'empty' | 'too_long' | 'invalid_email' | 'email_required' | 'disabled' }
+  | { status: 'invalid'; error: SubmitInvalidReason }
   | { status: 'failed'; id: string };
+
+/** Builds what `feedback.submit()` resolves to, one method per status. */
+export class SubmitResultFactory {
+  /** The primary sink took the report; `threadToken` when it opened a reply thread. */
+  static sent(id: string, threadToken?: string): SubmitResult {
+    return { status: 'sent', id, ...(threadToken ? { threadToken } : {}) };
+  }
+
+  /** Kept in the offline queue for a later try. */
+  static queued(id: string): SubmitResult {
+    return { status: 'queued', id };
+  }
+
+  /** Refused before queueing. */
+  static invalid(error: SubmitInvalidReason): SubmitResult {
+    return { status: 'invalid', error };
+  }
+
+  /** The primary sink refused it for good. */
+  static failed(id: string): SubmitResult {
+    return { status: 'failed', id };
+  }
+}
 
 /**
  * A moment to offer the feedback form: the user shook the device, took a screenshot, or an error
@@ -56,6 +90,37 @@ export interface FeedbackPrompt {
   source?: string;
 }
 
+/** What a prompt raised after an error knows about it. Identifier-like values only. */
+export type FeedbackPromptError = Pick<FeedbackPrompt, 'eventId' | 'errorName' | 'source'>;
+
+/** Builds the prompts `feedback.prompt$` carries. */
+export class FeedbackPromptFactory {
+  /**
+   * `trigger` fired at `at` and its manifest settings `config` ask for `action`. `screenshot` is
+   * the screen captured for `screenshot: 'attach'`; `error` the details of the error behind it.
+   */
+  static raised(
+    trigger: FeedbackTrigger,
+    action: 'ask' | 'form',
+    config: FeedbackTriggerConfig,
+    at: number,
+    screenshot: Attachment | null = null,
+    error: FeedbackPromptError = {},
+  ): FeedbackPrompt {
+    return {
+      trigger,
+      action,
+      at,
+      ...(config.kind ? { kind: config.kind } : {}),
+      ...(screenshot ? { screenshot } : {}),
+      screenshotMode: config.screenshot,
+      ...(error.eventId ? { eventId: error.eventId } : {}),
+      ...(error.errorName ? { errorName: error.errorName } : {}),
+      ...(error.source ? { source: error.source } : {}),
+    };
+  }
+}
+
 export interface ReportErrorOptions {
   /** The Sentry event id of this error, so the report links to the crash. */
   eventId?: string;
@@ -79,6 +144,13 @@ export interface Thread {
   reportId: string;
   createdAt: number;
   unread: number;
+}
+
+export class ThreadFactory {
+  /** A sink opened a reply thread for `reportId` at `at`: nothing to read yet. */
+  static opened(token: string, reportId: string, at: number): Thread {
+    return { token, reportId, createdAt: at, unread: 0 };
+  }
 }
 
 export interface FeedbackApi {
@@ -176,7 +248,7 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
     requires: ['feedbackSinks'],
     create(rt: Runtime) {
       const config$ = derived([rt.manifest$, rt.facts$, rt.started$], () =>
-        resolveFeedbackConfig(rt.manifest$.get(), rt.started$.get() ? rt.context() : { platform: '', version: '0', now: 0 }, rt.facts$.get()),
+        resolveFeedbackConfig(rt.manifest$.get(), rt.started$.get() ? rt.context() : EvalContextFactory.notStarted(), rt.facts$.get()),
       );
       const pending$ = createStore(0);
       const threads$ = createStore<Thread[]>([]);
@@ -226,25 +298,9 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
           attachments: (draft.attachments ?? []).filter(
             (a) => !a.data || base64Bytes(a.data) <= ATTACHMENT_MAX_BYTES,
           ),
-          app: {
-            id: info.app,
-            platform: info.platform,
-            version: info.version,
-            ...(info.build !== undefined ? { build: info.build } : {}),
-            ...(info.osVersion ? { osVersion: info.osVersion } : {}),
-            ...(info.locale ? { locale: info.locale } : {}),
-            ...(info.installSource ? { installSource: info.installSource } : {}),
-          },
+          app: ReportAppFactory.of(info),
           ...(update && update.reason !== 'no_manifest'
-            ? {
-                update: {
-                  outcome: update.outcome,
-                  ...(update.ruleId ? { ruleId: update.ruleId } : {}),
-                  ...(manifest?.manifestVersion !== undefined
-                    ? { manifestVersion: manifest.manifestVersion }
-                    : {}),
-                },
-              }
+            ? { update: ReportUpdateFactory.of(update, manifest?.manifestVersion) }
             : {}),
           createdAt: new Date(rt.now()).toISOString(),
         };
@@ -290,10 +346,7 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
             if (name === primary)
               primaryOutcome.set(item.report.id, { ok: true, ...(result.threadToken ? { threadToken: result.threadToken } : {}) });
             if (result.threadToken)
-              await saveThreads([
-                ...threads$.get(),
-                { token: result.threadToken, reportId: item.report.id, createdAt: rt.now(), unread: 0 },
-              ]);
+              await saveThreads([...threads$.get(), ThreadFactory.opened(result.threadToken, item.report.id, rt.now())]);
             rt.emit('onReportSent', { id: item.report.id, sink: name, primary: name === primary });
           } catch (err) {
             const willRetry = isRetryable(err) && item.attempts + 1 < MAX_ATTEMPTS;
@@ -342,20 +395,11 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
        * Raises `trigger`'s prompt as the manifest configures it. With `screenshot: 'attach'` the
        * screen is captured first, at trigger time, before anything covers it.
        */
-      const fire = async (trigger: FeedbackTrigger, extra: Partial<FeedbackPrompt> = {}) => {
+      const fire = async (trigger: FeedbackTrigger, at = rt.now(), error: FeedbackPromptError = {}) => {
         const t = config$.get().triggers[trigger];
         if (t.action === 'off') return;
-        const at = rt.now();
         const shot = t.screenshot === 'attach' ? await api.captureScreen() : null;
-        raise({
-          trigger,
-          action: t.action,
-          at,
-          ...(t.kind ? { kind: t.kind } : {}),
-          ...(shot ? { screenshot: shot } : {}),
-          screenshotMode: t.screenshot,
-          ...extra,
-        });
+        raise(FeedbackPromptFactory.raised(trigger, t.action, t, at, shot, error));
       };
 
       /** Subscribe while `want()` holds; follows manifest changes and the user's switches. */
@@ -424,14 +468,13 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
         preview: build,
         async submit(draft: FeedbackDraft): Promise<SubmitResult> {
           const config = config$.get();
-          if (!config.enabled) return { status: 'invalid', error: 'disabled' };
+          if (!config.enabled) return SubmitResultFactory.invalid('disabled');
           const message = draft.message.trim();
-          if (!message) return { status: 'invalid', error: 'empty' };
-          if (message.length > config.maxLength) return { status: 'invalid', error: 'too_long' };
+          if (!message) return SubmitResultFactory.invalid('empty');
+          if (message.length > config.maxLength) return SubmitResultFactory.invalid('too_long');
           const email = draft.email?.trim();
-          if (config.email === 'required' && !email) return { status: 'invalid', error: 'email_required' };
-          if (email && config.email !== 'hidden' && !EMAIL.test(email))
-            return { status: 'invalid', error: 'invalid_email' };
+          if (config.email === 'required' && !email) return SubmitResultFactory.invalid('email_required');
+          if (email && config.email !== 'hidden' && !EMAIL.test(email)) return SubmitResultFactory.invalid('invalid_email');
           const report = await build(draft);
           promptValue$.set(null);
           const sinks = rt.sinks();
@@ -442,10 +485,9 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
           await flush();
           const outcome = primaryOutcome.get(report.id);
           primaryOutcome.delete(report.id);
-          if (outcome?.ok)
-            return { status: 'sent', id: report.id, ...(outcome.threadToken ? { threadToken: outcome.threadToken } : {}) };
-          if (outcome && outcome.final) return { status: 'failed', id: report.id };
-          return { status: 'queued', id: report.id };
+          if (outcome?.ok) return SubmitResultFactory.sent(report.id, outcome.threadToken);
+          if (outcome && outcome.final) return SubmitResultFactory.failed(report.id);
+          return SubmitResultFactory.queued(report.id);
         },
         flush,
         async captureScreen() {
@@ -482,12 +524,7 @@ export function feedback(options: FeedbackOptions = {}): Module<'feedback', Feed
           const errorName = errorNameOf(error);
           const eventId = tokenOf(options.eventId);
           const source = tokenOf(options.source);
-          void fire('error', {
-            at: now,
-            ...(eventId ? { eventId } : {}),
-            ...(errorName ? { errorName } : {}),
-            ...(source ? { source } : {}),
-          });
+          void fire('error', now, { eventId, errorName, source });
           return true;
         },
         dismissPrompt() {
