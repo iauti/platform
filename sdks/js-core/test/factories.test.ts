@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AttachmentFactory,
+  base64Bytes,
+  CapturedErrorFactory,
   EvalContextFactory,
   FeedbackPromptFactory,
+  IdeaFactory,
   ReportAppFactory,
   ReportUpdateFactory,
   ReviewDecisionFactory,
   ReviewMomentResultFactory,
   ReviewPromptRecordFactory,
   SessionRecordFactory,
+  SinkResultFactory,
   StartResultFactory,
   SubmitResultFactory,
   ThreadFactory,
@@ -167,5 +172,34 @@ describe('feedback factories', () => {
       manifestVersion: 0,
     });
     expect(ReportUpdateFactory.of({ outcome: 'none' })).toEqual({ outcome: 'none' });
+  });
+});
+
+describe('plugin contract factories', () => {
+  it('sizes a screenshot from its base64', () => {
+    expect(base64Bytes('AAAAAAAA')).toBe(6);
+    expect(AttachmentFactory.screenshot('AAAAAAAA')).toEqual({
+      filename: 'screen.jpg',
+      contentType: 'image/jpeg',
+      data: 'AAAAAAAA',
+      bytes: 6,
+    });
+  });
+
+  it('picks a threaded sink result only for a token', () => {
+    expect(SinkResultFactory.of('t1')).toEqual({ threadToken: 't1' });
+    expect(SinkResultFactory.of('')).toEqual({});
+    expect(SinkResultFactory.of(null)).toEqual({});
+    expect(SinkResultFactory.threaded('')).toEqual({ threadToken: '' });
+    expect(SinkResultFactory.unthreaded()).toEqual({});
+  });
+
+  it('keeps a captured error to what it knows', () => {
+    expect(CapturedErrorFactory.event('TypeError', 'e1')).toEqual({ errorName: 'TypeError', eventId: 'e1' });
+    expect(CapturedErrorFactory.event(undefined, '')).toEqual({});
+  });
+
+  it('opens a proposed idea with its proposer\'s vote', () => {
+    expect(IdeaFactory.proposed('i1', 'Dark mode')).toEqual({ id: 'i1', title: 'Dark mode', status: 'open', votes: 1, voted: true });
   });
 });

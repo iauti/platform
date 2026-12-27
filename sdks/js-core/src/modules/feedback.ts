@@ -7,6 +7,7 @@ import {
 } from '../evaluate';
 import type { FeedbackKind, FeedbackScreenshotMode, FeedbackTrigger } from '../manifest';
 import {
+  base64Bytes,
   isRetryable,
   ReportAppFactory,
   ReportUpdateFactory,
@@ -216,7 +217,6 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024;
 const MAX_ATTEMPTS = 20;
 const backoff = (attempts: number) => Math.min(2 ** attempts * 30_000, 6 * 3_600_000);
-const base64Bytes = (data: string) => Math.floor((data.length * 3) / 4);
 const ERROR_COOLDOWN_MS = 5 * 60_000;
 /** Identifier-like values only: an error type, an event id, a label. Anything else may be a message. */
 const ERROR_NAME = /^[A-Za-z_$][\w$.]{0,63}$/;
