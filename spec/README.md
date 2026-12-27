@@ -216,6 +216,28 @@ linked, never its message), `screenshot` (default `true`),
 `email` (`optional` | `required` | `hidden`, default `optional`), `kinds` (default
 `["bug","idea","question","praise"]`), `maxLength` (default 4000).
 
+### 9.1 Feedback prompts
+
+A **prompt** is a moment to offer the feedback form: `trigger` `shake` or `error`, the time it was
+raised, and for errors an `errorName`, an `eventId` (the error tracker's) and a `source`. There is
+at most one; the SDK exposes it as observable state and the app shows its own question ("Something
+went wrong. Tell us what happened?") or opens the form. Checked by `conformance/feedback-prompt.json`.
+
+- **Shake**: while the app watches the prompt and the resolved config has `enabled` and `shake`, a
+  shake raises a `shake` prompt. The motion sensor stays off otherwise.
+- **Error**: `reportError(error, eventId?, source?)` raises an `error` prompt only when the client
+  has started, the config has `enabled` and `onError`, no error prompt was raised within the
+  cooldown (default 5 minutes), and the current prompt, if any, is older than the cooldown (a fresh
+  shake prompt the user may be answering stays). It returns whether it raised one.
+- **Privacy**: the error's message and stack are never kept. `errorName` is kept only when it looks
+  like an identifier (`^[A-Za-z_$][\w$.]{0,63}$`), `eventId` and `source` only when they look like
+  tokens (`^[\w.:-]{1,64}$`); anything else is dropped, never truncated.
+- **Context**: a report built while a prompt is up gets `trigger`, `error.name`, `error.source` and
+  `sentry.event` (each when set) in its context, after plugin context and before the app's own; the
+  prompt's event id wins over a plugin's last event id. The preview shows them.
+- **Clearing**: `dismissPrompt()` forgets the prompt; a report accepted for sending clears it; a
+  refused draft keeps it.
+
 ## 10. Localized text
 
 `{ "<locale>": { "title"?, "body"?, "action"? } }`. Pick: exact locale (`de-AT`), then its language

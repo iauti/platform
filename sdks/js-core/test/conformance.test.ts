@@ -21,6 +21,11 @@ import {
   checkInDue,
   updateFromNotification,
   openUpdateFromNotification,
+  bundledConfig,
+  createPlatform,
+  definePlugin,
+  feedback,
+  memorySink,
 } from '../src';
 
 const dir = join(import.meta.dirname, '../../../spec/conformance');
@@ -146,5 +151,87 @@ describe('push notifications', () => {
     expect(await openUpdateFromNotification({ iauti: { type: 'update' } }, open)).toBe(true);
     expect(await openUpdateFromNotification({ other: 1 }, open, 'https://s/fallback')).toBe(false);
     expect(opened).toEqual(['https://s/1', 'https://s/fallback']);
+  });
+});
+
+describe('feedback prompt', () => {
+  const data = load('feedback-prompt.json');
+  // oxlint-disable-next-line typescript/no-explicit-any
+  const run = async (c: any) => {
+    let clock = Date.parse('2026-12-22T10:00:00Z');
+    const sink = memorySink();
+    const shakes = new Set<() => void>();
+    const store = new Map<string, string>();
+    const ops = createPlatform({ app: 'test', onError: () => {}, now: () => clock })
+      .use(
+        definePlugin({
+          name: 'device',
+          provides: {
+            platform: {
+              info: () => ({ platform: 'ios', version: '1.0.0' }),
+              storage: { get: (k: string) => store.get(k) ?? null, set: (k: string, v: string) => void store.set(k, v), remove: (k: string) => void store.delete(k) },
+              onShake: (l) => {
+                shakes.add(l);
+                return () => shakes.delete(l);
+              },
+            },
+          },
+        }),
+      )
+      .use(sink)
+      .use(bundledConfig({ schemaVersion: 1, feedback: c.feedback }))
+      .with(feedback(c.cooldownMs !== undefined ? { errorCooldownMs: c.cooldownMs } : {}));
+    const off = ops.feedback.prompt$.subscribe(() => {});
+    for (const step of c.steps) {
+      switch (step.do) {
+        case 'start':
+          await ops.start();
+          break;
+        case 'advance':
+          clock += step.ms;
+          break;
+        case 'error': {
+          const raised = ops.feedback.reportError(
+            { name: step.name },
+            { ...(step.eventId !== undefined ? { eventId: step.eventId } : {}), ...(step.source !== undefined ? { source: step.source } : {}) },
+          );
+          expect(raised, step.name).toBe(step.expect);
+          break;
+        }
+        case 'shake':
+          for (const l of shakes) l();
+          break;
+        case 'dismiss':
+          ops.feedback.dismissPrompt();
+          break;
+        case 'submit': {
+          const before = sink.reports.length;
+          const result = await ops.feedback.submit({ message: step.message });
+          if (step.invalid) expect(result.status).toBe('invalid');
+          else {
+            expect(result.status).toBe('sent');
+            expect(sink.reports[before]?.context).toEqual(step.context);
+          }
+          break;
+        }
+      }
+      if ('prompt' in step) {
+        const prompt = ops.feedback.prompt$.get();
+        expect(prompt ? Object.fromEntries(Object.entries(prompt).filter(([k]) => k !== 'at')) : null).toEqual(step.prompt);
+      }
+    }
+    off();
+  };
+  for (const c of data.cases) it(c.name, () => run(c));
+  it('error names', async () => {
+    for (const n of data.names)
+      await run({ feedback: { onError: true }, steps: [{ do: 'start' }, { do: 'error', name: n.input, expect: true, prompt: { trigger: 'error', ...(n.expect ? { errorName: n.expect } : {}) } }] });
+  });
+  it('event ids and sources', async () => {
+    for (const t of data.tokens)
+      await run({
+        feedback: { onError: true },
+        steps: [{ do: 'start' }, { do: 'error', eventId: t.input, source: t.input, expect: true, prompt: { trigger: 'error', ...(t.expect ? { eventId: t.expect, source: t.expect } : {}) } }],
+      });
   });
 });
