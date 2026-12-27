@@ -67,6 +67,33 @@ public protocol KeyValueStorage: Sendable {
   func remove(_ key: String)
 }
 
+/// Calls back when the user shakes the device. The runtime listens only while the app watches the
+/// feedback prompt (`ops.feedback.onPrompt`) and the manifest sets `feedback.shake`.
+public protocol ShakeSource: Sendable {
+  /// Start listening; stop when the returned subscription is cancelled.
+  @MainActor func onShake(_ listener: @escaping @MainActor () -> Void) -> PlatformSubscription
+}
+
+/// An error an error tracker captured: what was thrown and the tracker's event id, never the message.
+public struct CapturedError: Sendable, Hashable {
+  /// The error's type, e.g. `URLError`.
+  public var errorName: String?
+  /// The tracker's event id (Sentry), so a report links to the crash.
+  public var eventId: String?
+  public init(errorName: String? = nil, eventId: String? = nil) {
+    self.errorName = errorName
+    self.eventId = eventId
+  }
+}
+
+/// An error tracker's captured errors (Sentry's `promptOnError`). The runtime listens while the
+/// manifest sets `feedback.onError` and passes each one to `ops.feedback.reportError`.
+public protocol ErrorSource: Sendable {
+  /// Becomes the prompt's `source`, e.g. `sentry`.
+  var name: String { get }
+  @MainActor func onError(_ listener: @escaping @MainActor (CapturedError) -> Void) -> PlatformSubscription
+}
+
 /// Extra values for conditions (`plan: "pro"`). Each provider gets 300 ms.
 public typealias FactsProvider = @Sendable () async -> Facts
 
@@ -112,6 +139,8 @@ public struct Hooks: Sendable {
   public var onReportFailed: (@Sendable (ReportEvent) -> Void)?
   public var onReviewMoment: (@Sendable (ReviewEvent) -> Void)?
   public var onError: (@Sendable (ErrorEvent) -> Void)?
+  /// A feedback prompt was raised (shake or error). Ids and names only.
+  public var onFeedbackPrompt: (@Sendable (FeedbackPrompt) -> Void)?
 
   public init(
     onConfig: (@Sendable (ConfigEvent) -> Void)? = nil,
@@ -120,7 +149,8 @@ public struct Hooks: Sendable {
     onReportSent: (@Sendable (ReportEvent) -> Void)? = nil,
     onReportFailed: (@Sendable (ReportEvent) -> Void)? = nil,
     onReviewMoment: (@Sendable (ReviewEvent) -> Void)? = nil,
-    onError: (@Sendable (ErrorEvent) -> Void)? = nil
+    onError: (@Sendable (ErrorEvent) -> Void)? = nil,
+    onFeedbackPrompt: (@Sendable (FeedbackPrompt) -> Void)? = nil
   ) {
     self.onConfig = onConfig
     self.onUpdateOutcome = onUpdateOutcome
@@ -129,6 +159,7 @@ public struct Hooks: Sendable {
     self.onReportFailed = onReportFailed
     self.onReviewMoment = onReviewMoment
     self.onError = onError
+    self.onFeedbackPrompt = onFeedbackPrompt
   }
 }
 
@@ -141,7 +172,8 @@ public protocol PlatformPlugin: Sendable {
 
 /// A bundle of ports, providers and hooks.
 ///
-/// Single-claim ports (`config`, `storeVersion`, `reviewPresenter`, `storage`, `presence`): the last `use()`
+/// Single-claim ports (`config`, `storeVersion`, `reviewPresenter`, `storage`, `presence`, `shake`,
+/// `errorSource`): the last `use()`
 /// wins. Feedback sinks add up: the first one is the primary, the rest are mirrors.
 public struct Plugin: PlatformPlugin {
   /// The plugin API this SDK speaks. Plugins asking for a higher version are refused.
@@ -159,6 +191,10 @@ public struct Plugin: PlatformPlugin {
   public var facts: [FactsProvider]
   public var reportContext: [ReportContextProvider]
   public var hooks: Hooks
+  /// Device shakes for the feedback prompt.
+  public var shake: (any ShakeSource)?
+  /// Captured errors for the feedback prompt (Sentry).
+  public var errorSource: (any ErrorSource)?
 
   public init(
     name: String,
@@ -171,7 +207,9 @@ public struct Plugin: PlatformPlugin {
     presence: (any PresenceSink)? = nil,
     facts: [FactsProvider] = [],
     reportContext: [ReportContextProvider] = [],
-    hooks: Hooks = Hooks()
+    hooks: Hooks = Hooks(),
+    shake: (any ShakeSource)? = nil,
+    errorSource: (any ErrorSource)? = nil
   ) {
     self.name = name
     self.apiVersion = apiVersion
@@ -184,6 +222,8 @@ public struct Plugin: PlatformPlugin {
     self.facts = facts
     self.reportContext = reportContext
     self.hooks = hooks
+    self.shake = shake
+    self.errorSource = errorSource
   }
 
   public func asPlugin() -> Plugin { self }

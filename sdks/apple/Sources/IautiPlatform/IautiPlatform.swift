@@ -19,6 +19,9 @@ public struct PlatformState: Sendable, Hashable {
   public var feedback = FeedbackConfig()
   /// Reports whose primary sink has not accepted them yet.
   public var pendingReports = 0
+  /// Spec §9.1: the current feedback prompt (shake or error), or nil. Watch it with
+  /// `ops.feedback.onPrompt` to also listen for shakes.
+  public var feedbackPrompt: FeedbackPrompt?
 }
 
 /// The IAUTI Platform runtime: update rules, notices, feedback and review moments.
@@ -61,6 +64,9 @@ public final class IautiPlatform {
   public private(set) var identity: Identity?
   /// Spec §12: an unchanged check-in is sent again after this long.
   public var presenceInterval: TimeInterval
+  /// Spec §9.1: at most one error prompt per this long, so an error loop never nags. Default 5 min.
+  public var errorPromptCooldown: TimeInterval
+  public static let defaultErrorPromptCooldown: TimeInterval = 5 * 60
 
   // Ports
   private var configSource: (any ConfigSource)?
@@ -68,6 +74,12 @@ public final class IautiPlatform {
   private var presenter: (any ReviewPresenter)?
   private var storageOverride: (any KeyValueStorage)?
   private var presenceSink: (any PresenceSink)?
+  private var shakeSource: (any ShakeSource)?
+  private var errorSource: (any ErrorSource)?
+  private var shakeSubscription: PlatformSubscription?
+  private var errorSubscription: PlatformSubscription?
+  private var promptWatchers: [UUID: @MainActor (FeedbackPrompt?) -> Void] = [:]
+  private var lastErrorPromptAt: Date?
   private var checkInTask: Task<Bool, Never>?
   /// `info` came from `AppInfo.current`: refine its install source with StoreKit in the background.
   private let detectsInstallSource: Bool
@@ -101,15 +113,18 @@ public final class IautiPlatform {
   ///   - info: what the app knows about itself; defaults to `AppInfo.current(app:)`.
   ///   - now: the clock (tests pass a fake one).
   ///   - presenceInterval: an unchanged check-in is sent again after this long (spec §12).
+  ///   - errorPromptCooldown: at most one error prompt per this long (spec §9.1).
   public init(
     app: String, info: AppInfo? = nil, now: @escaping @Sendable () -> Date = { Date() },
-    presenceInterval: TimeInterval = IautiPlatform.defaultPresenceInterval
+    presenceInterval: TimeInterval = IautiPlatform.defaultPresenceInterval,
+    errorPromptCooldown: TimeInterval = IautiPlatform.defaultErrorPromptCooldown
   ) {
     self.app = app
     self.info = info ?? AppInfo.current(app: app)
     self.detectsInstallSource = info == nil
     self.now = now
     self.presenceInterval = presenceInterval
+    self.errorPromptCooldown = errorPromptCooldown
   }
 
   // MARK: Plugins
@@ -128,6 +143,8 @@ public final class IautiPlatform {
     if let r = p.reviewPresenter { presenter = r }
     if let s = p.storage { storageOverride = s }
     if let s = p.presence { presenceSink = s }
+    if let s = p.shake { shakeSource = s }
+    if let s = p.errorSource { errorSource = s }
     sinks.append(contentsOf: p.feedbackSinks)
     factProviders.append(contentsOf: p.facts)
     contextProviders.append(contentsOf: p.reportContext)
@@ -165,6 +182,7 @@ public final class IautiPlatform {
     evaluate()
     await load()
     state.started = true
+    syncTriggers()
     Task { await self.flush() }
     Task { await self.checkIn() }
     if detectsInstallSource { Task { await self.refineInstallSource() } }
@@ -278,6 +296,7 @@ public final class IautiPlatform {
     state.notices = evaluateNotices(manifest, ctx, facts: facts, dismissed: dismissedNotices)
     state.feedback = resolveFeedbackConfig(manifest, ctx, facts: facts)
     state.pendingReports = pendingCount
+    syncTriggers()
     let outcomeKey = promptKey ?? "\(update.outcome.rawValue)|\(update.reason.rawValue)"
     if outcomeKey != lastOutcomeKey {
       lastOutcomeKey = outcomeKey
@@ -611,6 +630,7 @@ public final class IautiPlatform {
       }
       guard !ops.sinks.isEmpty else { return .invalid(.noSink) }
       let report = await ops.buildReport(draft, email: email)
+      ops.setPrompt(nil)
       ops.enqueue(report)
       await ops.flush()
       if let token = ops.primaryResults[report.id] { return .sent(reportId: report.id, threadToken: token) }
@@ -619,6 +639,114 @@ public final class IautiPlatform {
 
     /// Tries every queued delivery whose backoff has passed.
     public func flush() async { await ops.flush() }
+
+    // MARK: Prompts (spec §9.1)
+
+    /// The current prompt (shake or error), or nil. Also `ops.state.feedbackPrompt`.
+    public var prompt: FeedbackPrompt? { ops.state.feedbackPrompt }
+
+    /// Calls `handler` with the current prompt now and on every change. While at least one watcher
+    /// is registered and the manifest sets `feedback.shake`, the installed `ShakeSource` listens.
+    @discardableResult
+    public func onPrompt(_ handler: @escaping @MainActor (FeedbackPrompt?) -> Void) -> PlatformSubscription {
+      let id = UUID()
+      ops.promptWatchers[id] = handler
+      ops.syncTriggers()
+      handler(ops.state.feedbackPrompt)
+      return PlatformSubscription { [weak ops] in
+        Task { @MainActor in
+          ops?.promptWatchers[id] = nil
+          ops?.syncTriggers()
+        }
+      }
+    }
+
+    /// The prompt as a stream, starting with the current one. Watches like `onPrompt`.
+    public func prompts() -> AsyncStream<FeedbackPrompt?> {
+      AsyncStream { continuation in
+        let subscription = onPrompt { continuation.yield($0) }
+        continuation.onTermination = { _ in subscription.cancel() }
+      }
+    }
+
+    /// After an error (a caught error, a failed sync): raises an error prompt when the manifest
+    /// sets `feedback.onError`, `start()` finished, no error prompt was raised within
+    /// `errorPromptCooldown` and no fresher prompt is up. Only the error's type is kept, never its
+    /// message. `eventId` links the report to the crash; `source` is a short label (`sync`).
+    /// Returns whether a prompt was raised.
+    @discardableResult
+    public func reportError(_ error: (any Error)?, eventId: String? = nil, source: String? = nil) -> Bool {
+      ops.raiseError(name: error.map(PromptFilter.name(of:)), eventId: eventId, source: source)
+    }
+
+    /// `reportError` with the error's type name, e.g. from a crash reporter.
+    @discardableResult
+    public func reportError(name: String?, eventId: String? = nil, source: String? = nil) -> Bool {
+      ops.raiseError(name: name, eventId: eventId, source: source)
+    }
+
+    /// The device was shaken: raises a shake prompt when the manifest sets `feedback.shake`. For
+    /// apps that detect shakes themselves (`motionEnded`); `ShakeSource` plugins call it for you.
+    @discardableResult
+    public func shake() -> Bool { ops.raiseShake() }
+
+    /// The user declined or closed the form: forget the prompt.
+    public func dismissPrompt() { ops.setPrompt(nil) }
+  }
+
+  private func setPrompt(_ prompt: FeedbackPrompt?) {
+    guard state.feedbackPrompt != prompt else { return }
+    state.feedbackPrompt = prompt
+    promptWatchers.values.forEach { $0(prompt) }
+  }
+
+  private func raise(_ prompt: FeedbackPrompt) {
+    setPrompt(prompt)
+    hooks.forEach { $0.onFeedbackPrompt?(prompt) }
+  }
+
+  private func raiseShake() -> Bool {
+    guard state.feedback.enabled, state.feedback.shake else { return false }
+    raise(FeedbackPrompt(trigger: .shake, at: now()))
+    return true
+  }
+
+  private func raiseError(name: String?, eventId: String?, source: String?) -> Bool {
+    let config = state.feedback
+    guard state.started, config.enabled, config.onError else { return false }
+    let at = now()
+    if let last = lastErrorPromptAt, at.timeIntervalSince(last) < errorPromptCooldown { return false }
+    // Leave a prompt the user may be answering right now (a fresh shake) alone.
+    if let current = state.feedbackPrompt, at.timeIntervalSince(current.at) < errorPromptCooldown { return false }
+    lastErrorPromptAt = at
+    raise(
+      FeedbackPrompt(
+        trigger: .error, at: at, eventId: PromptFilter.token(eventId), errorName: PromptFilter.errorName(name),
+        source: PromptFilter.token(source)))
+    return true
+  }
+
+  /// Listens for shakes while the prompt is watched and shake is on, and for captured errors while
+  /// onError is on. Follows manifest changes.
+  private func syncTriggers() {
+    let config = state.feedback
+    let wantShake = shakeSource != nil && !promptWatchers.isEmpty && config.enabled && config.shake
+    if wantShake, shakeSubscription == nil, let source = shakeSource {
+      shakeSubscription = source.onShake { [weak self] in _ = self?.raiseShake() }
+    } else if !wantShake, let subscription = shakeSubscription {
+      shakeSubscription = nil
+      subscription.cancel()
+    }
+    let wantErrors = errorSource != nil && state.started && config.enabled && config.onError
+    if wantErrors, errorSubscription == nil, let source = errorSource {
+      let name = source.name
+      errorSubscription = source.onError { [weak self] error in
+        _ = self?.raiseError(name: error.errorName, eventId: error.eventId, source: name)
+      }
+    } else if !wantErrors, let subscription = errorSubscription {
+      errorSubscription = nil
+      subscription.cancel()
+    }
   }
 
 
@@ -629,6 +757,8 @@ public final class IautiPlatform {
         context.merge(lines) { _, new in new }
       }
     }
+    // The prompt's event id wins over a plugin's last event id: it is the error the user saw.
+    if let prompt = state.feedbackPrompt { context.merge(prompt.context) { _, new in new } }
     context.merge(appContext) { _, new in new }
     let update = state.update
     return FeedbackReport(
@@ -747,7 +877,8 @@ public final class IautiPlatform {
 /// Cancels an `onChange` registration.
 public final class PlatformSubscription: Sendable {
   private let cancelAction: @Sendable () -> Void
-  init(_ cancel: @escaping @Sendable () -> Void) { cancelAction = cancel }
+  /// `cancel` runs when the subscription is cancelled. Plugins (shake and error sources) make their own.
+  public init(_ cancel: @escaping @Sendable () -> Void) { cancelAction = cancel }
   public func cancel() { cancelAction() }
 }
 

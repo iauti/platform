@@ -222,3 +222,67 @@ func isPlausibleEmail(_ email: String) -> Bool {
   else { return false }
   return true
 }
+
+// MARK: Prompts (spec §9.1)
+
+/// A moment to offer the feedback form: the user shook the device, or an error happened. The app
+/// shows its own "Something went wrong. Tell us what happened?" and opens the form; a report sent
+/// while the prompt is up carries it as context (`trigger`, `error.name`, `sentry.event`).
+public struct FeedbackPrompt: Sendable, Hashable {
+  public enum Trigger: String, Sendable, Hashable { case shake, error }
+
+  public var trigger: Trigger
+  /// When it was raised.
+  public var at: Date
+  /// The error tracker's event id (Sentry), when there is one.
+  public var eventId: String?
+  /// The error's type, e.g. `URLError`. Never its message.
+  public var errorName: String?
+  /// Who reported the error: `sentry`, or what the app passed.
+  public var source: String?
+
+  public init(trigger: Trigger, at: Date, eventId: String? = nil, errorName: String? = nil, source: String? = nil) {
+    self.trigger = trigger
+    self.at = at
+    self.eventId = eventId
+    self.errorName = errorName
+    self.source = source
+  }
+
+  /// What a report sent while this prompt is up gets in its context.
+  public var context: [String: String] {
+    var lines = ["trigger": trigger.rawValue]
+    lines["error.name"] = errorName
+    lines["error.source"] = source
+    lines["sentry.event"] = eventId
+    return lines
+  }
+}
+
+/// Spec §9.1: identifier-like values only. Anything else may be a message and is dropped.
+enum PromptFilter {
+  /// An error type: `^[A-Za-z_$][\w$.]{0,63}$`.
+  static func errorName(_ value: String?) -> String? {
+    guard let value, (1...64).contains(value.unicodeScalars.count) else { return nil }
+    for (i, c) in value.unicodeScalars.enumerated() {
+      let ok = isLetter(c) || c == "_" || c == "$" || (i > 0 && (isDigit(c) || c == "."))
+      if !ok { return nil }
+    }
+    return value
+  }
+
+  /// An event id or a label: `^[\w.:-]{1,64}$`.
+  static func token(_ value: String?) -> String? {
+    guard let value, (1...64).contains(value.unicodeScalars.count) else { return nil }
+    for c in value.unicodeScalars where !(isLetter(c) || isDigit(c) || "_.:-".unicodeScalars.contains(c)) {
+      return nil
+    }
+    return value
+  }
+
+  /// The type of a thrown error, e.g. `URLError` or `DecodingError`.
+  static func name(of error: any Error) -> String { String(describing: type(of: error)) }
+
+  private static func isLetter(_ c: Unicode.Scalar) -> Bool { ("a"..."z").contains(c) || ("A"..."Z").contains(c) }
+  private static func isDigit(_ c: Unicode.Scalar) -> Bool { ("0"..."9").contains(c) }
+}

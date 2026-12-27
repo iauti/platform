@@ -273,7 +273,7 @@ struct ConformanceTests {
       .filter { $0.hasSuffix(".json") }.sorted()
     #expect(
       files == [
-        "feedback.json", "hash.json", "manifest.json", "markdown.json", "notices.json", "presence.json", "prompt.json", "push.json",
+        "feedback-prompt.json", "feedback.json", "hash.json", "manifest.json", "markdown.json", "notices.json", "presence.json", "prompt.json", "push.json",
         "review.json",
         "text.json",
         "update.json", "versions.json",
