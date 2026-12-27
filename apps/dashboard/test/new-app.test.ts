@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyInput, normalize, seedManifest, validate, type NewAppInput } from '../src/lib/new-app';
 import { apiHostFor, DEFAULT_API_HOST, setupSnippets } from '../src/lib/snippets';
+import sdk from '../../../sdks/js-core/package.json';
 
 const suitcase = (): NewAppInput => ({
   ...emptyInput(),
@@ -65,7 +66,7 @@ describe('setup snippets', () => {
     expect(s[1]!.code).not.toContain('?key=');
     expect(s[1]!.install).toContain('IautiPlatformCloud');
     expect(s[2]!.code).toContain(`PlatformCloud(key = "${key}", storage = storage)`);
-    expect(s[2]!.install).toContain('com.iautilabs.platform:cloud:0.1.0');
+    expect(s[2]!.install).toContain(`com.iautilabs.platform:cloud:${sdk.version}`);
   });
   it('self-hosted: pass the host along', () => {
     const host = apiHostFor('https://abc.supabase.co/');

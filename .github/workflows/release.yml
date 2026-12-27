@@ -4,7 +4,9 @@
 # bumps the six public packages in lockstep (one fixed group) and writes their changelogs.
 # Merging that PR publishes NOTHING by itself: publishing is a manual run of this workflow
 # (Actions → Release → Run workflow, or `gh workflow run release.yml`) on main. It publishes every
-# version not yet on npm with provenance, tags it and creates its GitHub Release.
+# version not yet on npm with provenance, tags it and creates its GitHub Release, then tags
+# v<version> for the Swift package and the podspec (native versions follow npm, see
+# scripts/sync-native-version.mjs).
 #
 # Manual on purpose: trusted publishing needs each package to exist on npm and trust it first (see
 # scripts/bootstrap-npm.sh). Once trust is in place for all six, the `publish` job can run on push
@@ -106,3 +108,14 @@ jobs:
         with:
           script: pnpm run release
           create-github-releases: true
+      # Swift Package Manager and the podspec install from a plain version tag on the repo.
+      - name: Tag the native SDK version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="v$(node -p "require('./sdks/js-core/package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
+            echo "::notice::$VERSION already tagged"
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f "ref=refs/tags/$VERSION" -f "sha=${GITHUB_SHA}"
+          fi

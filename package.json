@@ -12,7 +12,7 @@
     "pack:check": "node scripts/pack-check.mjs",
     "vendor:server": "node scripts/vendor-server-modules.mjs",
     "changeset": "changeset",
-    "version": "changeset version && pnpm install --lockfile-only",
+    "version": "changeset version && node scripts/sync-native-version.mjs && pnpm install --lockfile-only",
     "release": "pnpm build && changeset publish"
   },
   "devDependencies": {
