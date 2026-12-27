@@ -10,6 +10,7 @@ import {
   ReportUpdateFactory,
   ReviewDecisionFactory,
   ReviewMomentResultFactory,
+  reviewDecided,
   ReviewPromptRecordFactory,
   SessionRecordFactory,
   SinkResultFactory,
@@ -18,6 +19,7 @@ import {
   ThreadFactory,
   UpdateResultFactory,
   type FeedbackTriggerConfig,
+  type ReviewMomentReason,
   type Manifest,
 } from '../src';
 
@@ -97,8 +99,11 @@ describe('review factories', () => {
   it('builds decisions, moment results and prompt records', () => {
     expect(ReviewDecisionFactory.show()).toEqual({ show: true, reason: 'ok' });
     expect(ReviewDecisionFactory.declined('cooldown')).toEqual({ show: false, reason: 'cooldown' });
-    expect(ReviewMomentResultFactory.shown()).toEqual({ shown: true, reason: 'ok' });
-    expect(ReviewMomentResultFactory.skipped('update_pending')).toEqual({ shown: false, reason: 'update_pending' });
+    expect(ReviewMomentResultFactory.shown()).toEqual({ shown: true, reason: 'ok', decided: true });
+    expect(ReviewMomentResultFactory.skipped('update_pending')).toEqual({ shown: false, reason: 'update_pending', decided: true });
+    expect(ReviewMomentResultFactory.skipped('unknown_moment')).toEqual({ shown: false, reason: 'unknown_moment', decided: false });
+    expect(['disabled', 'unknown_moment', 'unavailable'].map((r) => reviewDecided(r as ReviewMomentReason))).toEqual([false, false, false]);
+    expect(reviewDecided('cooldown')).toBe(true);
     expect(ReviewPromptRecordFactory.shown(7, '1.2.0')).toEqual({ at: 7, version: '1.2.0' });
   });
 });

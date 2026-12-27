@@ -2,7 +2,7 @@
  * Update reminders by push (spec §13): reading the payload the server sends, so a tap on the
  * notification can open the store.
  */
-import type { PushTokenType } from './plugin';
+import type { Identity, PushTokenType } from './plugin';
 
 /** What an update reminder carries. Either field may be missing. */
 export interface UpdateNotification {
@@ -59,3 +59,65 @@ export async function openUpdateFromNotification(
 
 /** The token types the server accepts, for code that forwards `pushTokenType`. */
 export const PUSH_TOKEN_TYPES: readonly PushTokenType[] = ['apns', 'fcm', 'expo'];
+
+/** Where the device's push token comes from: your push library (OneSignal, Firebase, Expo). */
+export interface PushTokenSource {
+  /** The service that issued the token: `apns` for a raw iOS token, `fcm` on Android, `expo`. */
+  type: PushTokenType;
+  /** The token the library holds now, or null when it has none (no permission yet). */
+  current(): Promise<string | null> | string | null;
+  /** Calls `listener` whenever the token changes or goes away. Returns the unsubscribe, if any. */
+  subscribe?(listener: (token: string | null) => void): (() => void) | void;
+}
+
+/** Builds the push part of `identify`: never a user id, only the device's token. */
+export class PushIdentityFactory {
+  /** A token the push library registered, with the service that issued it. */
+  static registered(token: string, type: PushTokenType): Identity {
+    return { pushToken: token, pushTokenType: type };
+  }
+
+  /** The token went away (permission revoked, reinstall): clears it on the server. */
+  static cleared(): Identity {
+    return { pushToken: '' };
+  }
+
+  /** The identity for a token, or the clearing one when there is none. */
+  static of(token: string | null, type: PushTokenType): Identity {
+    return token ? PushIdentityFactory.registered(token, type) : PushIdentityFactory.cleared();
+  }
+}
+
+/** The one call `syncPushToken` needs from the client. */
+export interface PushIdentifier {
+  identify(identity: Identity): Promise<unknown>;
+}
+
+/**
+ * Keeps the server's push token in step with your push library, so the dashboard can remind
+ * installs that are behind: sends the current token (if any), then every change, and clears it
+ * when it goes away. Never asks for permission. Failures are swallowed (the next change retries).
+ * Returns the unsubscribe.
+ */
+export function syncPushToken(ops: PushIdentifier, source: PushTokenSource): () => void {
+  const send = (token: string | null) => void ops.identify(PushIdentityFactory.of(token, source.type)).catch(() => undefined);
+  void Promise.resolve()
+    .then(() => source.current())
+    .then((token) => {
+      if (token) send(token);
+    })
+    .catch(() => undefined);
+  let off: (() => void) | void;
+  try {
+    off = source.subscribe?.(send);
+  } catch {
+    off = undefined;
+  }
+  return () => {
+    try {
+      off?.();
+    } catch {
+      /* the library's unsubscribe failed; nothing more to stop */
+    }
+  };
+}
