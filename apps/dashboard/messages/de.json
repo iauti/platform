@@ -24,7 +24,8 @@
       "titleAccent": "Entscheiden Sie, welche laufen dürfen.",
       "subtitle": "Update-Regeln, In-App-Hinweise, Feedback mit Screenshots und Push-Erinnerungen für Nutzer alter Builds — ein SDK für React Native, iOS und Android, ein Dashboard für alle Ihre Apps.",
       "note": "Kostenlos für eine App. Keine Kreditkarte nötig. SDKs unter MIT-Lizenz, Daten in der EU.",
-      "snippetLabel": "Einrichtung in einer React-Native-App"
+      "snippetLabel": "Einrichtung in einer {sdk}-App",
+      "sdkTabs": "SDK wählen"
     },
     "examples": {
       "eyebrow": "So sieht es aus",

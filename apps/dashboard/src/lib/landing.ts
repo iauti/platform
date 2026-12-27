@@ -15,7 +15,15 @@ export const START_TIMEOUT_SECONDS = 1.5;
 /** Every plan deletes data older than this (privacy §4, the retention job). */
 export const RETENTION_MONTHS = 13;
 
-export const SNIPPET = `import { createPlatform, updates, notices,
+/**
+ * The hero's setup code, one tab per SDK. Shorter than the dashboard's copy-paste snippets
+ * (lib/snippets.ts) but the same calls; test/landing.test.ts keeps the two in step.
+ */
+export const HERO_SNIPPETS = [
+  {
+    id: 'react-native',
+    label: 'React Native',
+    code: `import { createPlatform, updates, notices,
          feedback, review } from '@iauti/platform'
 import { reactNativePlatform, storeReview }
          from '@iauti/platform-react-native'
@@ -31,4 +39,51 @@ export const ops = createPlatform({ app: 'my-app' })
   .with(review())
 
 await ops.start()  // at most 1.5 s, then cache
-ops.updates.get()  // { outcome: 'required', … }`;
+ops.updates.get()  // { outcome: 'required', … }`,
+  },
+  {
+    id: 'swift',
+    label: 'Swift',
+    code: `import IautiPlatform
+import IautiPlatformCloud
+import IautiPlatformUI
+import SwiftUI
+
+@main struct MyApp: App {
+  @StateObject var ops = IautiPlatform(app: "my-app")
+    .use(PlatformCloud(key: "ipk_…"))
+    .use(ITunesLookup())
+
+  var body: some Scene {
+    WindowGroup {
+      ContentView()
+        .platformUpdatePrompt(ops)
+        // at most 1.5 s, then cache
+        .task { await ops.start() }
+    }
+  }
+}
+// ops.updates.current.outcome  // .required, …`,
+  },
+  {
+    id: 'kotlin',
+    label: 'Kotlin',
+    code: `class App : Application() {
+  lateinit var platform: IautiPlatform
+
+  override fun onCreate() {
+    super.onCreate()
+    val storage = SharedPreferencesStorage(this)
+    platform = IautiPlatform
+      .builder(app = "my-app", info = AndroidPlatform.info(this))
+      .use(storage)
+      .use(PlatformCloud(key = "ipk_…", storage = storage))
+      .build()
+    ProcessLifecycleOwner.get().lifecycleScope.launch {
+      platform.start()  // at most 1.5 s, then cache
+    }
+  }
+}
+// platform.updates.state.value.outcome  // Outcome.REQUIRED, …`,
+  },
+] as const;

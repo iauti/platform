@@ -24,7 +24,8 @@
       "titleAccent": "Decide which ones may run.",
       "subtitle": "Update rules, in-app notices, feedback with screenshots and push reminders for users on old builds — one SDK for React Native, iOS and Android, one dashboard for every app you ship.",
       "note": "Free for one app. No card needed. MIT-licensed SDKs, data in the EU.",
-      "snippetLabel": "Setup in a React Native app"
+      "snippetLabel": "Setup in a {sdk} app",
+      "sdkTabs": "Choose your SDK"
     },
     "examples": {
       "eyebrow": "See it in action",
