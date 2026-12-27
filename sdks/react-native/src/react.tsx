@@ -1,9 +1,10 @@
 /** React bindings: one provider, small hooks that re-render only on the value they read. */
-import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { Component, createContext, useContext, useEffect, useRef, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import type {
   PlatformBase,
   FeedbackApi,
   FeedbackConfig,
+  FeedbackPrompt,
   Notice,
   NoticesApi,
   Store,
@@ -67,4 +68,76 @@ export function useThreads(): Thread[] {
 export function useShakeToReport(onShake: () => void) {
   const feedback = need(usePlatform(), 'feedback');
   useEffect(() => feedback.onShake(onShake), [feedback, onShake]);
+}
+
+/** The current feedback prompt (after a shake or an error), or null. */
+export function useFeedbackPrompt(): FeedbackPrompt | null {
+  return useStore(need(usePlatform(), 'feedback').prompt$);
+}
+
+/** Prompts already handed to an `open` callback, so a remount does not open the form twice. */
+const opened = new WeakSet<FeedbackPrompt>();
+
+/**
+ * Calls `open(prompt)` once for each shake or error prompt (manifest `feedback.shake` /
+ * `feedback.onError`). Show "Something went wrong. Tell us what happened?" for `trigger: 'error'`
+ * and open your form; call `ops.feedback.dismissPrompt()` when the user says no or closes it.
+ * Use it instead of `useShakeToReport`, not with it, or a shake opens the form twice.
+ */
+export function useFeedbackTrigger(open: (prompt: FeedbackPrompt) => void) {
+  const feedback = need(usePlatform(), 'feedback');
+  const latest = useRef(open);
+  latest.current = open;
+  useEffect(() => {
+    const handle = (prompt: FeedbackPrompt | null) => {
+      if (!prompt || opened.has(prompt)) return;
+      opened.add(prompt);
+      latest.current(prompt);
+    };
+    const off = feedback.prompt$.subscribe(handle);
+    handle(feedback.prompt$.get());
+    return off;
+  }, [feedback]);
+}
+
+export interface PlatformErrorBoundaryProps {
+  children?: ReactNode;
+  /** What to render after a render error. `reset` renders the children again. */
+  fallback: ReactNode | ((props: { error: unknown; reset(): void }) => ReactNode);
+  /** Label for the report context (`error.source`). Default `boundary`. */
+  source?: string;
+  /** Called with the error as well, e.g. to send it to Sentry first and pass its event id back. */
+  onError?(error: unknown, info: ErrorInfo): { eventId?: string } | void;
+}
+
+/**
+ * An error boundary that calls `ops.feedback.reportError` (an error prompt when the manifest sets
+ * `feedback.onError`) and renders `fallback`. Only the error's type reaches the report.
+ */
+export class PlatformErrorBoundary extends Component<PlatformErrorBoundaryProps, { error: unknown; failed: boolean }> {
+  static override contextType = Context;
+  declare context: AnyOps | null;
+  override state = { error: null as unknown, failed: false };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { error, failed: true };
+  }
+
+  override componentDidCatch(error: unknown, info: ErrorInfo) {
+    let eventId: string | undefined;
+    try {
+      eventId = this.props.onError?.(error, info)?.eventId;
+    } catch {
+      /* the app's handler must not break the fallback */
+    }
+    this.context?.feedback?.reportError(error, { source: this.props.source ?? 'boundary', ...(eventId ? { eventId } : {}) });
+  }
+
+  reset = () => this.setState({ error: null, failed: false });
+
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    const { fallback } = this.props;
+    return typeof fallback === 'function' ? fallback({ error: this.state.error, reset: this.reset }) : fallback;
+  }
 }

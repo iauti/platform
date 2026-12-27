@@ -207,6 +207,48 @@ function FeedbackScreen() {
 - `ops.feedback.captureScreen()` takes the screenshot. Take it **before** you show your form, so
   the form is not in it.
 - `useShakeToReport(open)` calls `open` on a shake when the manifest sets `feedback.shake`.
+
+### After an error
+
+Set `feedback.onError` in the manifest (the dashboard's "Ask after an error"), then report errors
+and open the form from one place:
+
+```tsx
+import { PlatformErrorBoundary, useFeedbackTrigger } from '@iauti/platform-react-native';
+
+function FeedbackTrigger() {
+  const ops = usePlatform<typeof import('@/platform').ops>();
+  useFeedbackTrigger((prompt) => {
+    if (prompt.trigger === 'shake') return openFeedbackForm();
+    // 'error': ask first; the report sent next carries the error's type and Sentry event id.
+    Alert.alert('Something went wrong', 'Tell us what happened?', [
+      { text: 'Not now', style: 'cancel', onPress: () => ops.feedback.dismissPrompt() },
+      { text: 'Tell us', onPress: () => openFeedbackForm() },
+    ]);
+  });
+  return null;
+}
+
+<PlatformErrorBoundary fallback={({ reset }) => <CrashScreen onRetry={reset} />}>
+  <App />
+</PlatformErrorBoundary>;
+
+try { await sync(); } catch (e) { ops.feedback.reportError(e, { source: 'sync' }); }
+```
+
+- `ops.feedback.reportError(error, { eventId?, source? })` raises a prompt only when the manifest
+  sets `onError`, the client has started, and no error prompt was raised in the last 5 minutes
+  (`feedback({ errorCooldownMs })`). It returns whether it did.
+- Only `error.name` (`TypeError`) is kept, never the message or stack. A report sent while the
+  prompt is up gets `trigger: error`, `error.name`, `error.source` and `sentry.event` in its
+  context, shown in the preview. `ops.feedback.dismissPrompt()` forgets the prompt; a sent report
+  clears it.
+- `useFeedbackTrigger` also opens on shakes (`feedback.shake`): use it **instead of**
+  `useShakeToReport`. `useFeedbackPrompt()` returns the current prompt for your own UI.
+- `PlatformErrorBoundary` calls `reportError` for render errors; its `onError(error, info)` may
+  return `{ eventId }` (e.g. from `Sentry.captureException`). With Sentry, `sentry(Sentry, {
+  promptOnError: true })` reports every captured error instead; see
+  [Sentry](plugins/sentry.md).
 - Replies need a sink that returns a thread token and a `ThreadSource` (the Supabase plugin has
   both): `useThreads()`, `ops.feedback.messages(token)`, `ops.feedback.reply(token, text)`.
 
