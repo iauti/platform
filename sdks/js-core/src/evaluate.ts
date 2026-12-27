@@ -14,9 +14,11 @@ import {
   type Notice,
   type NumberRange,
   type Outcome,
+  type Rule,
   type TextFormat,
   type VersionRange,
 } from './manifest';
+import type { AppInfo } from './plugin';
 import { compareVersions } from './version';
 
 export interface EvalContext {
@@ -31,6 +33,30 @@ export interface EvalContext {
   installHash?: string;
   /** ISO 8601 or epoch milliseconds. */
   now: string | number;
+}
+
+/** Builds the context the evaluators read. */
+export class EvalContextFactory {
+  /** The running install: its app info, install id and hash, and the clock. */
+  static of(info: AppInfo, installId: string | undefined, installHash: string | undefined, now: number): EvalContext {
+    return {
+      platform: info.platform,
+      version: info.version,
+      ...(info.build !== undefined ? { build: info.build } : {}),
+      ...(info.osVersion ? { osVersion: info.osVersion } : {}),
+      ...(info.region ? { region: info.region } : {}),
+      ...(info.locale ? { locale: info.locale } : {}),
+      ...(info.installSource ? { installSource: info.installSource } : {}),
+      ...(installId ? { installId } : {}),
+      ...(installHash ? { installHash } : {}),
+      now,
+    };
+  }
+
+  /** Before `start()`: no platform, so no rule's condition holds. */
+  static notStarted(): EvalContext {
+    return { platform: '', version: '0', now: 0 };
+  }
 }
 
 const time = (value: string | number) => (typeof value === 'number' ? value : Date.parse(value));
@@ -140,6 +166,43 @@ export interface UpdateResult {
   format?: TextFormat;
 }
 
+/** Builds every `UpdateResult` the evaluator returns (spec §6), one method per meaning. */
+export class UpdateResultFactory {
+  /** Nothing to show, and why. Carries the platform's store link when it has one. */
+  static none(reason: UpdateReason, storeUrl?: string): UpdateResult {
+    return { outcome: 'none', reason, ...(storeUrl ? { storeUrl } : {}) };
+  }
+
+  /** No manifest yet (not started, or none cached or loaded). */
+  static noManifest(): UpdateResult {
+    return UpdateResultFactory.none('no_manifest');
+  }
+
+  /** `rule` matched: its outcome, before the target, text and link are filled in. */
+  static matchedRule(rule: Pick<Rule, 'id' | 'outcome'>, storeUrl?: string): UpdateResult {
+    return { outcome: rule.outcome, reason: 'rule', ruleId: rule.id, ...(storeUrl ? { storeUrl } : {}) };
+  }
+
+  /** No rule matched and the version is below the platform's minimum. */
+  static belowMinimum(storeUrl?: string): UpdateResult {
+    return { outcome: 'required', reason: 'below_minimum', ...(storeUrl ? { storeUrl } : {}) };
+  }
+
+  /** No rule matched and the version is below the platform's latest. */
+  static belowLatest(storeUrl?: string): UpdateResult {
+    return { outcome: 'recommended', reason: 'below_latest', ...(storeUrl ? { storeUrl } : {}) };
+  }
+
+  /**
+   * The floor: a rule's softer outcome raised to `required` because the version is below the
+   * minimum. Keeps the rule's target, text and link, drops its id.
+   */
+  static floored(result: UpdateResult): UpdateResult {
+    const { ruleId: _ruleId, ...rest } = result;
+    return { ...rest, outcome: 'required', reason: 'below_minimum' };
+  }
+}
+
 export interface UpdateInput {
   /** The version the store serves now, when a StoreVersionSource looked it up. */
   storeVersion?: string | null;
@@ -152,17 +215,17 @@ export function evaluateUpdate(
   facts: Facts = {},
   input: UpdateInput = {},
 ): UpdateResult {
-  if (!manifest) return { outcome: 'none', reason: 'no_manifest' };
+  if (!manifest) return UpdateResultFactory.noManifest();
   const p = manifest.platforms?.[ctx.platform];
   const cmp = (other: string) => compareVersions(ctx.version, other);
-  const base = (): Pick<UpdateResult, 'storeUrl'> => (p?.storeUrl ? { storeUrl: p.storeUrl } : {});
+  const storeUrl = p?.storeUrl;
 
-  if (p?.exempt?.some((v) => cmp(v) === 0)) return { outcome: 'none', reason: 'exempt', ...base() };
+  if (p?.exempt?.some((v) => cmp(v) === 0)) return UpdateResultFactory.none('exempt', storeUrl);
 
   let result: UpdateResult;
   const rule = (manifest.rules ?? []).find((r) => matches(r.when, ctx, facts, r.id));
   if (rule) {
-    result = { outcome: rule.outcome, reason: 'rule', ruleId: rule.id, ...base() };
+    result = UpdateResultFactory.matchedRule(rule, storeUrl);
     const target = rule.target ?? p?.latest;
     if (target) result.target = target;
     const message = rule.message ?? p?.message;
@@ -172,12 +235,11 @@ export function evaluateUpdate(
     }
     if (rule.url) result.url = rule.url;
   } else {
-    if (!p) return { outcome: 'none', reason: 'no_platform' };
-    if (p.minimum && cmp(p.minimum) < 0) result = { outcome: 'required', reason: 'below_minimum' };
+    if (!p) return UpdateResultFactory.none('no_platform');
+    if (p.minimum && cmp(p.minimum) < 0) result = UpdateResultFactory.belowMinimum(storeUrl);
     else if (p.latest && cmp(p.latest) < 0 && !p.skip?.some((v) => cmp(v) === 0))
-      result = { outcome: 'recommended', reason: 'below_latest' };
-    else result = { outcome: 'none', reason: 'up_to_date' };
-    Object.assign(result, base());
+      result = UpdateResultFactory.belowLatest(storeUrl);
+    else result = UpdateResultFactory.none('up_to_date', storeUrl);
     const target = p.latest ?? p.minimum;
     if (target) result.target = target;
     if (p.message && result.outcome !== 'none') {
@@ -193,22 +255,20 @@ export function evaluateUpdate(
     cmp(p.minimum) < 0 &&
     severity(result.outcome) < severity('required')
   ) {
-    result = { ...result, outcome: 'required', reason: 'below_minimum' };
-    delete result.ruleId;
+    result = UpdateResultFactory.floored(result);
     if (!result.target) result.target = p.latest ?? p.minimum;
   }
 
   if (result.outcome === 'required' || result.outcome === 'recommended') {
-    const none = (reason: UpdateReason): UpdateResult => ({ outcome: 'none', reason, ...base() });
-    if (result.target && cmp(result.target) >= 0) return none('up_to_date');
+    if (result.target && cmp(result.target) >= 0) return UpdateResultFactory.none('up_to_date', storeUrl);
     if (p?.minOs && ctx.osVersion && compareVersions(ctx.osVersion, p.minOs) < 0)
-      return none('os_unsupported');
+      return UpdateResultFactory.none('os_unsupported', storeUrl);
     if (
       result.target &&
       typeof input.storeVersion === 'string' &&
       compareVersions(input.storeVersion, result.target) < 0
     )
-      return none('store_not_ready');
+      return UpdateResultFactory.none('store_not_ready', storeUrl);
   }
   return result;
 }
@@ -230,11 +290,25 @@ export function evaluateNotices(
   );
 }
 
+/** One review prompt the store was asked to show. */
+export interface ReviewPromptRecord {
+  at: string | number;
+  version: string;
+}
+
+/** Builds the review prompt records kept on the device. */
+export class ReviewPromptRecordFactory {
+  /** The store was asked to show its review prompt at `at`, in app version `version`. */
+  static shown(at: number, version: string): ReviewPromptRecord {
+    return { at, version };
+  }
+}
+
 export interface ReviewHistory {
   sessions: number;
   /** ISO 8601 or epoch ms of the first launch the SDK saw. */
   firstSeenAt: string | number;
-  prompts: { at: string | number; version: string }[];
+  prompts: ReviewPromptRecord[];
 }
 export type ReviewReason =
   | 'disabled'
@@ -247,6 +321,24 @@ export type ReviewReason =
   | 'yearly_cap'
   | 'ok';
 
+/** Whether a review moment may show the store prompt (spec §8), and why. */
+export interface ReviewDecision {
+  show: boolean;
+  reason: ReviewReason;
+}
+
+export class ReviewDecisionFactory {
+  /** Every check passed: ask the store for its prompt. */
+  static show(): ReviewDecision {
+    return { show: true, reason: 'ok' };
+  }
+
+  /** A check failed: `reason` says which. */
+  static declined(reason: ReviewReason): ReviewDecision {
+    return { show: false, reason };
+  }
+}
+
 const DAY = 86_400_000;
 
 /** Spec §8. */
@@ -256,8 +348,8 @@ export function evaluateReview(
   facts: Facts,
   momentId: string,
   history: ReviewHistory,
-): { show: boolean; reason: ReviewReason } {
-  const no = (reason: ReviewReason) => ({ show: false, reason });
+): ReviewDecision {
+  const no = ReviewDecisionFactory.declined;
   const review = manifest?.review;
   if (!review || review.enabled === false) return no('disabled');
   const moment = review.moments?.find((m) => m.id === momentId);
@@ -277,7 +369,7 @@ export function evaluateReview(
   if (last !== null && (now - last) / DAY < (review.cooldownDays ?? 120)) return no('cooldown');
   if (times.filter((t) => now - t < 365 * DAY).length >= (review.maxPerYear ?? 3))
     return no('yearly_cap');
-  return { show: true, reason: 'ok' };
+  return ReviewDecisionFactory.show();
 }
 
 /** How one trigger behaves, resolved from the manifest (spec §9.1). */

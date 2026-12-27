@@ -2,7 +2,7 @@
  * Your own Supabase project as the IAUTI Platform backend: manifest, feedback, reply threads, board.
  * Apply `supabase/platform.sql` first. No dependency on @supabase/supabase-js: pass your client.
  */
-import { definePlugin, retryable, type Attachment, type Plugin } from '@iauti/platform';
+import { definePlugin, IdeaFactory, retryable, SinkResultFactory, type Attachment, type Plugin } from '@iauti/platform';
 
 interface RpcResult<T> {
   data: T | null;
@@ -90,7 +90,7 @@ export function supabase(client: SupabaseLike, options: SupabasePluginOptions = 
               name: 'supabase',
               async submit(report) {
                 const token = await call<string>('platform_submit_report', { p_report: report });
-                return token ? { threadToken: token } : {};
+                return SinkResultFactory.of(token);
               },
             },
             threadSource: {
@@ -155,7 +155,7 @@ export function supabase(client: SupabaseLike, options: SupabasePluginOptions = 
                   p_body: idea.body ?? null,
                   p_voter: voter,
                 });
-                return { id: id ?? '', title: idea.title, status: 'open', votes: 1, voted: true };
+                return IdeaFactory.proposed(id ?? '', idea.title);
               },
             },
           }

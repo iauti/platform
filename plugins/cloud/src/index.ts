@@ -12,11 +12,26 @@
 import {
   definePlugin,
   retryable,
+  SinkResultFactory,
   type FeedbackReport,
   type Plugin,
   type PresenceSnapshot,
   type SinkMeta,
 } from '@iauti/platform';
+
+/** The body of `POST /v1/reports`. */
+export interface ReportUpload {
+  report: FeedbackReport;
+  /** Links the report to the install that checked in (installs table). */
+  installId?: string;
+}
+
+export class ReportUploadFactory {
+  /** `report` as the cloud stores it, with the sender's install id when the runtime knows it. */
+  static of(report: FeedbackReport, installId?: string): ReportUpload {
+    return { report, ...(installId ? { installId } : {}) };
+  }
+}
 
 /** The hosted IAUTI Platform Cloud API. Self-hosters pass their own `host`. */
 export const PLATFORM_CLOUD_HOST = 'https://vrikczqbetcgztgczzlt.supabase.co/functions/v1/platform-api';
@@ -116,11 +131,13 @@ export function platformCloud(options: PlatformCloudOptions): Plugin {
               async submit(report: FeedbackReport, meta?: SinkMeta) {
                 // The install id links the report to the install that checked in (installs table).
                 const fitted = { ...report, attachments: cloudAttachments(report.attachments) };
-                const body = meta?.installId ? { report: fitted, installId: meta.installId } : { report: fitted };
-                const response = await call('POST', '/v1/reports', body);
+                const response = await call('POST', '/v1/reports', ReportUploadFactory.of(fitted, meta?.installId));
                 check(response, 'report');
                 const reply = (await response.json().catch(() => null)) as { threadToken?: unknown } | null;
-                return typeof reply?.threadToken === 'string' ? { threadToken: reply.threadToken } : {};
+                // Any string is a token here, the empty one included.
+                return typeof reply?.threadToken === 'string'
+                  ? SinkResultFactory.threaded(reply.threadToken)
+                  : SinkResultFactory.unthreaded();
               },
             },
           }),

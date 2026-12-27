@@ -11,7 +11,7 @@
  *   and call its `forward` from your `beforeSend`, so events you drop or sample out never prompt
  *   or link; `true` uses an event processor, which runs before `beforeSend` and cannot tell.
  */
-import { definePlugin, type CapturedError, type ErrorSource, type FeedbackReport, type Plugin } from '@iauti/platform';
+import { CapturedErrorFactory, definePlugin, type CapturedError, type ErrorSource, type FeedbackReport, type Plugin } from '@iauti/platform';
 
 /** The parts of a Sentry event `promptOnError` reads. It never changes the event. */
 export interface SentryEventLike {
@@ -126,7 +126,7 @@ export function capturedError(event: SentryEventLike): CapturedError | null {
   if (values.length === 0 && event.level !== 'error' && event.level !== 'fatal') return null;
   // Sentry lists chained exceptions innermost first; the last one is what was thrown.
   const errorName = values[values.length - 1]?.type;
-  return { ...(errorName ? { errorName } : {}), ...(event.event_id ? { eventId: event.event_id } : {}) };
+  return CapturedErrorFactory.event(errorName, event.event_id);
 }
 
 /**

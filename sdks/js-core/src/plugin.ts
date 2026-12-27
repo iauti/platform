@@ -34,6 +34,16 @@ export interface Attachment {
   bytes?: number;
 }
 
+/** The decoded size of base64 `data`, in bytes. */
+export const base64Bytes = (data: string): number => Math.floor((data.length * 3) / 4);
+
+export class AttachmentFactory {
+  /** A screen capture: base64 JPEG `data`, as the platform plugins capture it. */
+  static screenshot(data: string): Attachment {
+    return { filename: 'screen.jpg', contentType: 'image/jpeg', data, bytes: base64Bytes(data) };
+  }
+}
+
 /** What the device can do. React Native, Swift and Kotlin each ship one. */
 export interface PlatformPort {
   info(): Promise<Omit<AppInfo, 'app'>> | Omit<AppInfo, 'app'>;
@@ -73,6 +83,39 @@ export interface ReportApp {
   installSource?: string;
 }
 
+/** Builds a report's `app` from the running app's info, leaving out what it does not know. */
+export class ReportAppFactory {
+  static of(info: AppInfo): ReportApp {
+    return {
+      id: info.app,
+      platform: info.platform,
+      version: info.version,
+      ...(info.build !== undefined ? { build: info.build } : {}),
+      ...(info.osVersion ? { osVersion: info.osVersion } : {}),
+      ...(info.locale ? { locale: info.locale } : {}),
+      ...(info.installSource ? { installSource: info.installSource } : {}),
+    };
+  }
+}
+
+/** The update decision the app was under when the report was written. */
+export interface ReportUpdate {
+  ruleId?: string;
+  outcome: string;
+  manifestVersion?: number;
+}
+
+export class ReportUpdateFactory {
+  /** The decision's outcome and rule, and the manifest version it came from. */
+  static of(update: Pick<UpdateResult, 'outcome' | 'ruleId'>, manifestVersion?: number): ReportUpdate {
+    return {
+      outcome: update.outcome,
+      ...(update.ruleId ? { ruleId: update.ruleId } : {}),
+      ...(manifestVersion !== undefined ? { manifestVersion } : {}),
+    };
+  }
+}
+
 /** Spec §11. Everything here was shown to the user before sending. */
 export interface FeedbackReport {
   id: string;
@@ -82,7 +125,7 @@ export interface FeedbackReport {
   context: Record<string, string>;
   attachments: Attachment[];
   app: ReportApp;
-  update?: { ruleId?: string; outcome: string; manifestVersion?: number };
+  update?: ReportUpdate;
   createdAt: string;
 }
 
@@ -95,6 +138,23 @@ export interface SinkMeta {
 export interface SinkResult {
   /** Lets the app show replies later (ThreadSource). */
   threadToken?: string;
+}
+
+export class SinkResultFactory {
+  /** The backend opened a reply thread for the report. */
+  static threaded(threadToken: string): SinkResult {
+    return { threadToken };
+  }
+
+  /** Delivered, with no reply thread. */
+  static unthreaded(): SinkResult {
+    return {};
+  }
+
+  /** `threaded` when the backend answered with a token, else `unthreaded`. */
+  static of(threadToken: string | null | undefined): SinkResult {
+    return threadToken ? SinkResultFactory.threaded(threadToken) : SinkResultFactory.unthreaded();
+  }
 }
 
 export interface FeedbackSink {
@@ -132,6 +192,13 @@ export interface Idea {
   voted: boolean;
   shippedIn?: string;
 }
+export class IdeaFactory {
+  /** An idea the voter just proposed: open, with their own vote. */
+  static proposed(id: string, title: string): Idea {
+    return { id, title, status: 'open', votes: 1, voted: true };
+  }
+}
+
 export interface BoardSource {
   name: string;
   list(voterId: string): Promise<Idea[]>;
@@ -186,6 +253,13 @@ export interface CapturedError {
   errorName?: string;
   /** The id the error tracker gave the event (a Sentry event id), so the report links to it. */
   eventId?: string;
+}
+
+export class CapturedErrorFactory {
+  /** An error event: what was thrown (its type, never the message) and the tracker's event id. */
+  static event(errorName?: string, eventId?: string): CapturedError {
+    return { ...(errorName ? { errorName } : {}), ...(eventId ? { eventId } : {}) };
+  }
 }
 
 /**

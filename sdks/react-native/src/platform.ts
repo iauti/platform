@@ -4,6 +4,7 @@
  */
 import { Linking, NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 import {
+  AttachmentFactory,
   definePlugin,
   memoryStorage,
   type AppInfo,
@@ -347,7 +348,7 @@ function screenCapture(modules: ReactNativeModules) {
     const shot = unwrap<ViewShotModule>(pick(modules.viewShot, loadViewShot), 'captureScreen');
     if (!shot?.captureScreen) return null;
     const data = await shot.captureScreen({ format: 'jpg', quality: 0.7, result: 'base64' });
-    return { filename: 'screen.jpg', contentType: 'image/jpeg', data, bytes: Math.floor((data.length * 3) / 4) };
+    return AttachmentFactory.screenshot(data);
   };
 }
 
