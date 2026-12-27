@@ -27,7 +27,12 @@ export interface SentryLike {
     feedback: { message: string; email?: string; name?: string; associatedEventId?: string; tags?: Record<string, string> },
     hint?: { attachments?: { filename: string; data: Uint8Array | string; contentType?: string }[] },
   ): unknown;
-  addEventProcessor?(processor: (event: SentryEventLike, hint?: unknown) => SentryEventLike | null): void;
+  /**
+   * Sentry types its processors with its own `Event` (a stricter `level` union, promise returns);
+   * the plugin's processor only reads a few fields, so any Sentry SDK's `addEventProcessor` fits.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any Sentry SDK's processor type
+  addEventProcessor?(processor: (event: any, hint?: any) => any): void;
 }
 
 export interface SentryPluginOptions {
@@ -58,7 +63,7 @@ function errorSource(Sentry: SentryLike): ErrorSource {
       listeners.add(listener);
       if (!added) {
         added = true;
-        Sentry.addEventProcessor?.((event) => {
+        Sentry.addEventProcessor?.((event: SentryEventLike) => {
           try {
             const error = capturedError(event);
             // Outside Sentry's pipeline, so the app's prompt UI can never delay or break the event.

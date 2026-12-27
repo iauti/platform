@@ -400,6 +400,9 @@ importers:
       '@iauti/platform':
         specifier: workspace:*
         version: link:../../sdks/js-core
+      '@sentry/core':
+        specifier: ^10.75.2
+        version: 10.78.2
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.1
@@ -2306,6 +2309,14 @@ packages:
 
   '@schummar/icu-type-parser@1.21.5':
     resolution: {integrity: sha512-bXHSaW5jRTmke9Vd0h5P7BtWZG9Znqb8gSDxZnxaGSJnGwPLDPfS+3g0BKzeWqzgZPsIVZkM7m2tbo18cm5HBw==}
+
+  '@sentry/conventions@0.16.0':
+    resolution: {integrity: sha512-fO9PLmHdVURcSPUpWCItWAtgKiMwGdJHbovoSEyLplX5sxs2ugvI4CBPTrkkgqhObnZOD0CnWBKDzSVQYBKEyQ==}
+    engines: {node: '>=14'}
+
+  '@sentry/core@10.78.2':
+    resolution: {integrity: sha512-UPFVVa58zPFkvKgjW/GfE1oEHLKyp+BX2O61nD3TCr/JJXkjcZjYGrWE6ukhenyiA0OjhXL5zh9rZ/Nrpnom5g==}
+    engines: {node: '>=18'}
 
   '@sinclair/typebox@0.27.12':
     resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
@@ -7109,6 +7120,12 @@ snapshots:
   '@rolldown/pluginutils@1.1.2': {}
 
   '@schummar/icu-type-parser@1.21.5': {}
+
+  '@sentry/conventions@0.16.0': {}
+
+  '@sentry/core@10.78.2':
+    dependencies:
+      '@sentry/conventions': 0.16.0
 
   '@sinclair/typebox@0.27.12': {}
 

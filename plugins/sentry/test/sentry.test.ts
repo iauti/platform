@@ -42,7 +42,7 @@ describe('sentry plugin', () => {
       const S: SentryLike = {
         setTag: () => {},
         lastEventId: () => lastEventId,
-        addEventProcessor: (p) => void processors.push(p),
+        addEventProcessor: (p) => void processors.push(p as unknown as (e: SentryEventLike) => SentryEventLike | null),
       };
       return { S, processors, capture: (e: SentryEventLike) => processors.reduce<SentryEventLike | null>((ev, p) => (ev ? p(ev) : ev), e) };
     }
