@@ -1,5 +1,11 @@
 # @iauti/platform
 
+## 0.3.4
+
+### Patch Changes
+
+- [`7b09ee0`](https://github.com/iauti/platform/commit/7b09ee05393ec7b7404eff01bafd857560703e40) Thanks [@gugell](https://github.com/gugell)! - The Swift and Kotlin UI modules ship their own text in English, German, Romanian and Russian: a String Catalog in `IautiPlatformUI` and `iauti_platform_*` string resources in `com.iautilabs.platform:ui`, following the app's language. The strings types still take your own text; on Android an empty field now means the SDK's text, and `platformNotices`/`PlatformNotices` take an optional close label.
+
 ## 0.3.3
 
 ### Patch Changes

@@ -52,7 +52,7 @@ await ops.start()`,
       id: 'swift',
       label: 'Swift',
       install:
-        '.package(url: "https://github.com/iauti/platform", from: "0.3.3")  // products: IautiPlatform, IautiPlatformCloud, IautiPlatformReview, IautiPlatformUI',
+        '.package(url: "https://github.com/iauti/platform", from: "0.3.4")  // products: IautiPlatform, IautiPlatformCloud, IautiPlatformReview, IautiPlatformUI',
       code: `import IautiPlatform
 import IautiPlatformCloud
 import IautiPlatformReview
@@ -88,7 +88,7 @@ struct ${typeName}App: App {
       id: 'kotlin',
       label: 'Kotlin',
       install:
-        'implementation("com.iautilabs.platform:core:0.3.3")\nimplementation("com.iautilabs.platform:cloud:0.3.3")\nimplementation("com.iautilabs.platform:android:0.3.3")\nimplementation("com.iautilabs.platform:ui:0.3.3")',
+        'implementation("com.iautilabs.platform:core:0.3.4")\nimplementation("com.iautilabs.platform:cloud:0.3.4")\nimplementation("com.iautilabs.platform:android:0.3.4")\nimplementation("com.iautilabs.platform:ui:0.3.4")',
       code: `class App : Application() {
     lateinit var platform: IautiPlatform
 

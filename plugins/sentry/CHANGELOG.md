@@ -1,5 +1,11 @@
 # @iauti/platform-sentry
 
+## 0.3.4
+
+### Patch Changes
+
+- [`f97114c`](https://github.com/iauti/platform/commit/f97114c576e18af7ab09a48c2b668bdd296786b1) Thanks [@gugell](https://github.com/gugell)! - `sentryErrors()`: forward from your `beforeSend` the events you keep and pass it as `promptOnError: errors`, so an event `beforeSend` or sampling drops never raises the feedback prompt, and `linkEvents` links the last forwarded error instead of `Sentry.lastEventId()`. `promptOnError: true` is unchanged: its event processor runs before `beforeSend`, so use it only without a `beforeSend` filter. A listener that throws no longer rejects unhandled.
+
 ## 0.3.3
 
 No changes in this release.
