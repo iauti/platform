@@ -1,5 +1,11 @@
 # @iauti/platform-sentry
 
+## 0.3.1
+
+### Patch Changes
+
+- [`09cc5d5`](https://github.com/iauti/platform/commit/09cc5d5e3fd0f0425e54ab180e8e3b8e761978de) Thanks [@gugell](https://github.com/gugell)! - `sentry(Sentry, …)` typechecks again with the real `@sentry/react-native` / `@sentry/browser` object: `addEventProcessor` (new in 0.3.0) now accepts any Sentry SDK's processor type. A type test against `@sentry/core` keeps it that way.
+
 ## 0.3.0
 
 ### Minor Changes
