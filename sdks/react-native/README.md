@@ -48,8 +48,25 @@ Backends are plugins: [`@iauti/platform-cloud`](https://www.npmjs.com/package/@i
 
 ## Update reminders by push
 
-Pass the push token (and, when you know it, its type) to `identify`. The dashboard can then remind
-outdated installs to update; on a tap, hand the payload to `openStoreFromNotification`:
+Give `startPlatform` your push library's token, and the dashboard can remind outdated installs to
+update. It sends the current token, every change, and clears it when it goes away; it never asks
+for permission:
+
+```ts
+import { startPlatform } from '@iauti/platform-react-native';
+import { OneSignal } from 'react-native-onesignal';
+
+startPlatform(ops, {
+  push: {
+    type: Platform.OS === 'ios' ? 'apns' : 'fcm', // the raw token OneSignal registered
+    current: () => OneSignal.User.pushSubscription.getTokenAsync(),
+    subscribe: (send) => OneSignal.User.pushSubscription.addEventListener('change', (e) => send(e.current.token ?? null)),
+  },
+});
+```
+
+(`syncPushToken(ops, source)` does the same outside React Native.) Or pass the token to `identify`
+yourself. On a tap, hand the payload to `openStoreFromNotification`:
 
 ```ts
 import { openStoreFromNotification } from '@iauti/platform-react-native';
