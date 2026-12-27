@@ -66,6 +66,9 @@ ContentView()
   view for your own screens.
 - `required` and `block` cover the screen and cannot be dismissed. Notices that are not dismissible
   show as sheets that cannot be swiped away.
+- `.platformFeedbackPrompt(ops)` asks "Something went wrong" after an error and "Report a problem?"
+  after a shake, and opens the form on "Report" (see [Feedback after an error or a shake](#feedback-after-an-error-or-a-shake)).
+  `FeedbackPromptStrings` holds its words.
 - `.platformFeedback(ops, isPresented: $showFeedback)` takes a screenshot of the current screen and
   shows `PlatformFeedbackForm` in a sheet: kind, message, email as the manifest asks for it, an
   "Attach screenshot" switch and everything else that will be sent. `FeedbackFormStrings` holds
@@ -256,6 +259,40 @@ the foreground; `start()` flushes too.
 Add context lines with `ops.feedback.setContext("screen", "export")`. They are part of the
 report, so the preview shows them.
 
+### Feedback after an error or a shake
+
+With `feedback.onError` or `feedback.shake` in the manifest, the SDK raises a **prompt**
+(spec §9.1): `ops.state.feedbackPrompt`, a `FeedbackPrompt` with `trigger` (`.error`, `.shake`),
+and for errors `errorName`, `eventId` and `source`. The ready-made way:
+
+```swift
+import IautiPlatformUI
+
+RootView()
+  .platformFeedbackPrompt(ops, strings: myPromptStrings, form: myFormStrings)
+
+// anywhere an error is caught
+do { try await sync() } catch { ops.feedback.reportError(error, source: "sync") }
+```
+
+- `reportError(_:eventId:source:)` raises a prompt only when the manifest sets `onError`,
+  `start()` finished, no error prompt was raised in the last 5 minutes
+  (`IautiPlatform(app:errorPromptCooldown:)`) and no fresher prompt is up. It returns whether it
+  did. `reportError(name:eventId:source:)` takes a type name instead of the error.
+- Only the error's type (`URLError`) is kept, never its message. Names, event ids and sources
+  that do not look like identifiers are dropped. A report sent while the prompt is up gets
+  `trigger: error`, `error.name`, `error.source` and `sentry.event` in its context, shown in the
+  preview. `ops.feedback.dismissPrompt()` forgets the prompt; a sent report clears it.
+- Shakes: `.platformFeedbackPrompt` detects them on iOS with UIKit motion events while it is on
+  screen. A UIKit app uses `PlatformShakeWindow` (set `window.platform = ops`) or calls
+  `ops.feedback.shake()` from its own `motionEnded`. A `ShakeSource` plugin (any other detector) is
+  listened to only while someone watches the prompt (`ops.feedback.onPrompt { … }` or
+  `ops.feedback.prompts()`) and the manifest sets `feedback.shake`.
+- Your own UI: watch `ops.feedback.onPrompt { prompt in … }` (or `ops.state.feedbackPrompt` in
+  SwiftUI), ask, and open your form; call `dismissPrompt()` when the user says no.
+- With Sentry, `SentryPlugin(promptOnError:)` raises the prompt for every error Sentry captures;
+  see [Sentry](#sentry).
+
 ### Review moment
 
 Call a moment when the user **finished** something, never after asking how they feel:
@@ -292,12 +329,13 @@ ops.use(Plugin(name: "plan", facts: [{ ["plan": await Store.currentPlan()] }])) 
 | `StoreKitReview()` (IautiPlatformReview) | review presenter | `AppStore.requestReview(in:)` on iOS 16+ / macOS 13+, `SKStoreReviewController` before that, nothing on tvOS. |
 | `UserDefaultsStorage(suiteName:)` | storage | The default. Pass an app group suite to share state with extensions. |
 | `MemoryStorage()` | storage | In memory only. For tests and previews. |
-| `SentryPlugin(…)` (IautiPlatformSentry) | hooks, context, sink | See below. |
+| `SentryPlugin(…)` (IautiPlatformSentry) | hooks, context, sink, error source | See below. |
+| `PlatformShakeWindow` (IautiPlatformUI, iOS) | — | A `UIWindow` that passes shakes to `ops.feedback.shake()`. |
 
 Rules for combining plugins:
 
-- `config`, `storeVersion`, `reviewPresenter`, `storage` and `presence` are single-claim: the last
-  `use()` wins.
+- `config`, `storeVersion`, `reviewPresenter`, `storage`, `presence`, `shake` and `errorSource`
+  are single-claim: the last `use()` wins.
 - Feedback sinks add up. The first is the **primary**: a report counts as sent when the primary
   accepts it. The others are mirrors, tried best effort (3 attempts).
 - Facts providers, report context providers and hooks add up.
@@ -375,28 +413,46 @@ ops.use(Plugin(name: "analytics", hooks: Hooks(
 ```
 
 Available: `onConfig`, `onUpdateOutcome`, `onReportQueued`, `onReportSent`, `onReportFailed`,
-`onReviewMoment`, `onError`. They run on the main actor; keep them fast.
+`onReviewMoment`, `onError`, `onFeedbackPrompt`. They run on the main actor; keep them fast.
 
 ## Sentry
 
-`IautiPlatformSentry` does not depend on sentry-cocoa, so SPM never makes you resolve it. You pass three
-closures that call your Sentry SDK:
+`IautiPlatformSentry` does not depend on sentry-cocoa, so SPM never makes you resolve it. You pass
+closures that call your Sentry SDK, and, for `promptOnError`, forward captured events from
+`beforeSend`:
 
 ```swift
 import IautiPlatformSentry
 import Sentry
 
+let sentryErrors = SentryErrors()
+SentrySDK.start { options in
+  options.dsn = "https://…"
+  options.beforeSend = { event in
+    // Only the exception type and the event id are passed on. Return the event unchanged.
+    sentryErrors.forward(
+      eventId: event.eventId.sentryIdString, exceptionType: event.exceptions?.last?.type,
+      isError: event.level == .error || event.level == .fatal, type: event.type)
+    return event
+  }
+}
+
 ops.use(SentryPlugin(
   setTag: { key, value in SentrySDK.configureScope { $0.setTag(value: value, key: key) } },
   lastEventId: { SentrySDK.lastEventId.sentryIdString },
-  captureFeedback: { message, email, _ in SentrySDK.capture(feedback: SentryFeedback(message: message, name: nil, email: email)) }
+  captureFeedback: { message, email, _ in SentrySDK.capture(feedback: SentryFeedback(message: message, name: nil, email: email)) },
+  promptOnError: sentryErrors  // optional: offer the feedback form after a captured error
 ))
 ```
 
 It tags every Sentry event with `platform.rule`, `platform.outcome` and `platform.manifest`, adds
 `sentry.event` (the last event id) to the report context (the user sees it in the preview), and,
-with `captureFeedback`, mirrors each report to Sentry User Feedback. Leave `captureFeedback` out
-to only tag and link. Check the exact Sentry calls against the sentry-cocoa version you use.
+with `captureFeedback`, mirrors each report to Sentry User Feedback. With `promptOnError`, each error
+or fatal event Sentry captures calls `ops.feedback.reportError` (manifest `feedback.onError`, at most
+one prompt per 5 minutes); the report sent next carries that event as `sentry.event`, ahead of
+`lastEventId`, and `error.source: sentry`. Transactions and feedback events (`type` set) are
+ignored, and the prompt is raised after `beforeSend` returns. Leave `captureFeedback` and
+`promptOnError` out to only tag and link. Check the exact Sentry calls against the sentry-cocoa version you use.
 
 ## Privacy
 

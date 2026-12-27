@@ -6,6 +6,7 @@ Docs: [docs/android.md](../../docs/android.md). Contract: [spec/README.md](../..
 
 ```sh
 ./gradlew :core:test :cloud:test :sentry:test   # conformance + runtime + cloud tests (JVM)
+./gradlew test                                   # all of them, plus :android and :ui unit tests
 ./gradlew :android:assembleRelease :review:assembleRelease
 ./gradlew publishToMavenLocal            # com.iautilabs.platform:*:0.3.2, not on Maven Central yet
 ```

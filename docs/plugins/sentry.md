@@ -34,6 +34,8 @@ ops.use(sentry(Sentry, { mirrorFeedback: true })).with(feedback());
 
 Native: `IautiPlatformSentry` (Swift) and `com.iautilabs.platform:sentry` (Kotlin) take closures instead of the SDK
 object, for the same reason — see [iOS](../ios.md#sentry) and [Android](../android.md#sentry).
+`promptOnError` there is a `SentryErrors` object: call its `forward(eventId:exceptionType:isError:)`
+from Sentry's `beforeSend` and return the event unchanged; the rules above apply as they are.
 
 Server-side Sentry (release health per version, a suggested kill switch when crash-free sessions
 drop) belongs to the IAUTI Platform dashboard and is not part of the SDK.

@@ -10,10 +10,10 @@ Six artifacts, group `com.iautilabs.platform`, version `0.3.2`:
 |---|---|
 | `com.iautilabs.platform:core` | Pure Kotlin/JVM. Rules, plugin API, runtime, built-in plugins. |
 | `com.iautilabs.platform:cloud` | Pure Kotlin/JVM. `PlatformCloud(key)`: manifest, feedback, check-ins and reply threads from IAUTI Platform Cloud. |
-| `com.iautilabs.platform:android` | App info from `PackageManager`, `SharedPreferencesStorage`, Play Store links. |
+| `com.iautilabs.platform:android` | App info from `PackageManager`, `SharedPreferencesStorage`, Play Store links, `AccelerometerShake`. |
 | `com.iautilabs.platform:review` | Google Play in-app review. The only module that pulls Play libraries. |
 | `com.iautilabs.platform:sentry` | Sentry glue. No dependency on `io.sentry`; you pass three calls in. |
-| `com.iautilabs.platform:ui` | Optional Compose UI: update prompt, notices, feedback form, formatted text. Pulls Compose Material 3. |
+| `com.iautilabs.platform:ui` | Optional Compose UI: update prompt, notices, feedback form and prompt, formatted text. Pulls Compose Material 3. |
 
 `core` needs only `kotlinx-coroutines-core` and `kotlinx-serialization-json`. `android` adds no
 Google Play Services. Min SDK 24.
@@ -69,6 +69,10 @@ setContent {
   everything else that will be sent. Take the screenshot before you show it:
   `Screenshot.capture(activity)` (`com.iautilabs.platform:android`). `FeedbackFormStrings` holds
   its words.
+- `PlatformFeedbackPrompt(ops, screenshot = { Screenshot.capture(activity) })` asks "Something went
+  wrong" after an error and "Report a problem?" after a shake, and opens `FeedbackForm` in a dialog
+  on "Report" (see [Feedback after an error or a shake](#feedback-after-an-error-or-a-shake)).
+  `FeedbackPromptStrings` holds its words.
 
 ## Quick start
 
@@ -257,6 +261,41 @@ Reports that cannot be sent wait in a queue on disk. Each sink retries on its ow
 (30 s doubling, capped at 1 h, 8 tries). `platform.feedback.pending` counts reports the primary sink
 has not taken. `platform.feedback.flush()` retries now.
 
+### Feedback after an error or a shake
+
+With `feedback.onError` or `feedback.shake` in the manifest, the SDK raises a **prompt**
+(spec §9.1): `feedback.prompt`, a `StateFlow<FeedbackPrompt?>` with `trigger` (`ERROR`, `SHAKE`),
+and for errors `errorName`, `eventId` and `source`.
+
+```kotlin
+val ops = IautiPlatform.builder("suitcase", AndroidPlatform.info(context))
+    .use(AccelerometerShake(context))   // com.iautilabs.platform:android
+    // …
+    .build()
+
+setContent { PlatformFeedbackPrompt(ops, screenshot = { Screenshot.capture(this) }) }
+
+// anywhere an error is caught
+try { sync() } catch (e: IOException) { ops.feedback.reportError(e, source = "sync") }
+```
+
+- `reportError(error, eventId, source)` raises a prompt only when the manifest sets `onError`,
+  `start()` finished, no error prompt was raised in the last 5 minutes
+  (`builder.errorPromptCooldown(ms)`) and no fresher prompt is up. It returns whether it did and is
+  safe from any thread. `reportError(name = "…")` takes a type name instead of the throwable.
+- Only the throwable's simple class name (`IOException`) is kept, never its message or stack.
+  Names, event ids and sources that do not look like identifiers are dropped. A report sent while
+  the prompt is up gets `trigger: error`, `error.name`, `error.source` and `sentry.event` in its
+  context, shown in the preview. `feedback.dismissPrompt()` forgets the prompt; a sent report
+  clears it.
+- Shakes: `AccelerometerShake(context, thresholdG = 2.6f)` registers the accelerometer only while
+  someone collects `feedback.prompt` and the manifest sets `feedback.shake`. No permission needed.
+  Detect shakes yourself? Call `feedback.shake()`.
+- Your own UI: `val prompt by ops.feedback.prompt.collectAsState()`, ask, open your form; call
+  `dismissPrompt()` when the user says no.
+- With Sentry, `sentryPlugin(promptOnError = SentryErrors())` raises the prompt for every error
+  Sentry captures; see [Sentry](#sentry).
+
 ### Review moment
 
 Call it when the user finished something, never after asking how they feel.
@@ -282,7 +321,8 @@ whether the sheet really appears.
 | `MemoryStorage()` | `KeyValueStorage` | The default. Nothing survives a restart. |
 | `SharedPreferencesStorage(context)` | `KeyValueStorage` | `com.iautilabs.platform:android`. Private file `iauti-platform`. |
 | `PlayReviewPresenter { activity }` / `playReviewPlugin { activity }` | `ReviewPresenter` | `com.iautilabs.platform:review`. Play In-App Review. |
-| `sentryPlugin(...)` | hooks, context, sink | `com.iautilabs.platform:sentry`. See below. |
+| `sentryPlugin(...)` | hooks, context, sink, error source | `com.iautilabs.platform:sentry`. See below. |
+| `AccelerometerShake(context, thresholdG, minIntervalMs)` | `ShakeSource` | `com.iautilabs.platform:android`. Shakes for the feedback prompt, sensor on only while the prompt is collected. |
 
 `AndroidPlatform.info(context)` fills `AppInfo`: `versionName`, `versionCode`, `Build.VERSION.RELEASE`,
 locale and region, and the install source: `dev` for debuggable builds, otherwise
@@ -304,6 +344,8 @@ A plugin is a `Plugin` with a name, an `apiVersion` (now `1`) and any of these:
 | `reviewPresenter` | `ReviewPresenter` | last wins |
 | `storage` | `KeyValueStorage` | last wins |
 | `presence` | `PresenceSink` | last wins |
+| `shake` | `ShakeSource` | last wins |
+| `errorSource` | `ErrorSource` | last wins |
 | `feedbackSinks` | `FeedbackSink` | all kept; the first is the primary |
 | `facts` | `suspend () -> Facts` | all run, merged in order |
 | `reportContext` | `suspend () -> Map<String, String>` | all run, merged in order |
@@ -315,7 +357,7 @@ report too, best effort. A sink with `acceptsAttachments = false` gets the repor
 
 Hooks get ids and outcomes, never report text or emails:
 `onConfig`, `onUpdateOutcome`, `onReportQueued`, `onReportSent`, `onReportFailed`,
-`onReviewMoment`, `onError`.
+`onReviewMoment`, `onError`, `onFeedbackPrompt`.
 
 ### A config source
 
@@ -362,8 +404,25 @@ IautiPlatform.builder("suitcase", info)
 
 ```kotlin
 import io.sentry.Sentry
+import io.sentry.SentryLevel
+import io.sentry.SentryOptions
+import io.sentry.android.core.SentryAndroid
 import io.sentry.protocol.Feedback
 import io.sentry.protocol.SentryId
+
+// Optional: offer the feedback form after an error Sentry captures.
+val sentryErrors = SentryErrors()
+SentryAndroid.init(context) { options ->
+    options.beforeSend = SentryOptions.BeforeSendCallback { event, _ ->
+        // Only the exception type and the event id are passed on. Return the event unchanged.
+        sentryErrors.forward(
+            eventId = event.eventId.toString(),
+            exceptionType = event.exceptions?.lastOrNull()?.type,
+            isError = event.level == SentryLevel.ERROR || event.level == SentryLevel.FATAL,
+        )
+        event
+    }
+}
 
 val sentry = sentryPlugin(
     setTag = { key, value -> Sentry.setTag(key, value) },
@@ -376,17 +435,21 @@ val sentry = sentryPlugin(
         }
         Sentry.captureFeedback(feedback)
     },
+    promptOnError = sentryErrors,
 )
 
 IautiPlatform.builder("suitcase", info).use(sentry)
 ```
 
-It does three things:
+It does up to four things:
 
 - tags `platform.rule`, `platform.outcome` and `platform.manifest` on every update outcome, so a crash
   shows which rule the user was under;
 - adds `sentry.event` (the last event id) to each report's context; the user sees it in the preview;
-- with `captureFeedback`, mirrors reports into Sentry as a non-primary sink, without attachments.
+- with `captureFeedback`, mirrors reports into Sentry as a non-primary sink, without attachments;
+- with `promptOnError`, each error or fatal event Sentry captures calls `feedback.reportError`
+  (manifest `feedback.onError`, at most one prompt per 5 minutes); the report sent next carries that
+  event as `sentry.event`, ahead of `lastEventId`, and `error.source: sentry`.
 
 Put your own sink first if you want it to be the primary.
 

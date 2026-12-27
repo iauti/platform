@@ -161,4 +161,5 @@ and the same report submitted twice does no harm.
 
 The same ports exist in Swift and Kotlin with the same names — see [iOS](../ios.md) and
 [Android](../android.md). Native SDKs expose `ConfigSource`, `FeedbackSink`, `StoreVersionSource`,
-`ReviewPresenter`, storage, facts, report context and hooks.
+`ReviewPresenter`, storage, facts, report context and hooks, plus `ShakeSource` and `ErrorSource`
+for the feedback prompt (spec §9.1).

@@ -156,7 +156,7 @@ public data class FeedbackSettings(
     val email: String? = null,
     val kinds: List<String>? = null,
     val maxLength: Int? = null,
-    /** Offer the feedback form after an error. The JS/React Native SDK acts on it (`reportError`). */
+    /** Offer the feedback form after an error (`feedback.reportError`, spec §9.1). */
     val onError: Boolean? = null,
 )
 

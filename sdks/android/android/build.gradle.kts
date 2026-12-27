@@ -4,7 +4,7 @@ plugins {
     `maven-publish`
 }
 
-description = "IAUTI Platform for Android: app info, SharedPreferences storage, Play Store links"
+description = "IAUTI Platform for Android: app info, SharedPreferences storage, Play Store links, shake detection"
 
 android {
     namespace = "com.iautilabs.platform.android"

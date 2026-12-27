@@ -298,7 +298,7 @@ public struct FeedbackSettings: Sendable, Hashable, Codable {
   public var enabled: Bool?
   public var when: Condition?
   public var shake: Bool?
-  /// Offer the feedback form after an error. The JS/React Native SDK acts on it (`reportError`).
+  /// Offer the feedback form after an error (`ops.feedback.reportError`, spec §9.1).
   public var onError: Bool?
   public var screenshot: Bool?
   public var email: EmailMode?

@@ -79,7 +79,9 @@ A module that needs a port fails at `start()` with `PlatformSetupError` if no pl
   (`feedback.prompt$`) when the manifest sets `feedback.onError`: at most one per 5 minutes
   (`feedback({ errorCooldownMs })`). It keeps only the error's type (`TypeError`) and the event id,
   never the message or stack. A report sent while the prompt is up carries `trigger`, `error.name`
-  and `sentry.event` in its context, visible in the preview like the rest.
+  and `sentry.event` in its context, visible in the preview like the rest. Swift
+  (`ops.feedback.reportError`, `ops.state.feedbackPrompt`) and Kotlin (`feedback.reportError`,
+  `feedback.prompt`) follow the same rules (spec §9.1, `conformance/feedback-prompt.json`).
 - The install id is random per install; rules only ever see its SHA-256. Board votes use the hash.
 - Reports wait in an on-device queue when the sink is unreachable and are retried with backoff
   (30 s doubling to 6 h, 20 attempts). The report id is the idempotency key, so sinks must accept
