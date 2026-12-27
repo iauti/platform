@@ -20,7 +20,7 @@ https://github.com/iauti/platform
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/iauti/platform", from: "0.2.0"),
+.package(url: "https://github.com/iauti/platform", from: "0.2.1"),
 // …
 .target(name: "MyApp", dependencies: [
   .product(name: "IautiPlatform", package: "platform"),
@@ -36,11 +36,11 @@ Or in `Package.swift`:
 CocoaPods trunk is read-only, so IAUTI Platform is not published there. Install from git:
 
 ```ruby
-pod 'IautiPlatform', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.2.0'
-pod 'IautiPlatform/Cloud', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.2.0'
-pod 'IautiPlatform/Review', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.2.0'
-pod 'IautiPlatform/Sentry', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.2.0'
-pod 'IautiPlatform/UI', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.2.0'
+pod 'IautiPlatform', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.2.1'
+pod 'IautiPlatform/Cloud', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.2.1'
+pod 'IautiPlatform/Review', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.2.1'
+pod 'IautiPlatform/Sentry', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.2.1'
+pod 'IautiPlatform/UI', :git => 'https://github.com/iauti/platform.git', :tag => 'v0.2.1'
 ```
 
 With CocoaPods every subspec lands in one `IautiPlatform` module, so `import IautiPlatform` is enough.

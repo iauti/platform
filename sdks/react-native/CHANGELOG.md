@@ -1,5 +1,16 @@
 # @iauti/platform-react-native
 
+## 0.2.1
+
+### Patch Changes
+
+- [`31249c4`](https://github.com/iauti/platform/commit/31249c4a9b6017f9f8d31f7f2610e827c169995d) Thanks [@gugell](https://github.com/gugell)! - Release builds no longer crash on start when an optional Expo module's JavaScript is installed but
+  its native side is not linked (common in monorepos, or when another package pulls it in): the
+  platform now checks that `expo-application`, `expo-localization`, `expo-sensors`,
+  `expo-store-review` and `react-native-view-shot` are registered natively before loading them.
+- Updated dependencies []:
+  - @iauti/platform@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes
