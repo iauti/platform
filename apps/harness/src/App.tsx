@@ -1,6 +1,7 @@
 /**
  * Platform Harness: every UI surface and condition of @iauti/platform-react-native from fixed
  * manifests. Deep links open a scenario directly: iauti-harness://scenario/<id>?case=<n>
+ * (optional &theme=light|dark&locale=<tag>; Android tests open scenarios this way).
  */
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -16,14 +17,20 @@ interface Route {
   caseIndex: number;
   /** Bumped by every link, so the same link twice starts the scenario afresh. */
   n: number;
+  theme?: string;
+  locale?: string;
 }
 
 let linkCount = 0;
 /** `iauti-harness://scenario/<id>?case=<n>`, also `…/scenario/<id>/<n>`. */
 export function parseLink(url: string): Route | null {
-  const m = /^iauti-harness:\/\/scenario\/([a-z0-9-]+)(?:\/(\d+))?(?:\?case=(\d+))?/.exec(url);
+  const m = /^iauti-harness:\/\/scenario\/([a-z0-9-]+)(?:\/(\d+))?(?:\?(.*))?$/.exec(url);
   if (!m || !findScenario(m[1]!)) return null;
-  return { id: m[1]!, caseIndex: Number(m[2] ?? m[3] ?? 0), n: ++linkCount };
+  const query = new Map((m[3] ?? '').split('&').filter(Boolean).map((kv) => kv.split('=').map(decodeURIComponent) as [string, string]));
+  const route: Route = { id: m[1]!, caseIndex: Number(m[2] ?? query.get('case') ?? 0), n: ++linkCount };
+  if (query.get('theme')) route.theme = query.get('theme');
+  if (query.get('locale')) route.locale = query.get('locale');
+  return route;
 }
 
 /**
@@ -43,13 +50,14 @@ function initialRoute(): Route | null {
   const id = launchArgument('harnessScenario');
   return id ? parseLink(`iauti-harness://scenario/${id}?case=${launchArgument('harnessCase') ?? 0}`) : null;
 }
-function initialSettings(): Settings {
-  const theme = launchArgument('harnessTheme');
-  const locale = launchArgument('harnessLocale');
+function toSettings(theme: string | undefined, locale: string | undefined): Settings {
   return {
     theme: theme === 'light' || theme === 'dark' ? theme : 'system',
     locale: (LOCALES as readonly string[]).includes(locale ?? '') ? (locale as Settings['locale']) : 'auto',
   };
+}
+function initialSettings(): Settings {
+  return toSettings(launchArgument('harnessTheme'), launchArgument('harnessLocale'));
 }
 
 export function App() {
@@ -62,15 +70,14 @@ export function App() {
   const theme = themes[settings.theme === 'system' ? (system === 'dark' ? 'dark' : 'light') : settings.theme];
 
   useEffect(() => {
-    void Linking.getInitialURL().then((url) => {
-      const r = url ? parseLink(url) : null;
-      if (r) setRoute(r);
-    });
-    const sub = Linking.addEventListener('url', ({ url }) => {
-      if (url.startsWith('iauti-harness://live')) return setLive(true);
-      const r = parseLink(url);
-      if (r) setRoute(r);
-    });
+    const open = (r: Route | null) => {
+      if (!r) return;
+      if (r.theme || r.locale) setSettings(toSettings(r.theme, r.locale));
+      setRoute(r);
+    };
+    const onUrl = (url: string) => (url.startsWith('iauti-harness://live') ? setLive(true) : open(parseLink(url)));
+    void Linking.getInitialURL().then((url) => url && onUrl(url));
+    const sub = Linking.addEventListener('url', ({ url }) => onUrl(url));
     return () => sub.remove();
   }, []);
 

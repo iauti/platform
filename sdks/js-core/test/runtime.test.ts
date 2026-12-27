@@ -54,6 +54,12 @@ describe('start', () => {
     await expect(base().with(feedback()).start()).rejects.toThrow(/feedbackSinks/);
   });
 
+  it('starts without a review presenter; moments answer unavailable', async () => {
+    const ops = base().use(bundledConfig(MANIFEST)).with(review());
+    await expect(ops.start()).resolves.toMatchObject({ source: 'remote' });
+    expect((await ops.review.moment('nope')).shown).toBe(false);
+  });
+
   it('evaluates the remote manifest', async () => {
     const ops = base().use(bundledConfig(MANIFEST)).with(updates()).with(notices());
     const result = await ops.start();

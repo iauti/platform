@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 export const HARNESS_BUNDLE_ID = 'com.iautilabs.platform.harness';
 export const HARNESS_APP =
-  process.env.E2E_HARNESS_APP ?? join(dirname(fileURLToPath(import.meta.url)), '../../apps/harness/build/PlatformHarness.app');
+  process.env.E2E_HARNESS_APP ??
+  join(dirname(fileURLToPath(import.meta.url)), '../../apps/harness/build', process.env.E2E_HARNESS_PLATFORM === 'android' ? 'PlatformHarness.apk' : 'PlatformHarness.app');
 
 /** Installs the build once per worker (keeps the simulator's other apps alone). */
 export const test = base.extend<{}, { harnessInstalled: void }>({
@@ -26,6 +27,15 @@ export { expect } from 'e2e';
  * link, which iOS would first confirm with "Open in …?".
  */
 export async function openScenario(device: Device, id: string, caseIndex = 0, extra: string[] = []) {
+  if (ANDROID) {
+    // Android has no NSUserDefaults: a cold start through the deep link (no "Open in" prompt there).
+    const query = [`case=${caseIndex}`];
+    for (let i = 0; i + 1 < extra.length; i += 2) query.push(`${extra[i]!.replace(/^-harness/, '').toLowerCase()}=${encodeURIComponent(extra[i + 1]!)}`);
+    await device.closeApp().catch(() => undefined);
+    await device.openLink(`iauti-harness://scenario/${id}?${query.join('&')}`);
+    await waitUntilRunning(device);
+    return;
+  }
   await device.openApp(HARNESS_BUNDLE_ID, {
     relaunch: true,
     launchArguments: ['-harnessScenario', id, '-harnessCase', String(caseIndex), ...extra],
@@ -35,8 +45,10 @@ export async function openScenario(device: Device, id: string, caseIndex = 0, ex
   if (PHYSICAL) await waitUntilRunning(device);
 }
 
-/** The run targets a real iPhone (E2E_HARNESS_PHYSICAL=1), not a simulator. */
+/** The run targets a real phone (E2E_HARNESS_PHYSICAL=1), not a simulator or emulator. */
 export const PHYSICAL = process.env.E2E_HARNESS_PHYSICAL === '1';
+/** The run targets Android (E2E_HARNESS_PLATFORM=android). */
+export const ANDROID = process.env.E2E_HARNESS_PLATFORM === 'android';
 
 async function waitUntilRunning(device: Device, timeoutMs = 20_000) {
   const until = Date.now() + timeoutMs;

@@ -13,7 +13,8 @@ export interface ReviewApi {
 export function review(): Module<'review', ReviewApi> {
   return {
     key: 'review',
-    requires: ['reviewPresenter'],
+    // No `requires`: without a presenter (no expo-store-review, a desktop host) `moment()` answers
+    // `unavailable` instead of `start()` failing, as the docs promise.
     create(rt) {
       return {
         async moment(id) {

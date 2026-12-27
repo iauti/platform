@@ -10,7 +10,8 @@
     "prebuild": "expo prebuild --platform ios --clean",
     "build:ios": "node scripts/build-ios.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build:android": "node scripts/build-android.mjs"
   },
   "dependencies": {
     "@iauti/platform": "workspace:*",
