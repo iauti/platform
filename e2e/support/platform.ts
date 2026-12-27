@@ -297,6 +297,62 @@ export const platform = defineService({
         const refund = w.stripe_refund_id && stripe ? await stripe<{ status?: string; metadata?: { reason?: string } }>('GET', `/v1/refunds/${w.stripe_refund_id}`) : null;
         return { status: w.status, refundAmount: w.refund_amount, refundStatus: refund?.status ?? null, refundReason: refund?.metadata?.reason ?? null };
       },
+      /**
+       * A project made directly in the database (the web tests make theirs through the dashboard):
+       * for the live mobile test, which needs one before any browser runs.
+       */
+      createProject: async (label: string, manifest: Record<string, unknown>): Promise<ProjectInfo> => {
+        const slug = `${SLUG_PREFIX}${runId}-${label}`.slice(0, 63);
+        const account = await accountRow();
+        const { data, error } = await ops.from('projects').insert({ slug, name: `E2E ${label}`, account_id: account?.id ?? null }).select('id, slug, name, public_key').single();
+        if (error || !data) fail('create the project', error);
+        const p = data as { id: string; slug: string; name: string; public_key: string };
+        const { error: mErr } = await ops.from('members').insert({ project_id: p.id, user_id: userId, role: 'owner' });
+        if (mErr) fail('add the e2e owner', mErr);
+        const { error: xErr } = await ops.from('manifests').insert({ project_id: p.id, manifest: { ...manifest, app: slug }, updated_by: userId });
+        if (xErr) fail('seed the manifest', xErr);
+        const { error: nErr } = await ops
+          .from('notification_preferences')
+          .upsert({ project_id: p.id, user_id: userId, feedback: false, replies: false, updated_at: new Date().toISOString() }, { onConflict: 'project_id,user_id' });
+        if (nErr) fail('quiet notifications', nErr);
+        return { id: p.id, slug: p.slug, name: p.name, publicKey: p.public_key };
+      },
+      /** Publish a manifest as the dashboard would, bumping the revision (the API serves it at once). */
+      publishManifest: async (slug: string, manifest: Record<string, unknown>) => {
+        const p = await projectBySlug(slug);
+        const { data: cur, error: rErr } = await ops.from('manifests').select('revision').eq('project_id', p.id).single();
+        if (rErr) fail('read the manifest', rErr);
+        const revision = (cur as { revision: number }).revision + 1;
+        const { error } = await ops
+          .from('manifests')
+          .update({ manifest: { ...manifest, app: slug, manifestVersion: revision, publishedAt: new Date().toISOString() }, revision, updated_at: new Date().toISOString(), updated_by: userId })
+          .eq('project_id', p.id);
+        if (error) fail('publish the manifest', error);
+        return revision;
+      },
+      /** The report whose message is exactly this text, with its stored files. */
+      reportByMessage: async (slug: string, message: string): Promise<ReportInfo | null> => {
+        const p = await projectBySlug(slug);
+        const { data, error } = await ops.from('reports').select('id, status, attachments').eq('project_id', p.id).eq('message', message).maybeSingle();
+        if (error) fail('find the report', error);
+        if (!data) return null;
+        const r = data as { id: string; status: string; attachments: unknown[] };
+        const { data: files } = await admin.storage.from(BUCKET).list(`${p.id}/${r.id}`, { limit: 100 });
+        return { id: r.id, status: r.status, attachments: Array.isArray(r.attachments) ? r.attachments.length : 0, storedObjects: files?.length ?? 0 };
+      },
+      /** Put the e2e account on a plan without Stripe (the teardown puts it back on Free). */
+      setPlan: async (plan: 'free' | 'pro') => {
+        const account = await accountRow();
+        if (!account) throw new Error('the e2e user has no account row');
+        const { error } = await ops.from('accounts').update({ plan, updated_at: new Date().toISOString() }).eq('id', account.id);
+        if (error) fail('set the plan', error);
+      },
+      /** A team reply on a report, as the dashboard's reply box writes it. */
+      replyAsTeam: async (slug: string, reportId: string, body: string) => {
+        const p = await projectBySlug(slug);
+        const { error } = await ops.from('messages').insert({ project_id: p.id, report_id: reportId, author: 'team', author_user: userId, body });
+        if (error) fail('reply', error);
+      },
       /** The project count of the e2e user (the Free limit is one). */
       projectCount: async () => (await memberProjects()).length,
     };

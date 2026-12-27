@@ -8,7 +8,8 @@
     "test:e2e": "node scripts/run.mjs",
     "e2e:install-browser": "e2e-web install chromium",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:mobile": "node scripts/run.mjs --mobile"
+    "test:mobile": "node scripts/run.mjs --mobile",
+    "test:mobile-live": "node scripts/run.mjs --mobile-live"
   },
   "devDependencies": {
     "@ai-sdk/openai": "^4.0.143",

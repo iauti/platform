@@ -105,6 +105,28 @@ pnpm --filter @iauti/platform-e2e test:mobile
 skips the text-size test (agent-device sets it on simulators only). The update gate is modal for
 accessibility, so a real iPhone hides what it covers; the gate shows the `verdict` itself.
 
+## Mobile live: the harness against the hosted cloud
+
+`mobile-live.config.ts` runs the harness's Live screen (`-harnessLive 1`) against IAUTI Platform
+Cloud. The `platform` service (named `cloud` here: the mobile engine has its own `platform`
+fixture) makes a throwaway `e2e-<run>-live` project and passes its public key to the app with
+`-harnessLiveKey`. The test checks that a published manifest reaches the phone (required update,
+banner), that a re-publish arrives after a refresh, that feedback lands in the project (the
+screenshot dropped on Free, stored on Pro) and that a team reply shows up in the app. It needs
+`SUPABASE_SERVICE_ROLE_KEY` (keychain). The teardown deletes the project and puts the account back
+on Free.
+
+```sh
+pnpm --filter @iauti/platform-harness build:ios --device
+AGENT_DEVICE_IOS_TEAM_ID=8VM589TX92 AGENT_DEVICE_IOS_BUNDLE_ID=com.whisperbrain.agentdevice.runner \
+E2E_HARNESS_PHYSICAL=1 E2E_HARNESS_DEVICE="iPhone 17 Pro Max" \
+E2E_HARNESS_APP=$PWD/apps/harness/build/PlatformHarness-device.app \
+pnpm --filter @iauti/platform-e2e test:mobile-live
+```
+
+The team reply is written straight into `ops.messages`: the dashboard's `reply` function needs a
+signed-in member, which the service role is not.
+
 ## Data hygiene
 
 Everything runs as `e2e@iautilabs.com` (created confirmed through the admin API if missing, refused

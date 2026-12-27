@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, Settings as IosDefaults, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { scenario as findScenario } from './scenarios/catalogue';
+import { LiveScreen } from './ui/live';
 import { LOCALES, ScenarioList, ScenarioScreen, type Settings } from './ui/screens';
 import { ThemeContext, themes } from './ui/theme';
 
@@ -55,6 +56,9 @@ export function App() {
   const system = useColorScheme();
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [route, setRoute] = useState<Route | null>(initialRoute);
+  // `-harnessLive 1` or iauti-harness://live opens the live screen (real cloud, real network);
+  // `-harnessLiveKey ipk_…` points it at another project (the live e2e test's own).
+  const [live, setLive] = useState(() => launchArgument('harnessLive') === '1');
   const theme = themes[settings.theme === 'system' ? (system === 'dark' ? 'dark' : 'light') : settings.theme];
 
   useEffect(() => {
@@ -63,6 +67,7 @@ export function App() {
       if (r) setRoute(r);
     });
     const sub = Linking.addEventListener('url', ({ url }) => {
+      if (url.startsWith('iauti-harness://live')) return setLive(true);
       const r = parseLink(url);
       if (r) setRoute(r);
     });
@@ -76,7 +81,9 @@ export function App() {
         <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'left', 'right']}>
           <View style={{ flex: 1 }} testID={`theme-is-${theme.scheme}`}>
-            {scenario && route ? (
+            {live ? (
+              <LiveScreen onBack={() => setLive(false)} liveKey={launchArgument('harnessLiveKey')} />
+            ) : scenario && route ? (
               <ScenarioScreen
                 key={`${route.id}:${route.caseIndex}:${route.n}`}
                 scenario={scenario}
@@ -86,7 +93,7 @@ export function App() {
                 header={null}
               />
             ) : (
-              <ScenarioList settings={settings} onSettings={setSettings} onOpen={(id) => setRoute({ id, caseIndex: 0, n: ++linkCount })} />
+              <ScenarioList settings={settings} onSettings={setSettings} onOpen={(id) => setRoute({ id, caseIndex: 0, n: ++linkCount })} onLive={() => setLive(true)} />
             )}
           </View>
         </SafeAreaView>

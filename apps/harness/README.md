@@ -5,7 +5,7 @@ condition of [`@iauti/platform-react-native`](../../sdks/react-native) offline: 
 targeting, notices, review moments, feedback (offline queue, 429 retry, 413/415 drop), reply
 threads, dismissal memory, locale fallback, dark mode and large text.
 
-It never touches the network. Each scenario case fixes the manifest, the device facts, the clock
+The scenarios never touch the network (the Live screen does, see below). Each scenario case fixes the manifest, the device facts, the clock
 and what an earlier launch left in storage. The manifest comes from an in-memory config source,
 and feedback goes to a fake transport with a switchable mode (`ok`, `offline`, `429`, `413`,
 `415`). Cases come from [`spec/conformance`](../../spec/conformance), which is the source of
@@ -47,6 +47,15 @@ needed because of `react-native-view-shot`; Expo Go is not enough.
 
 The mobile e2e suite in [`e2e/mobile`](../../e2e/mobile) drives this build on an iOS simulator or a real iPhone (`build:ios --device`)
 (`pnpm --filter @iauti/platform-e2e test:mobile`).
+
+## Live
+
+"Live: IAUTI Platform Cloud" on the list (or `-harnessLive 1`, `iauti-harness://live`) opens a
+screen that uses the network: the same SDK an app ships, with `@iauti/platform-cloud` and the
+"Platform Harness" project's public key (`src/live.ts`; `EXPO_PUBLIC_HARNESS_KEY` or
+`-harnessLiveKey ipk_…` point it elsewhere). It shows the update outcome and notices the
+dashboard published, sends feedback with a screenshot and shows team replies. The live e2e suite
+(`e2e/mobile-live`) drives it.
 
 ## Layout
 

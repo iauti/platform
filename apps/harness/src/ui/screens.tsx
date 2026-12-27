@@ -58,7 +58,7 @@ function SettingsBar({ settings, onChange }: { settings: Settings; onChange(s: S
   );
 }
 
-export function ScenarioList({ settings, onSettings, onOpen }: { settings: Settings; onSettings(s: Settings): void; onOpen(id: string): void }) {
+export function ScenarioList({ settings, onSettings, onOpen, onLive }: { settings: Settings; onSettings(s: Settings): void; onOpen(id: string): void; onLive?(): void }) {
   const t = useTheme();
   const cases = SCENARIOS.reduce((n, s) => n + s.cases.length, 0);
   return (
@@ -67,6 +67,7 @@ export function ScenarioList({ settings, onSettings, onOpen }: { settings: Setti
         Platform Harness
       </Text>
       <Label muted testID="harness-summary">{`${SCENARIOS.length} scenarios · ${cases} cases · offline`}</Label>
+      {onLive ? <Button testID="open-live" kind="secondary" label="Live: IAUTI Platform Cloud" onPress={onLive} /> : null}
       <SettingsBar settings={settings} onChange={onSettings} />
       {GROUPS.map((g) => {
         const items = SCENARIOS.filter((s) => s.group === g.id);

@@ -159,6 +159,9 @@ importers:
       '@iauti/platform':
         specifier: workspace:*
         version: link:../../sdks/js-core
+      '@iauti/platform-cloud':
+        specifier: workspace:*
+        version: link:../../plugins/cloud
       '@iauti/platform-react-native':
         specifier: workspace:*
         version: link:../../sdks/react-native

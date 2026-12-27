@@ -8,6 +8,7 @@
 // Defaults: headless, `--reporter list,junit,markdown`. Pass any other `e2e run` flags after it.
 //
 //   pnpm --filter @iauti/platform-e2e test:mobile [e2e run flags…]   # the harness app on an iOS simulator
+//   pnpm --filter @iauti/platform-e2e test:mobile-live [e2e run flags…]   # its Live screen against the cloud
 //
 // `--mobile` runs mobile.config.ts: offline, so no Supabase or Stripe key is needed; agent steps
 // use the same model selection.
@@ -18,7 +19,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const mobileRun = process.argv.includes('--mobile');
+const liveRun = process.argv.includes('--mobile-live');
+const mobileRun = process.argv.includes('--mobile') || liveRun;
+/** The offline mobile suite needs no service key; the live one makes its project with it. */
+const needsService = !mobileRun || liveRun;
 
 /** env name → keychain service (account = env name). */
 const KEYS = {
@@ -31,7 +35,8 @@ const env = { ...process.env, E2E_TELEMETRY_DISABLED: process.env.E2E_TELEMETRY_
 const found = [];
 for (const [name, service] of Object.entries(KEYS)) {
   // The mobile suite is offline: it needs no service keys, only (maybe) a model.
-  if (mobileRun && name !== 'AI_GATEWAY_API_KEY') continue;
+  if (!needsService && name !== 'AI_GATEWAY_API_KEY') continue;
+  if (liveRun && name === 'STRIPE_SECRET_KEY') continue;
   if (!env[name] && process.platform === 'darwin') {
     try {
       const value = execFileSync('security', ['find-generic-password', '-s', service, '-a', name, '-w'], {
@@ -79,13 +84,13 @@ if (wanted === 'codex' && agent !== 'codex') {
 env.E2E_AGENT_SOURCE = agent;
 found.push(`agent=${agent}${agent === 'none' && agentNote ? ` (${agentNote})` : ''}`);
 console.log(`[e2e] ${found.join(' · ')}`);
-if (!mobileRun && !env.SUPABASE_SERVICE_ROLE_KEY) {
+if (needsService && !env.SUPABASE_SERVICE_ROLE_KEY) {
   console.error('[e2e] SUPABASE_SERVICE_ROLE_KEY is required (keychain service iauti-platform-service-role).');
   process.exit(2);
 }
 
-const args = process.argv.slice(2).filter((a) => a !== '--mobile');
-if (mobileRun && !args.includes('--config')) args.unshift('--config', 'mobile.config.ts');
+const args = process.argv.slice(2).filter((a) => a !== '--mobile' && a !== '--mobile-live');
+if (mobileRun && !args.includes('--config')) args.unshift('--config', liveRun ? 'mobile-live.config.ts' : 'mobile.config.ts');
 const hasReporter = args.some((a) => a === '--reporter' || a.startsWith('--reporter='));
 const run = ['run', ...(hasReporter ? [] : ['--reporter', 'list,junit,markdown']), ...args];
 const bin = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'e2e.cmd' : 'e2e');
