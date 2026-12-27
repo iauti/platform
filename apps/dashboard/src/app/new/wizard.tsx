@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { Button, ButtonLink, Card, CardBody, ErrorNote, Notice } from '@/components/ui';
 import { emptyInput, normalize, validate, type Errors, type NewAppInput } from '@/lib/new-app';
 import { slugify, type FindResult, type StoreApp } from '@/lib/stores';
+import { initialSdk } from '@/lib/snippets';
 import { createApp, findApps, findOnPlay, type CreateResult, type SlugCheck } from './actions';
 import { ConfirmStep } from './confirm-step';
 import { DefaultsStep } from './defaults-step';
@@ -235,7 +236,7 @@ export function AddAppWizard({ apiHost, first, initialStep = 'find', initialValu
           publicKey={created.publicKey}
           apiHost={apiHost}
           {...(value.ios.enabled && value.ios.bundleId.trim() ? { iosBundleId: value.ios.bundleId.trim() } : {})}
-          initial={value.ios.enabled && !value.android.enabled ? 'swift' : !value.ios.enabled && value.android.enabled ? 'kotlin' : 'react-native'}
+          initial={initialSdk([...(value.ios.enabled ? ['ios'] : []), ...(value.android.enabled ? ['android'] : [])])}
         /></CardBody></Card>
       ) : null}
     </div>

@@ -89,7 +89,9 @@ describe('add-an-app wizard', () => {
     expect(html).toContain('role="tablist"');
     expect(html.match(/role="tab"/g)).toHaveLength(3);
     // iOS only: Swift opens first.
-    expect(html).toMatch(/id="tab-swift" aria-selected="true"/);
+    expect(html).toMatch(/id="[^"]*-tab-swift" aria-selected="true"/);
+    // Every SDK is in the HTML, the others hidden until their tab is chosen.
+    expect(html).toMatch(/id="[^"]*-panel-kotlin"[^>]*hidden/);
     expect(html).toContain('IautiPlatform(app: &quot;spotify&quot;)');
     expect(html).toContain('href="/p/spotify/rules"');
     expect(html).toContain('href="/p/spotify"');

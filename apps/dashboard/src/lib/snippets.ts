@@ -1,4 +1,11 @@
-/** Copy-paste setup code for a new project, per SDK. Pure, so the wizard and tests share it. */
+/** Copy-paste setup code for a project, per SDK. Pure, so the wizard, the rules page and tests share it. */
+import sdkPackage from '@iauti/platform/package.json';
+
+/**
+ * The SDK release the install lines pin. The Swift package, the podspec and the Android artifacts
+ * carry the npm version of @iauti/platform (scripts/sync-native-version.mjs), so one number fits all.
+ */
+export const SDK_VERSION: string = sdkPackage.version;
 
 export interface SnippetInput {
   slug: string;
@@ -23,7 +30,16 @@ export function apiHostFor(supabaseUrl: string | undefined): string {
   return /^https?:\/\//.test(base) ? `${base}/functions/v1/platform-api` : DEFAULT_API_HOST;
 }
 
+/** The SDK tab to open first: Swift for an iOS-only app, Kotlin for Android-only, else React Native. */
+export function initialSdk(platforms: Iterable<string>): Snippet['id'] {
+  const set = new Set(platforms);
+  const ios = set.has('ios');
+  const android = set.has('android');
+  return ios && !android ? 'swift' : android && !ios ? 'kotlin' : 'react-native';
+}
+
 const swiftString = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+const kotlinString = (s: string) => swiftString(s).replace(/\$/g, '\\$');
 
 export function setupSnippets({ slug, publicKey, apiHost, iosBundleId }: SnippetInput): Snippet[] {
   const host = apiHost.replace(/\/+$/, '');
@@ -52,7 +68,7 @@ await ops.start()`,
       id: 'swift',
       label: 'Swift',
       install:
-        '.package(url: "https://github.com/iauti/platform", from: "0.3.4")  // products: IautiPlatform, IautiPlatformCloud, IautiPlatformReview, IautiPlatformUI',
+        `.package(url: "https://github.com/iauti/platform", from: "${SDK_VERSION}")  // products: IautiPlatform, IautiPlatformCloud, IautiPlatformReview, IautiPlatformUI`,
       code: `import IautiPlatform
 import IautiPlatformCloud
 import IautiPlatformReview
@@ -87,17 +103,30 @@ struct ${typeName}App: App {
     {
       id: 'kotlin',
       label: 'Kotlin',
-      install:
-        'implementation("com.iautilabs.platform:core:0.3.4")\nimplementation("com.iautilabs.platform:cloud:0.3.4")\nimplementation("com.iautilabs.platform:android:0.3.4")\nimplementation("com.iautilabs.platform:ui:0.3.4")',
-      code: `class App : Application() {
+      install: [
+        ...['core', 'cloud', 'android', 'ui'].map((a) => `implementation("com.iautilabs.platform:${a}:${SDK_VERSION}")`),
+        'implementation("androidx.lifecycle:lifecycle-process:2.8.7")  // ProcessLifecycleOwner, lifecycleScope',
+      ].join('\n'),
+      code: `import android.app.Application
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import com.iautilabs.platform.IautiPlatform
+import com.iautilabs.platform.android.AndroidPlatform
+import com.iautilabs.platform.android.SharedPreferencesStorage
+import com.iautilabs.platform.cloud.PlatformCloud
+import kotlinx.coroutines.launch
+
+class App : Application() {
     lateinit var platform: IautiPlatform
 
     override fun onCreate() {
         super.onCreate()
         val storage = SharedPreferencesStorage(this)
-        platform = IautiPlatform.builder(app = "${slug}", info = AndroidPlatform.info(this))
+        platform = IautiPlatform.builder(app = "${kotlinString(slug)}", info = AndroidPlatform.info(this))
             .use(storage)
-            .use(PlatformCloud(key = "${publicKey}"${custom ? `, host = "${host}"` : ''}, storage = storage))
+            .use(PlatformCloud(key = "${kotlinString(publicKey)}"${custom ? `, host = "${kotlinString(host)}"` : ''}, storage = storage))
             .build()
 
         // On launch and on every return to the foreground: fresh manifest and a check-in.
@@ -109,7 +138,8 @@ struct ${typeName}App: App {
     }
 }
 
-// After sign-in, or when the FCM token arrives:
+// In your root composable (com.iautilabs.platform.ui): PlatformUpdatePrompt(platform)
+// After sign-in, or when the FCM token arrives (in a coroutine):
 // platform.identify(userId = user.id, pushToken = token)`,
     },
   ];

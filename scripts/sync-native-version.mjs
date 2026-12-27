@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Native SDKs and install snippets follow the npm version of @iauti/platform (one fixed changeset
+// Native SDKs and their docs follow the npm version of @iauti/platform (one fixed changeset
 // group), so `pnpm run version` bumps them all together. The Swift package and the podspec ship
 // from the `v<version>` git tag that the release workflow creates; Android uses VERSION_NAME.
+// The dashboard's install snippets read the version from @iauti/platform's package.json directly.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url);
@@ -15,7 +16,6 @@ const edits = [
   ['sdks/android/README.md', [new RegExp(`(com\\.iautilabs\\.platform:\\*:)${V}`, 'g'), `$1${version}`]],
   ['docs/ios.md', [new RegExp(`(from: ")${V}"`, 'g'), `$1${version}"`], [new RegExp(`(:tag => 'v)${V}'`, 'g'), `$1${version}'`]],
   ['docs/android.md', [new RegExp(`(com\\.iautilabs\\.platform:[a-z]+:)${V}`, 'g'), `$1${version}`], [new RegExp(`(version \`)${V}\``), `$1${version}\``]],
-  ['apps/dashboard/src/lib/snippets.ts', [new RegExp(`(from: \\\\?")${V}`, 'g'), `$1${version}`], [new RegExp(`(com\\.iautilabs\\.platform:[a-z]+:)${V}`, 'g'), `$1${version}`]],
 ];
 
 for (const [file, ...rules] of edits) {
@@ -28,4 +28,4 @@ for (const [file, ...rules] of edits) {
   }
   writeFileSync(url, text);
 }
-console.log(`native SDKs and snippets at ${version}`);
+console.log(`native SDKs and docs at ${version}`);

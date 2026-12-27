@@ -6,7 +6,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@/': fileURLToPath(new URL('./src/', import.meta.url)),
-      // Tests run the SDK from source, like the app does in development.
+      // Tests run the SDK from source, like the app does in development. Its package.json first:
+      // the bare alias below would otherwise swallow the subpath.
+      '@iauti/platform/package.json': fileURLToPath(new URL('../../sdks/js-core/package.json', import.meta.url)),
       '@iauti/platform': fileURLToPath(new URL('../../sdks/js-core/src/index.ts', import.meta.url)),
       '@iauti/platform-editor/markdown': fileURLToPath(new URL('../../packages/editor/src/markdown.ts', import.meta.url)),
       '@iauti/platform-theme': fileURLToPath(new URL('../../packages/theme/src/index.ts', import.meta.url)),

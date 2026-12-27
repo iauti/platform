@@ -1,7 +1,7 @@
 'use client';
-import { useRef, useState } from 'react';
 import { CopyButton } from '@/components/copy-button';
-import { ButtonLink, Code, CodeBlock, labelClass, segmentedGroup, segmentedOption } from '@/components/ui';
+import { SdkSnippets } from '@/components/sdk-snippets';
+import { ButtonLink, Code, labelClass } from '@/components/ui';
 import { setupSnippets, type Snippet } from '@/lib/snippets';
 
 interface Props {
@@ -16,18 +16,6 @@ interface Props {
 
 export function DoneStep({ slug, name, publicKey, apiHost, iosBundleId, initial = 'react-native' }: Props) {
   const snippets = setupSnippets({ slug, publicKey, apiHost, ...(iosBundleId ? { iosBundleId } : {}) });
-  const [tab, setTab] = useState<Snippet['id']>(initial);
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const current = snippets.find((s) => s.id === tab) ?? snippets[0]!;
-
-  const onKey = (e: React.KeyboardEvent, i: number) => {
-    const n = snippets.length;
-    const next = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
-    if (next < 0) return;
-    e.preventDefault();
-    setTab(snippets[next]!.id);
-    tabs.current[next]?.focus();
-  };
 
   return (
     <div className="space-y-5">
@@ -42,43 +30,7 @@ export function DoneStep({ slug, name, publicKey, apiHost, iosBundleId, initial 
         </div>
       </div>
 
-      <div>
-        <div role="tablist" aria-label="SDK" className={`${segmentedGroup()} max-w-full overflow-x-auto`}>
-          {snippets.map((s, i) => (
-            <button
-              key={s.id}
-              ref={(el) => { tabs.current[i] = el; }}
-              role="tab"
-              type="button"
-              id={`tab-${s.id}`}
-              aria-selected={s.id === tab}
-              aria-controls={`panel-${s.id}`}
-              tabIndex={s.id === tab ? 0 : -1}
-              onClick={() => setTab(s.id)}
-              onKeyDown={(e) => onKey(e, i)}
-              className={segmentedOption(s.id === tab)}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <div role="tabpanel" id={`panel-${current.id}`} aria-labelledby={`tab-${current.id}`} className="mt-3 space-y-3">
-          <div>
-            <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
-              <span>Install</span>
-              <CopyButton text={current.install} />
-            </div>
-            <CodeBlock tone="light">{current.install}</CodeBlock>
-          </div>
-          <div>
-            <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
-              <span>Set up</span>
-              <CopyButton text={current.code} label="Copy snippet" />
-            </div>
-            <CodeBlock tabIndex={0}>{current.code}</CodeBlock>
-          </div>
-        </div>
-      </div>
+      <SdkSnippets snippets={snippets} initial={initial} />
 
       <div className="flex flex-wrap gap-2">
         <ButtonLink href={`/p/${slug}/rules`} variant="primary">Open update rules</ButtonLink>
