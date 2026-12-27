@@ -45,6 +45,7 @@ Pod::Spec.new do |s|
   s.subspec 'UI' do |ui|
     ui.dependency 'IautiPlatform/Core'
     ui.source_files = 'sdks/apple/Sources/IautiPlatformUI/**/*.swift'
+    ui.resource_bundles = { 'IautiPlatformUI' => ['sdks/apple/Sources/IautiPlatformUI/Resources/*.xcstrings'] }
     ui.frameworks = 'SwiftUI'
   end
 

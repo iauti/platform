@@ -8,14 +8,15 @@ import SwiftUI
   import UIKit
 #endif
 
-/// The words the feedback prompt uses. Pass your own translations.
+/// The words the feedback prompt uses. Defaults come from the SDK's string catalog in the app's
+/// language (en, de, ro, ru); set any field to use your own text.
 public struct FeedbackPromptStrings: Sendable {
-  public var errorTitle = "Something went wrong"
-  public var errorMessage = "Report it? Tell us what you were doing."
-  public var shakeTitle = "Report a problem?"
-  public var shakeMessage = "Tell us what happened. A screenshot of this screen can go with it."
-  public var report = "Report"
-  public var notNow = "Not now"
+  public var errorTitle = PlatformUIText.string("feedback.prompt.errorTitle")
+  public var errorMessage = PlatformUIText.string("feedback.prompt.errorMessage")
+  public var shakeTitle = PlatformUIText.string("feedback.prompt.shakeTitle")
+  public var shakeMessage = PlatformUIText.string("feedback.prompt.shakeMessage")
+  public var report = PlatformUIText.string("feedback.prompt.report")
+  public var notNow = PlatformUIText.string("feedback.prompt.notNow")
 
   public init() {}
 

@@ -11,28 +11,29 @@ import SwiftUI
   import AppKit
 #endif
 
-/// The words the feedback form uses. Pass your own translations.
+/// The words the feedback form uses. Defaults come from the SDK's string catalog in the app's
+/// language (en, de, ro, ru); set any field to use your own text.
 public struct FeedbackFormStrings: Sendable {
-  public var title = "Send feedback"
-  public var kindLabel = "Type"
-  public var bug = "Problem"
-  public var idea = "Idea"
-  public var question = "Question"
-  public var praise = "Praise"
-  public var messagePlaceholder = "What happened?"
-  public var email = "Email"
-  public var emailOptional = "Email (optional)"
-  public var attachScreenshot = "Attach screenshot"
-  public var alsoSent = "Also sent"
-  public var send = "Send"
-  public var cancel = "Cancel"
-  public var sent = "Thanks! We got it."
-  public var queued = "Saved. It is sent when you are online."
-  public var errorEmpty = "Please write a few words."
-  public var errorTooLong = "That is too long."
-  public var errorEmailRequired = "Please add your email."
-  public var errorInvalidEmail = "That email does not look right."
-  public var errorNoSink = "Feedback is not set up in this build."
+  public var title = PlatformUIText.string("feedback.form.title")
+  public var kindLabel = PlatformUIText.string("feedback.form.kind")
+  public var bug = PlatformUIText.string("feedback.form.bug")
+  public var idea = PlatformUIText.string("feedback.form.idea")
+  public var question = PlatformUIText.string("feedback.form.question")
+  public var praise = PlatformUIText.string("feedback.form.praise")
+  public var messagePlaceholder = PlatformUIText.string("feedback.form.messagePlaceholder")
+  public var email = PlatformUIText.string("feedback.form.email")
+  public var emailOptional = PlatformUIText.string("feedback.form.emailOptional")
+  public var attachScreenshot = PlatformUIText.string("feedback.form.attachScreenshot")
+  public var alsoSent = PlatformUIText.string("feedback.form.alsoSent")
+  public var send = PlatformUIText.string("feedback.form.send")
+  public var cancel = PlatformUIText.string("feedback.form.cancel")
+  public var sent = PlatformUIText.string("feedback.form.sent")
+  public var queued = PlatformUIText.string("feedback.form.queued")
+  public var errorEmpty = PlatformUIText.string("feedback.form.errorEmpty")
+  public var errorTooLong = PlatformUIText.string("feedback.form.errorTooLong")
+  public var errorEmailRequired = PlatformUIText.string("feedback.form.errorEmailRequired")
+  public var errorInvalidEmail = PlatformUIText.string("feedback.form.errorInvalidEmail")
+  public var errorNoSink = PlatformUIText.string("feedback.form.errorNoSink")
 
   public init() {}
 

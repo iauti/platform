@@ -12,8 +12,11 @@ extension View {
   /// - `sheet`, formatted text or not dismissible: a sheet with the rendered message.
   ///
   /// A notice's button opens its `url`. Closing a dismissible notice hides it for good.
-  public func platformNotices(_ ops: IautiPlatform, close: String = "Close") -> some View {
-    modifier(NoticesModifier(ops: ops, close: close))
+  ///
+  /// - Parameter close: the close button's text and accessibility label; nil uses the SDK's own
+  ///   ("Close" in the app's language).
+  public func platformNotices(_ ops: IautiPlatform, close: String? = nil) -> some View {
+    modifier(NoticesModifier(ops: ops, close: close ?? PlatformUIText.string("notices.close")))
   }
 }
 

@@ -5,6 +5,7 @@ import PackageDescription
 
 let package = Package(
   name: "IautiPlatform",
+  defaultLocalization: "en",
   platforms: [.iOS(.v15), .macOS(.v12), .tvOS(.v15)],
   products: [
     .library(name: "IautiPlatform", targets: ["IautiPlatform"]),
@@ -37,7 +38,8 @@ let package = Package(
     .target(
       name: "IautiPlatformUI",
       dependencies: ["IautiPlatform"],
-      path: "sdks/apple/Sources/IautiPlatformUI"
+      path: "sdks/apple/Sources/IautiPlatformUI",
+      resources: [.process("Resources")]
     ),
     .testTarget(
       name: "IautiPlatformUITests",

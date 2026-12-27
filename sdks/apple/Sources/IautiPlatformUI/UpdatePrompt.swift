@@ -4,13 +4,14 @@ import SwiftUI
   import IautiPlatform
 #endif
 
-/// The words the update prompt uses when the manifest gives none. Pass your own translations.
+/// The words the update prompt uses when the manifest gives none. Defaults come from the SDK's
+/// string catalog in the app's language (en, de, ro, ru); set any field to use your own text.
 public struct UpdatePromptStrings: Sendable {
-  public var recommendedTitle = "Update available"
-  public var requiredTitle = "Update required"
-  public var blockedTitle = "This version no longer works"
-  public var update = "Update"
-  public var later = "Later"
+  public var recommendedTitle = PlatformUIText.string("update.recommendedTitle")
+  public var requiredTitle = PlatformUIText.string("update.requiredTitle")
+  public var blockedTitle = PlatformUIText.string("update.blockedTitle")
+  public var update = PlatformUIText.string("update.update")
+  public var later = PlatformUIText.string("update.later")
 
   public init() {}
 }
