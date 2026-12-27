@@ -1,5 +1,21 @@
 # @iauti/platform-sentry
 
+## 0.5.0
+
+### Minor Changes
+
+- [#13](https://github.com/iauti/platform/pull/13) [`0807cfd`](https://github.com/iauti/platform/commit/0807cfdec985c40ee739da6e2cc055461293be65) Thanks [@gugell](https://github.com/gugell)! - Plug and play: less wiring in every app.
+  
+  - `@iauti/platform-sentry`: `sentryErrors()` now raises the feedback prompt only for **unhandled** errors (`mechanism.handled: false`); caught and logged errors are still linked to the next report. Pass `sentryErrors({ prompt: 'all' })` for the old behaviour (`prompt` on the plugin for `promptOnError: true`). New `errors.beforeSend(yourBeforeSend)` wraps your `beforeSend` and forwards what it keeps; `isUnhandledEvent(event)`.
+  - `@iauti/platform`: `review.moment()` results carry `decided` (whether the manifest decided the moment, so the app's own prompt may ask when it did not) and `reviewDecided(reason)`. `syncPushToken(ops, source)` and `PushIdentityFactory` keep the server's push token in step with any push library. Feedback form rules: `promptScreenshot`, `PromptScreenshotFactory`, `startingKind`, `capturesScreenForOffer`, `unreadReplies`.
+  - `@iauti/platform-react-native`: `startPlatform(ops, { push, refreshOnForeground })` starts once and, back in the foreground, refreshes the manifest, sends queued reports and fetches new replies. Headless hooks for your own screens: `useFeedbackEntry`, `useFeedbackPrompts`, `useFeedbackForm`, `useFeedbackThread`, `useNoticeOverlays`, and `offeredScreenshot$`.
+
+### Patch Changes
+
+- [#11](https://github.com/iauti/platform/pull/11) [`cc121d0`](https://github.com/iauti/platform/commit/cc121d05bcdd50b460e5ef23c7b2719b867a5155) Thanks [@gugell](https://github.com/gugell)! - Plugin contract shapes are built with named factories: `AttachmentFactory` (with `base64Bytes`), `SinkResultFactory`, `IdeaFactory` and `CapturedErrorFactory` in `@iauti/platform`, and `ReportUploadFactory` in `@iauti/platform-cloud`. The React Native, cloud, Supabase and Sentry plugins use them. No behaviour change.
+- Updated dependencies [[`cc121d0`](https://github.com/iauti/platform/commit/cc121d05bcdd50b460e5ef23c7b2719b867a5155), [`cc121d0`](https://github.com/iauti/platform/commit/cc121d05bcdd50b460e5ef23c7b2719b867a5155), [`0807cfd`](https://github.com/iauti/platform/commit/0807cfdec985c40ee739da6e2cc055461293be65), [`cc121d0`](https://github.com/iauti/platform/commit/cc121d05bcdd50b460e5ef23c7b2719b867a5155)]:
+  - @iauti/platform@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes
