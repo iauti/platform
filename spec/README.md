@@ -210,7 +210,9 @@ the user **did**, never by what they said they feel.
 ## 9. Feedback config
 
 `feedback.enabled` (default `true`) and `feedback.when` (optional condition) decide whether the
-feedback entry points show. `shake` (default `false`), `screenshot` (default `true`),
+feedback entry points show. `shake` (default `false`), `onError` (default `false`: after an error
+the app may offer the feedback form, at most once per cooldown, with the error's type and event id
+linked, never its message), `screenshot` (default `true`),
 `email` (`optional` | `required` | `hidden`, default `optional`), `kinds` (default
 `["bug","idea","question","praise"]`), `maxLength` (default 4000).
 

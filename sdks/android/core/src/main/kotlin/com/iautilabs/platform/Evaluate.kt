@@ -270,6 +270,8 @@ public data class FeedbackConfig(
     val email: String,
     val kinds: List<String>,
     val maxLength: Int,
+    /** Offer the feedback form after an error (acted on by the JS/React Native SDK for now). */
+    val onError: Boolean = false,
 ) {
     public companion object {
         public val DEFAULT_KINDS: List<String> = listOf("bug", "idea", "question", "praise")
@@ -286,6 +288,7 @@ public fun resolveFeedbackConfig(manifest: Manifest?, ctx: EvalContext, facts: F
         email = f.email ?: "optional",
         kinds = f.kinds?.takeIf { it.isNotEmpty() } ?: FeedbackConfig.DEFAULT_KINDS,
         maxLength = f.maxLength ?: 4000,
+        onError = f.onError ?: false,
     )
 }
 

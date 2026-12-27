@@ -169,6 +169,7 @@ class ConformanceTest {
             val actual: Map<String, Any> = mapOf(
                 "enabled" to f.enabled,
                 "shake" to f.shake,
+                "onError" to f.onError,
                 "screenshot" to f.screenshot,
                 "email" to f.email,
                 "kinds" to f.kinds,

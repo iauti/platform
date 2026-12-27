@@ -37,6 +37,7 @@
       "expect": {
         "enabled": true,
         "shake": false,
+        "onError": false,
         "screenshot": true,
         "email": "optional",
         "kinds": [
@@ -59,6 +60,7 @@
       "expect": {
         "enabled": true,
         "shake": false,
+        "onError": false,
         "screenshot": true,
         "email": "optional",
         "kinds": [
@@ -76,6 +78,7 @@
         "schemaVersion": 1,
         "feedback": {
           "shake": true,
+          "onError": true,
           "email": "hidden",
           "kinds": [
             "bug"
@@ -91,6 +94,7 @@
       "expect": {
         "enabled": true,
         "shake": true,
+        "onError": true,
         "screenshot": true,
         "email": "hidden",
         "kinds": [

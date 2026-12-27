@@ -196,6 +196,7 @@ struct ConformanceTests {
       switch key {
       case "enabled": #expect(config.enabled == expected.boolValue)
       case "shake": #expect(config.shake == expected.boolValue)
+      case "onError": #expect(config.onError == expected.boolValue)
       case "screenshot": #expect(config.screenshot == expected.boolValue)
       case "email": #expect(config.email.rawValue == expected.stringValue)
       case "kinds": #expect(config.kinds.map(\.rawValue) == expected.arrayValue?.compactMap(\.stringValue))

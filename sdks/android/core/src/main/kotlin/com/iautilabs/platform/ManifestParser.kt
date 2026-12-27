@@ -97,6 +97,7 @@ internal object ManifestParser {
         enabled = o.bool("enabled"),
         `when` = keep { condition(o["when"]) } ?: if (o["when"] != null) NEVER else null,
         shake = o.bool("shake"),
+        onError = o.bool("onError"),
         screenshot = o.bool("screenshot"),
         email = o.string("email")?.takeIf { it in setOf("optional", "required", "hidden") },
         kinds = o.strings("kinds"),

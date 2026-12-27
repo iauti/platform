@@ -89,6 +89,8 @@ export interface FeedbackSettings {
   enabled?: boolean;
   when?: Condition;
   shake?: boolean;
+  /** Offer the feedback form after an error (`feedback.reportError`). Default false. */
+  onError?: boolean;
   screenshot?: boolean;
   email?: 'optional' | 'required' | 'hidden';
   kinds?: FeedbackKind[];

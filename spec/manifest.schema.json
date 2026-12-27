@@ -146,6 +146,7 @@
         "enabled": { "type": "boolean" },
         "when": { "$ref": "#/$defs/condition" },
         "shake": { "type": "boolean" },
+        "onError": { "type": "boolean" },
         "screenshot": { "type": "boolean" },
         "email": { "enum": ["optional", "required", "hidden"] },
         "kinds": {

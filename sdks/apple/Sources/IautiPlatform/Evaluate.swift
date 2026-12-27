@@ -318,6 +318,8 @@ public func evaluateReview(
 public struct FeedbackConfig: Sendable, Hashable {
   public var enabled: Bool
   public var shake: Bool
+  /// Offer the feedback form after an error (acted on by the JS/React Native SDK for now).
+  public var onError: Bool
   public var screenshot: Bool
   public var email: EmailMode
   public var kinds: [FeedbackKind]
@@ -325,10 +327,11 @@ public struct FeedbackConfig: Sendable, Hashable {
 
   public init(
     enabled: Bool = true, shake: Bool = false, screenshot: Bool = true, email: EmailMode = .optional,
-    kinds: [FeedbackKind] = FeedbackKind.allCases, maxLength: Int = 4000
+    kinds: [FeedbackKind] = FeedbackKind.allCases, maxLength: Int = 4000, onError: Bool = false
   ) {
     self.enabled = enabled
     self.shake = shake
+    self.onError = onError
     self.screenshot = screenshot
     self.email = email
     self.kinds = kinds
@@ -345,7 +348,8 @@ public func resolveFeedbackConfig(_ manifest: Manifest?, _ ctx: EvalContext, fac
     screenshot: f.screenshot ?? true,
     email: f.email ?? .optional,
     kinds: (f.kinds?.isEmpty == false) ? f.kinds! : FeedbackKind.allCases,
-    maxLength: f.maxLength ?? 4000)
+    maxLength: f.maxLength ?? 4000,
+    onError: f.onError ?? false)
 }
 
 /// Spec §6.1: what identifies an update prompt. Same rule, target and text give the same key, so a

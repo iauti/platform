@@ -298,17 +298,20 @@ public struct FeedbackSettings: Sendable, Hashable, Codable {
   public var enabled: Bool?
   public var when: Condition?
   public var shake: Bool?
+  /// Offer the feedback form after an error. The JS/React Native SDK acts on it (`reportError`).
+  public var onError: Bool?
   public var screenshot: Bool?
   public var email: EmailMode?
   public var kinds: [FeedbackKind]?
   public var maxLength: Int?
   public init(
     enabled: Bool? = nil, when: Condition? = nil, shake: Bool? = nil, screenshot: Bool? = nil,
-    email: EmailMode? = nil, kinds: [FeedbackKind]? = nil, maxLength: Int? = nil
+    email: EmailMode? = nil, kinds: [FeedbackKind]? = nil, maxLength: Int? = nil, onError: Bool? = nil
   ) {
     self.enabled = enabled
     self.when = when
     self.shake = shake
+    self.onError = onError
     self.screenshot = screenshot
     self.email = email
     self.kinds = kinds
@@ -461,6 +464,7 @@ enum ManifestReader {
       if c.malformed { f.enabled = false } else { f.when = c }
     }
     f.shake = v["shake"]?.boolValue
+    f.onError = v["onError"]?.boolValue
     f.screenshot = v["screenshot"]?.boolValue
     f.email = v["email"]?.stringValue.flatMap(EmailMode.init(rawValue:))
     f.kinds = v["kinds"]?.arrayValue?.compactMap { $0.stringValue.flatMap(FeedbackKind.init(rawValue:)) }

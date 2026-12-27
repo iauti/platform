@@ -280,6 +280,7 @@ export function evaluateReview(
 export interface FeedbackConfig {
   enabled: boolean;
   shake: boolean;
+  onError: boolean;
   screenshot: boolean;
   email: 'optional' | 'required' | 'hidden';
   kinds: FeedbackKind[];
@@ -296,6 +297,7 @@ export function resolveFeedbackConfig(
   return {
     enabled: (f.enabled ?? true) && matches(f.when, ctx, facts, 'feedback'),
     shake: f.shake ?? false,
+    onError: f.onError ?? false,
     screenshot: f.screenshot ?? true,
     email: f.email ?? 'optional',
     kinds: f.kinds?.length ? f.kinds : ['bug', 'idea', 'question', 'praise'],
