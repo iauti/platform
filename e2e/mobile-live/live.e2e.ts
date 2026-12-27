@@ -5,35 +5,45 @@
  */
 import type { Device } from '@e2e-dev/mobile';
 import type config from '../mobile-live.config.ts';
-import { HARNESS_BUNDLE_ID, PHYSICAL, describe, expect, reveal, test as harnessTest } from '../mobile/harness.ts';
+import { ANDROID, HARNESS_BUNDLE_ID, PHYSICAL, describe, expect, reveal, test as harnessTest } from '../mobile/harness.ts';
 
 const test = harnessTest.extend<{}, {}, typeof config>({});
 
-/** The harness reports version 1.0.0 (app.json): a minimum above it makes the update required. */
+/** The harness reports version 1.0.0 (app.json) on both OSes: a minimum above it makes the update required. */
+const PLAY = 'https://play.google.com/store/apps/details?id=com.iautilabs.platform.harness';
 const gated = (runId: string) => ({
   schemaVersion: 1,
-  platforms: { ios: { minimum: '1.0.1', latest: '1.0.1', storeUrl: 'https://apps.apple.com/app/id6836793095' } },
+  platforms: {
+    ios: { minimum: '1.0.1', latest: '1.0.1', storeUrl: 'https://apps.apple.com/app/id6836793095' },
+    android: { minimum: '1.0.1', latest: '1.0.1', storeUrl: PLAY },
+  },
   feedback: { enabled: true, screenshot: true, email: 'optional', shake: false },
   notices: [{ id: 'maintenance', style: 'banner', text: { en: { title: `Maintenance ${runId}`, body: 'Syncing pauses on Saturday.' } } }],
   rules: [],
 });
 const relaxed = {
   schemaVersion: 1,
-  platforms: { ios: { latest: '1.0.0', storeUrl: 'https://apps.apple.com/app/id6836793095' } },
+  platforms: { ios: { latest: '1.0.0', storeUrl: 'https://apps.apple.com/app/id6836793095' }, android: { latest: '1.0.0', storeUrl: PLAY } },
   feedback: { enabled: true, screenshot: true, email: 'optional', shake: false },
   notices: [],
   rules: [],
 };
 
 async function openLive(device: Device, key: string) {
-  await device.openApp(HARNESS_BUNDLE_ID, { relaunch: true, launchArguments: ['-harnessLive', '1', '-harnessLiveKey', key] });
+  if (ANDROID) {
+    // No launch arguments on Android: a cold start through the live link, key in the query.
+    await device.closeApp().catch(() => undefined);
+    await device.openLink(`iauti-harness://live?key=${encodeURIComponent(key)}`);
+  } else {
+    await device.openApp(HARNESS_BUNDLE_ID, { relaunch: true, launchArguments: ['-harnessLive', '1', '-harnessLiveKey', key] });
+  }
   const until = Date.now() + 20_000;
   for (;;) {
     try {
       await expect(device.locator('id=live-title')).toBeVisible();
       return;
     } catch (error) {
-      if (!PHYSICAL || Date.now() > until || !/not running/i.test(String(error))) throw error;
+      if (!(PHYSICAL || ANDROID) || Date.now() > until || !/not running/i.test(String(error))) throw error;
       await new Promise((r) => setTimeout(r, 500));
     }
   }

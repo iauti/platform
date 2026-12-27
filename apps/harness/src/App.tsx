@@ -7,31 +7,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Settings as IosDefaults, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { nextLinkCount, parseLink, parseLiveLink, type Route } from './links';
 import { scenario as findScenario } from './scenarios/catalogue';
 import { LiveScreen } from './ui/live';
 import { LOCALES, ScenarioList, ScenarioScreen, type Settings } from './ui/screens';
 import { ThemeContext, themes } from './ui/theme';
-
-interface Route {
-  id: string;
-  caseIndex: number;
-  /** Bumped by every link, so the same link twice starts the scenario afresh. */
-  n: number;
-  theme?: string;
-  locale?: string;
-}
-
-let linkCount = 0;
-/** `iauti-harness://scenario/<id>?case=<n>`, also `…/scenario/<id>/<n>`. */
-export function parseLink(url: string): Route | null {
-  const m = /^iauti-harness:\/\/scenario\/([a-z0-9-]+)(?:\/(\d+))?(?:\?(.*))?$/.exec(url);
-  if (!m || !findScenario(m[1]!)) return null;
-  const query = new Map((m[3] ?? '').split('&').filter(Boolean).map((kv) => kv.split('=').map(decodeURIComponent) as [string, string]));
-  const route: Route = { id: m[1]!, caseIndex: Number(m[2] ?? query.get('case') ?? 0), n: ++linkCount };
-  if (query.get('theme')) route.theme = query.get('theme');
-  if (query.get('locale')) route.locale = query.get('locale');
-  return route;
-}
 
 /**
  * iOS launch arguments land in NSUserDefaults: `-harnessScenario <id> -harnessCase <n>` opens a
@@ -67,6 +47,7 @@ export function App() {
   // `-harnessLive 1` or iauti-harness://live opens the live screen (real cloud, real network);
   // `-harnessLiveKey ipk_…` points it at another project (the live e2e test's own).
   const [live, setLive] = useState(() => launchArgument('harnessLive') === '1');
+  const [liveKey, setLiveKey] = useState(() => launchArgument('harnessLiveKey'));
   const theme = themes[settings.theme === 'system' ? (system === 'dark' ? 'dark' : 'light') : settings.theme];
 
   useEffect(() => {
@@ -75,7 +56,12 @@ export function App() {
       if (r.theme || r.locale) setSettings(toSettings(r.theme, r.locale));
       setRoute(r);
     };
-    const onUrl = (url: string) => (url.startsWith('iauti-harness://live') ? setLive(true) : open(parseLink(url)));
+    const onUrl = (url: string) => {
+      const l = parseLiveLink(url);
+      if (!l) return open(parseLink(url));
+      if (l.key) setLiveKey(l.key);
+      setLive(true);
+    };
     void Linking.getInitialURL().then((url) => url && onUrl(url));
     const sub = Linking.addEventListener('url', ({ url }) => onUrl(url));
     return () => sub.remove();
@@ -89,7 +75,7 @@ export function App() {
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'left', 'right']}>
           <View style={{ flex: 1 }} testID={`theme-is-${theme.scheme}`}>
             {live ? (
-              <LiveScreen onBack={() => setLive(false)} liveKey={launchArgument('harnessLiveKey')} />
+              <LiveScreen onBack={() => setLive(false)} key={liveKey ?? 'default'} liveKey={liveKey} />
             ) : scenario && route ? (
               <ScenarioScreen
                 key={`${route.id}:${route.caseIndex}:${route.n}`}
@@ -100,7 +86,7 @@ export function App() {
                 header={null}
               />
             ) : (
-              <ScenarioList settings={settings} onSettings={setSettings} onOpen={(id) => setRoute({ id, caseIndex: 0, n: ++linkCount })} onLive={() => setLive(true)} />
+              <ScenarioList settings={settings} onSettings={setSettings} onOpen={(id) => setRoute({ id, caseIndex: 0, n: nextLinkCount() })} onLive={() => setLive(true)} />
             )}
           </View>
         </SafeAreaView>
