@@ -1,5 +1,12 @@
 # @iauti/platform-cloud
 
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies [[`49c6b59`](https://github.com/iauti/platform/commit/49c6b59e39c1d66cd672e07e3a05a9278f3f41d0)]:
+  - @iauti/platform@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
