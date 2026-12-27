@@ -100,8 +100,11 @@
     }
   },
   "devDependencies": {
+    "@babel/core": "7.29.21",
+    "@types/babel__core": "^7.20.5",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "babel-preset-expo": "58.0.31",
     "react": "catalog:",
     "react-native": "0.88.1",
     "tsdown": "catalog:",

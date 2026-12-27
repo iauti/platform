@@ -116,7 +116,6 @@ export interface PlatformErrorBoundaryProps {
  */
 export class PlatformErrorBoundary extends Component<PlatformErrorBoundaryProps, { error: unknown; failed: boolean }> {
   static override contextType = Context;
-  declare context: AnyOps | null;
   override state = { error: null as unknown, failed: false };
 
   static getDerivedStateFromError(error: unknown) {
@@ -130,7 +129,8 @@ export class PlatformErrorBoundary extends Component<PlatformErrorBoundaryProps,
     } catch {
       /* the app's handler must not break the fallback */
     }
-    this.context?.feedback?.reportError(error, { source: this.props.source ?? 'boundary', ...(eventId ? { eventId } : {}) });
+    // No `declare context` field: Metro's Babel preset rejects `declare` (see test/babel.test.ts).
+    (this.context as AnyOps | null)?.feedback?.reportError(error, { source: this.props.source ?? 'boundary', ...(eventId ? { eventId } : {}) });
   }
 
   reset = () => this.setState({ error: null, failed: false });
