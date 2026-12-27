@@ -37,7 +37,10 @@ export function apnsSender(secret: ApnsSecret, { fetch, now = () => Date.now(), 
 
   async function one(o: Outgoing): Promise<DeliveryResult> {
     const id = o.recipient.installId;
-    const body = JSON.stringify({ aps: { alert: { title: o.text.title, body: o.text.body }, sound: 'default' }, ...o.data });
+    // The data goes at the top (APNs `userInfo`, what native apps read) and again under `body`:
+    // expo-notifications takes a remote notification's `data` only from `userInfo.body`, so
+    // without it an Expo app's tap handler gets nothing to open the store with.
+    const body = JSON.stringify({ aps: { alert: { title: o.text.title, body: o.text.body }, sound: 'default' }, ...o.data, body: o.data });
     let res: Response;
     try {
       res = await fetch(`${apnsHost(o.recipient.installSource)}/3/device/${encodeURIComponent(o.recipient.pushToken)}`, {

@@ -93,6 +93,8 @@ describe('apns', () => {
     expect(JSON.parse(calls[0]!.body)).toEqual({
       aps: { alert: { title: 'Update', body: 'Please update.' }, sound: 'default' },
       iauti: { type: 'update', target: '2.0.0', storeUrl: 'https://apps.apple.com/app/id1' },
+      // expo-notifications reads a remote notification's data from `body` only.
+      body: { iauti: { type: 'update', target: '2.0.0', storeUrl: 'https://apps.apple.com/app/id1' } },
     });
   });
 
