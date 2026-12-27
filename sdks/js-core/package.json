@@ -1,6 +1,6 @@
 {
   "name": "@iauti/platform",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "IAUTI Platform core: update rules, notices, feedback, review moments and the plugin API. Pure TypeScript, no dependencies.",
   "keywords": [
     "iauti",

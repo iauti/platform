@@ -1,6 +1,6 @@
 {
   "name": "@iauti/platform-supabase",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Supabase for the IAUTI Platform SDK: manifest, feedback reports, reply threads, ideas board and screenshots in your own Supabase project (SQL included).",
   "keywords": [
     "iauti",
