@@ -1,4 +1,4 @@
-import { evaluateUpdate, pickText, updatePromptKey, type UpdateResult } from '../evaluate';
+import { evaluateUpdate, pickText, updatePromptKey, UpdateResultFactory, type UpdateResult } from '../evaluate';
 import { derived, type Module, type Runtime } from '../runtime';
 import { createStore, type Store } from '../store';
 
@@ -38,7 +38,7 @@ export interface UpdatesApi {
   text(): { title?: string; body?: string; action?: string } | undefined;
 }
 
-const NOT_STARTED: UpdateResult = { outcome: 'none', reason: 'no_manifest' };
+const NOT_STARTED: UpdateResult = UpdateResultFactory.noManifest();
 /** Dismissed prompt keys kept (newest last). */
 export const MAX_DISMISSED_UPDATES = 20;
 const DISMISSED_KEY = 'update.dismissedKeys';

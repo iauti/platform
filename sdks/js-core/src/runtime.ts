@@ -1,5 +1,5 @@
 /** The runtime: resolves plugins into ports, starts modules, keeps fail-open promises. */
-import { evaluateUpdate, type EvalContext, type UpdateResult } from './evaluate';
+import { EvalContextFactory, evaluateUpdate, type EvalContext, type UpdateResult } from './evaluate';
 import { sha256Hex } from './hash';
 import { parseManifest, type Facts, type Manifest } from './manifest';
 import {
@@ -83,6 +83,43 @@ export interface Module<K extends string, A> {
 export interface StartResult {
   source: 'remote' | 'cache' | 'none';
   manifest: Manifest | null;
+}
+
+/** Builds what `start()` and `refresh()` resolve to (and the `onConfig` hook receives). */
+export class StartResultFactory {
+  /** A manifest fresh from the ConfigSource. */
+  static remote(manifest: Manifest): StartResult {
+    return { source: 'remote', manifest };
+  }
+
+  /** No fresh manifest: the cached one when there is one, else none. */
+  static local(cached: Manifest | null): StartResult {
+    return { source: cached ? 'cache' : 'none', manifest: cached };
+  }
+}
+
+/** Launch count and first launch, kept on the device under `session`. */
+export interface SessionRecord {
+  sessions: number;
+  /** Epoch milliseconds. */
+  firstSeenAt: number;
+}
+
+export class SessionRecordFactory {
+  /** Nothing recorded yet: no launch counted, first seen now. */
+  static unseen(now: number): SessionRecord {
+    return { sessions: 0, firstSeenAt: now };
+  }
+
+  /** The current launch is the first one. */
+  static first(now: number): SessionRecord {
+    return SessionRecordFactory.next(SessionRecordFactory.unseen(now));
+  }
+
+  /** One more launch. */
+  static next(session: SessionRecord): SessionRecord {
+    return { ...session, sessions: session.sessions + 1 };
+  }
 }
 
 type Listener<K extends keyof Hooks> = Hooks[K];
@@ -284,21 +321,7 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
       return info;
     },
     installId: () => installId,
-    context() {
-      const i = runtime.info();
-      return {
-        platform: i.platform,
-        version: i.version,
-        ...(i.build !== undefined ? { build: i.build } : {}),
-        ...(i.osVersion ? { osVersion: i.osVersion } : {}),
-        ...(i.region ? { region: i.region } : {}),
-        ...(i.locale ? { locale: i.locale } : {}),
-        ...(i.installSource ? { installSource: i.installSource } : {}),
-        ...(installId ? { installId } : {}),
-        ...(installHash ? { installHash } : {}),
-        now: now(),
-      };
-    },
+    context: () => EvalContextFactory.of(runtime.info(), installId, installHash, now()),
     port,
     sinks,
     storage,
@@ -330,7 +353,7 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
 
   const fetchRemote = async (): Promise<StartResult> => {
     const source = port('configSource');
-    if (!source || !info) return { source: manifest$.get() ? 'cache' : 'none', manifest: manifest$.get() };
+    if (!source || !info) return StartResultFactory.local(manifest$.get());
     const loaded = info;
     const TIMED_OUT = Symbol('timed out');
     const load = (async () => source.load(loaded))();
@@ -346,7 +369,7 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
           if (!manifest) return;
           manifest$.set(manifest);
           await storage.set('manifest', manifest);
-          emit('onConfig', { manifest, source: 'remote' });
+          emit('onConfig', StartResultFactory.remote(manifest));
         },
         () => {},
       );
@@ -357,12 +380,12 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
     if (manifest) {
       manifest$.set(manifest);
       await storage.set('manifest', manifest);
-      emit('onConfig', { manifest, source: 'remote' });
-      return { source: 'remote', manifest };
+      emit('onConfig', StartResultFactory.remote(manifest));
+      return StartResultFactory.remote(manifest);
     }
     const cached = manifest$.get();
-    emit('onConfig', { manifest: cached, source: cached ? 'cache' : 'none' });
-    return { source: cached ? 'cache' : 'none', manifest: cached };
+    emit('onConfig', StartResultFactory.local(cached));
+    return StartResultFactory.local(cached);
   };
 
   const doStart = async (): Promise<StartResult> => {
@@ -382,11 +405,8 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
     }
     installHash = sha256Hex(installId);
     identity = await storage.get<Identity>('identity');
-    const session = (await storage.get<{ sessions: number; firstSeenAt: number }>('session')) ?? {
-      sessions: 0,
-      firstSeenAt: now(),
-    };
-    await storage.set('session', { ...session, sessions: session.sessions + 1 });
+    const session = (await storage.get<SessionRecord>('session')) ?? SessionRecordFactory.unseen(now());
+    await storage.set('session', SessionRecordFactory.next(session));
     emit('onStart', { info });
 
     const cached = parseManifest(await storage.get<unknown>('manifest'));
@@ -412,7 +432,7 @@ export function createPlatform(options: PlatformOptions): Platform<object> {
 
   const snapshot = async (): Promise<PresenceSnapshot | null> => {
     if (!info || !installId) return null;
-    const session = await storage.get<{ sessions: number; firstSeenAt: number }>('session');
+    const session = await storage.get<SessionRecord>('session');
     const manifest = manifest$.get();
     // Prefer the updates module's decision: it includes the store version lookup.
     const tracked = modules.find((m) => m.module.key === 'updates')?.api as { get?(): UpdateResult } | undefined;

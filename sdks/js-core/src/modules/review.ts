@@ -1,13 +1,34 @@
-import { evaluateReview, type ReviewHistory, type ReviewReason } from '../evaluate';
-import type { Module } from '../runtime';
+import { evaluateReview, ReviewPromptRecordFactory, type ReviewHistory, type ReviewReason } from '../evaluate';
+import { SessionRecordFactory, type Module, type SessionRecord } from '../runtime';
 import type { UpdatesApi } from './updates';
+
+/** Why a review moment did or did not show the prompt: the evaluator's reason, or the module's own. */
+export type ReviewMomentReason = ReviewReason | 'update_pending' | 'unavailable';
+
+/** What `review.moment()` did. */
+export interface ReviewMomentResult {
+  shown: boolean;
+  reason: ReviewMomentReason;
+}
+
+export class ReviewMomentResultFactory {
+  /** The store was asked for its review prompt. */
+  static shown(): ReviewMomentResult {
+    return { shown: true, reason: 'ok' };
+  }
+
+  /** No prompt: `reason` says why. */
+  static skipped(reason: ReviewMomentReason): ReviewMomentResult {
+    return { shown: false, reason };
+  }
+}
 
 export interface ReviewApi {
   /**
    * Call where the user just did something worthwhile (`export_done`). Shows the store's review
    * prompt only when the manifest's moment allows it. Never ask a question before this.
    */
-  moment(id: string): Promise<{ shown: boolean; reason: ReviewReason | 'update_pending' | 'unavailable' }>;
+  moment(id: string): Promise<ReviewMomentResult>;
 }
 
 export function review(): Module<'review', ReviewApi> {
@@ -18,36 +39,32 @@ export function review(): Module<'review', ReviewApi> {
     create(rt) {
       return {
         async moment(id) {
-          const done = (shown: boolean, reason: ReviewReason | 'update_pending' | 'unavailable') => {
-            rt.emit('onReviewMoment', { moment: id, shown, reason });
-            return { shown, reason };
+          const done = (result: ReviewMomentResult) => {
+            rt.emit('onReviewMoment', { moment: id, ...result });
+            return result;
           };
-          if (!rt.started$.get()) return done(false, 'disabled');
-          if (rt.module<UpdatesApi>('updates')?.get().blocking) return done(false, 'update_pending');
-          const session = (await rt.storage.get<{ sessions: number; firstSeenAt: number }>('session')) ?? {
-            sessions: 1,
-            firstSeenAt: rt.now(),
-          };
+          const skip = (reason: ReviewMomentReason) => done(ReviewMomentResultFactory.skipped(reason));
+          if (!rt.started$.get()) return skip('disabled');
+          if (rt.module<UpdatesApi>('updates')?.get().blocking) return skip('update_pending');
+          // No record (storage lost it): count this launch as the first session.
+          const session = (await rt.storage.get<SessionRecord>('session')) ?? SessionRecordFactory.first(rt.now());
           const prompts = (await rt.storage.get<ReviewHistory['prompts']>('review.prompts')) ?? [];
           const history: ReviewHistory = { ...session, prompts };
           const decision = evaluateReview(rt.manifest$.get(), rt.context(), rt.facts$.get(), id, history);
-          if (!decision.show) return done(false, decision.reason);
+          if (!decision.show) return skip(decision.reason);
           const presenter = rt.port('reviewPresenter');
           const available = presenter
             ? await rt.within(1000, (async () => presenter.isAvailable())(), false, 'review.available', presenter.name)
             : false;
-          if (!presenter || !available) return done(false, 'unavailable');
+          if (!presenter || !available) return skip('unavailable');
           try {
             await presenter.request();
           } catch (err) {
             rt.error('review.request', err, presenter.name);
-            return done(false, 'unavailable');
+            return skip('unavailable');
           }
-          await rt.storage.set('review.prompts', [
-            ...prompts,
-            { at: rt.now(), version: rt.info().version },
-          ]);
-          return done(true, 'ok');
+          await rt.storage.set('review.prompts', [...prompts, ReviewPromptRecordFactory.shown(rt.now(), rt.info().version)]);
+          return done(ReviewMomentResultFactory.shown());
         },
       };
     },
