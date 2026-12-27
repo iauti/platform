@@ -25,3 +25,16 @@ struct FeedbackFormTests {
     #expect(!PlatformFeedbackForm.isSent(.queued(reportId: "r")))
   }
 }
+
+@Suite("feedback prompt strings")
+struct FeedbackPromptStringsTests {
+  @Test func errorAndShakeAskDifferently() {
+    let strings = FeedbackPromptStrings()
+    let error = FeedbackPrompt(trigger: .error, at: Date(), errorName: "URLError")
+    let shake = FeedbackPrompt(trigger: .shake, at: Date())
+    #expect(strings.title(for: error) == "Something went wrong")
+    #expect(strings.title(for: shake) == "Report a problem?")
+    #expect(strings.message(for: error) != strings.message(for: shake))
+    for word in [strings.report, strings.notNow, strings.errorMessage, strings.shakeMessage] { #expect(!word.isEmpty) }
+  }
+}
