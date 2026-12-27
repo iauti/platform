@@ -15,6 +15,7 @@ export function FeedbackSection({ value, onChange, platforms }: { value: Obj; on
         <div className="space-y-3">
           <Toggle checked={value.enabled !== false} onChange={(v) => set('enabled', v ? undefined : false)} label="Feedback is on" hint="Turn off to hide every feedback entry point at once." />
           <Toggle checked={value.shake === true} onChange={(v) => set('shake', v || undefined)} label="Shake to report" />
+          <Toggle checked={value.onError === true} onChange={(v) => set('onError', v || undefined)} label="Ask after an error" hint="After a crash or caught error, the app offers the form with the error linked (its type and Sentry event, never the message). At most once every 5 minutes." />
           <Toggle checked={value.screenshot !== false} onChange={(v) => set('screenshot', v ? undefined : false)} label="Offer to attach a screenshot" />
         </div>
         <div className="space-y-3">

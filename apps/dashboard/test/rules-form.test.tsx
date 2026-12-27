@@ -60,6 +60,7 @@ describe('rules form renders', () => {
     expect(renderToString(<RulesSection rules={manifest.rules} locale="en" platforms={['ios']} onChange={noop} />)).toContain('when iOS · version = 0.1.4');
     expect(renderToString(<NoticesSection notices={manifest.notices} locale="en" platforms={['ios']} onChange={noop} />)).toContain('Maintenance');
     expect(renderToString(<FeedbackSection value={manifest.feedback} platforms={[]} onChange={noop} />)).toContain('Shake to report');
+    expect(renderToString(<FeedbackSection value={manifest.feedback} platforms={[]} onChange={noop} />)).toContain('Ask after an error');
     expect(renderToString(<ReviewSection value={manifest.review} platforms={[]} onChange={noop} />)).toContain('export_done');
     const all = { platform: ['ios', 'android'], version: { gte: '0.1.0', lt: '0.2.0' }, build: { in: [40, 41] }, os: { lt: '17' }, rollout: 25, region: ['AT'], installSource: ['testflight'], window: { from: '2026-12-01T00:00:00Z' }, facts: [{ fact: 'plan', in: ['pro'] }, { fact: 'beta', exists: false }], installAllowlist: ['a'.repeat(64)] };
     const html = renderToString(<ConditionEditor value={all} platforms={['ios', 'android']} onChange={noop} />);
