@@ -294,20 +294,55 @@ public enum FeedbackKind: String, Sendable, Hashable, Codable, CaseIterable {
 
 public enum EmailMode: String, Sendable, Hashable, Codable { case optional, required, hidden }
 
+/// What raises a feedback prompt (spec §9.1). `allCases` is in spec order.
+public enum FeedbackTrigger: String, Sendable, Hashable, Codable, CaseIterable {
+  case shake, error, screenshot
+}
+
+/// `ask`: a prompt the app asks about first; `form`: open the form straight away; `off`.
+public enum FeedbackTriggerAction: String, Sendable, Hashable, Codable { case ask, form, off }
+
+/// `attach`: capture the screen when the trigger fires and pre-attach it; `offer`: the form offers
+/// one; `off`.
+public enum FeedbackScreenshotMode: String, Sendable, Hashable, Codable { case attach, offer, off }
+
+/// One entry of `feedback.triggers` as written. A listed trigger with an unknown `action` is not
+/// kept (it follows its legacy boolean); unknown `screenshot` and `kind` values read as unset.
+public struct FeedbackTriggerSettings: Sendable, Hashable, Codable {
+  public var action: FeedbackTriggerAction?
+  public var screenshot: FeedbackScreenshotMode?
+  public var kind: FeedbackKind?
+  public var userCanDisable: Bool?
+  public init(
+    action: FeedbackTriggerAction? = nil, screenshot: FeedbackScreenshotMode? = nil, kind: FeedbackKind? = nil,
+    userCanDisable: Bool? = nil
+  ) {
+    self.action = action
+    self.screenshot = screenshot
+    self.kind = kind
+    self.userCanDisable = userCanDisable
+  }
+}
+
 public struct FeedbackSettings: Sendable, Hashable, Codable {
   public var enabled: Bool?
   public var when: Condition?
+  /// Legacy: `true` is `triggers[.shake] = .init(action: .ask)`.
   public var shake: Bool?
-  /// Offer the feedback form after an error (`ops.feedback.reportError`, spec §9.1).
+  /// Legacy: `true` is `triggers[.error] = .init(action: .ask)` (`ops.feedback.reportError`).
   public var onError: Bool?
+  /// Per trigger; wins over `shake` and `onError` (spec §9.1).
+  public var triggers: [FeedbackTrigger: FeedbackTriggerSettings]?
   public var screenshot: Bool?
   public var email: EmailMode?
   public var kinds: [FeedbackKind]?
   public var maxLength: Int?
   public init(
     enabled: Bool? = nil, when: Condition? = nil, shake: Bool? = nil, screenshot: Bool? = nil,
-    email: EmailMode? = nil, kinds: [FeedbackKind]? = nil, maxLength: Int? = nil, onError: Bool? = nil
+    email: EmailMode? = nil, kinds: [FeedbackKind]? = nil, maxLength: Int? = nil, onError: Bool? = nil,
+    triggers: [FeedbackTrigger: FeedbackTriggerSettings]? = nil
   ) {
+    self.triggers = triggers
     self.enabled = enabled
     self.when = when
     self.shake = shake
@@ -465,6 +500,22 @@ enum ManifestReader {
     }
     f.shake = v["shake"]?.boolValue
     f.onError = v["onError"]?.boolValue
+    if let raw = v["triggers"], raw.isObject {
+      var triggers: [FeedbackTrigger: FeedbackTriggerSettings] = [:]
+      for trigger in FeedbackTrigger.allCases {
+        guard let t = raw[trigger.rawValue], t.isObject else { continue }
+        var entry = FeedbackTriggerSettings()
+        if let action = t["action"] {
+          guard let known = action.stringValue.flatMap(FeedbackTriggerAction.init(rawValue:)) else { continue }
+          entry.action = known
+        }
+        entry.screenshot = t["screenshot"]?.stringValue.flatMap(FeedbackScreenshotMode.init(rawValue:))
+        entry.kind = t["kind"]?.stringValue.flatMap(FeedbackKind.init(rawValue:))
+        entry.userCanDisable = t["userCanDisable"]?.boolValue
+        triggers[trigger] = entry
+      }
+      f.triggers = triggers
+    }
     f.screenshot = v["screenshot"]?.boolValue
     f.email = v["email"]?.stringValue.flatMap(EmailMode.init(rawValue:))
     f.kinds = v["kinds"]?.arrayValue?.compactMap { $0.stringValue.flatMap(FeedbackKind.init(rawValue:)) }

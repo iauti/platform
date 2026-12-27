@@ -225,15 +225,26 @@ func isPlausibleEmail(_ email: String) -> Bool {
 
 // MARK: Prompts (spec §9.1)
 
-/// A moment to offer the feedback form: the user shook the device, or an error happened. The app
-/// shows its own "Something went wrong. Tell us what happened?" and opens the form; a report sent
-/// while the prompt is up carries it as context (`trigger`, `error.name`, `sentry.event`).
+/// A moment to offer the feedback form: the user shook the device, took a screenshot, or an error
+/// happened. For `.ask` the app asks first ("Something went wrong. Tell us what happened?"); for
+/// `.form` it opens the form straight away. A report sent while the prompt is up carries it as
+/// context (`trigger`, `error.name`, `sentry.event`).
 public struct FeedbackPrompt: Sendable, Hashable {
-  public enum Trigger: String, Sendable, Hashable { case shake, error }
+  public typealias Trigger = FeedbackTrigger
+  public enum Action: String, Sendable, Hashable { case ask, form }
 
   public var trigger: Trigger
+  /// `.ask`: ask first; `.form`: open the feedback form directly.
+  public var action: Action
   /// When it was raised.
   public var at: Date
+  /// The kind the form starts on, when the manifest sets one for this trigger.
+  public var kind: FeedbackKind?
+  /// The screen captured when the trigger fired (`screenshot: attach`). Pre-attach it and let the
+  /// user remove it; it is sent only if it is in the draft the user sends.
+  public var screenshot: Attachment?
+  /// How the form treats screenshots for this trigger.
+  public var screenshotMode: FeedbackScreenshotMode
   /// The error tracker's event id (Sentry), when there is one.
   public var eventId: String?
   /// The error's type, e.g. `URLError`. Never its message.
@@ -241,9 +252,17 @@ public struct FeedbackPrompt: Sendable, Hashable {
   /// Who reported the error: `sentry`, or what the app passed.
   public var source: String?
 
-  public init(trigger: Trigger, at: Date, eventId: String? = nil, errorName: String? = nil, source: String? = nil) {
+  public init(
+    trigger: Trigger, action: Action = .ask, at: Date, kind: FeedbackKind? = nil, screenshot: Attachment? = nil,
+    screenshotMode: FeedbackScreenshotMode = .offer, eventId: String? = nil, errorName: String? = nil,
+    source: String? = nil
+  ) {
     self.trigger = trigger
+    self.action = action
     self.at = at
+    self.kind = kind
+    self.screenshot = screenshot
+    self.screenshotMode = screenshotMode
     self.eventId = eventId
     self.errorName = errorName
     self.source = source
@@ -256,6 +275,16 @@ public struct FeedbackPrompt: Sendable, Hashable {
     lines["error.source"] = source
     lines["sentry.event"] = eventId
     return lines
+  }
+}
+
+/// A switch the user can flip on their device ("Shake to report a problem"), spec §9.1.
+public struct FeedbackTriggerSwitch: Sendable, Hashable {
+  public var trigger: FeedbackTrigger
+  public var on: Bool
+  public init(trigger: FeedbackTrigger, on: Bool) {
+    self.trigger = trigger
+    self.on = on
   }
 }
 

@@ -24,6 +24,11 @@ public struct FeedbackFormStrings: Sendable {
   public var email = PlatformUIText.string("feedback.form.email")
   public var emailOptional = PlatformUIText.string("feedback.form.emailOptional")
   public var attachScreenshot = PlatformUIText.string("feedback.form.attachScreenshot")
+  public var removeScreenshot = PlatformUIText.string("feedback.form.removeScreenshot")
+  public var switchShake = PlatformUIText.string("feedback.form.switchShake")
+  public var switchScreenshot = PlatformUIText.string("feedback.form.switchScreenshot")
+  public var switchError = PlatformUIText.string("feedback.form.switchError")
+  public var switchHint = PlatformUIText.string("feedback.form.switchHint")
   public var alsoSent = PlatformUIText.string("feedback.form.alsoSent")
   public var send = PlatformUIText.string("feedback.form.send")
   public var cancel = PlatformUIText.string("feedback.form.cancel")
@@ -46,6 +51,15 @@ public struct FeedbackFormStrings: Sendable {
     }
   }
 
+  /// The label of the user's switch for a trigger ("Shake to report a problem").
+  public func switchLabel(for trigger: FeedbackTrigger) -> String {
+    switch trigger {
+    case .shake: switchShake
+    case .screenshot: switchScreenshot
+    case .error: switchError
+    }
+  }
+
   public func message(for error: FeedbackValidationError) -> String {
     switch error {
     case .empty: errorEmpty
@@ -58,7 +72,9 @@ public struct FeedbackFormStrings: Sendable {
 }
 
 /// A ready-made feedback form (spec §9): kind, message, email as the manifest asks for it, an
-/// optional screenshot, and everything else that will be sent, shown before sending.
+/// optional screenshot (shown as a thumbnail the user can remove), the user's trigger switches
+/// ("Shake to report a problem", spec §9.1), and everything else that will be sent, shown before
+/// sending.
 ///
 /// Capture the screenshot before you present the form (`PlatformScreenshot.capture()`), or use
 /// `.platformFeedback(ops, isPresented:)`, which does both. Sending goes through
@@ -79,16 +95,18 @@ public struct PlatformFeedbackForm: View {
   @State private var done: SubmitResult?
 
   /// - Parameters:
-  ///   - screenshot: offered with an "Attach screenshot" switch when the manifest allows screenshots.
+  ///   - screenshot: attached (the user can remove it) when the manifest allows screenshots.
+  ///   - kind: the kind the form starts on, e.g. the prompt's `kind`.
   ///   - onDone: called after the report was sent or queued (not for invalid drafts).
   public init(
-    ops: IautiPlatform, screenshot: Attachment? = nil, strings: FeedbackFormStrings = .init(),
-    onDone: @escaping (SubmitResult) -> Void = { _ in }
+    ops: IautiPlatform, screenshot: Attachment? = nil, kind: FeedbackKind? = nil,
+    strings: FeedbackFormStrings = .init(), onDone: @escaping (SubmitResult) -> Void = { _ in }
   ) {
     self.ops = ops
     self.screenshot = screenshot
     self.strings = strings
     self.onDone = onDone
+    _kind = State(initialValue: kind)
   }
 
   private var config: FeedbackConfig { ops.feedback.config }
@@ -120,10 +138,29 @@ public struct PlatformFeedbackForm: View {
 
       if offersScreenshot, let screenshot {
         Section {
-          Toggle(strings.attachScreenshot, isOn: $attach)
-            .accessibilityIdentifier("platform-feedback-screenshot")
-          if attach, let image = Self.image(screenshot) {
-            image.resizable().scaledToFit().frame(maxHeight: 180).frame(maxWidth: .infinity)
+          if attach {
+            if let image = Self.image(screenshot) {
+              image.resizable().scaledToFit().frame(maxHeight: 180).frame(maxWidth: .infinity)
+                .accessibilityIdentifier("platform-feedback-screenshot-image")
+            }
+            Button(strings.removeScreenshot) { attach = false }
+              .foregroundColor(.red)
+              .accessibilityIdentifier("platform-feedback-screenshot-remove")
+          } else {
+            Button(strings.attachScreenshot) { attach = true }
+              .accessibilityIdentifier("platform-feedback-screenshot")
+          }
+        }
+      }
+
+      if !ops.state.feedbackSwitches.isEmpty {
+        Section(footer: Text(strings.switchHint)) {
+          ForEach(ops.state.feedbackSwitches, id: \.trigger) { item in
+            Toggle(
+              strings.switchLabel(for: item.trigger),
+              isOn: Binding(get: { item.on }, set: { ops.feedback.setTriggerEnabled(item.trigger, $0) })
+            )
+            .accessibilityIdentifier("platform-feedback-switch-\(item.trigger.rawValue)")
           }
         }
       }
@@ -237,25 +274,41 @@ extension View {
 
   /// Presents `PlatformFeedbackForm` in a sheet. Takes the screenshot of the current screen the
   /// moment `isPresented` turns true, before the sheet covers it. Closes after sending.
+  ///
+  /// With a `prompt` (spec §9.1), the form starts on its `kind` and follows its `screenshotMode`:
+  /// `attach` uses the screenshot captured when the trigger fired, `off` attaches none.
   public func platformFeedback(
-    _ ops: IautiPlatform, isPresented: Binding<Bool>, strings: FeedbackFormStrings = .init()
+    _ ops: IautiPlatform, isPresented: Binding<Bool>, prompt: FeedbackPrompt? = nil,
+    strings: FeedbackFormStrings = .init()
   ) -> some View {
-    modifier(FeedbackSheetModifier(ops: ops, isPresented: isPresented, strings: strings))
+    modifier(FeedbackSheetModifier(ops: ops, isPresented: isPresented, prompt: prompt, strings: strings))
   }
 }
 
 struct FeedbackSheetModifier: ViewModifier {
   let ops: IautiPlatform
   @Binding var isPresented: Bool
+  let prompt: FeedbackPrompt?
   let strings: FeedbackFormStrings
   @State private var screenshot: Attachment?
+  @State private var kind: FeedbackKind?
   @State private var showing = false
+
+  private func takeScreenshot() -> Attachment? {
+    guard ops.feedback.config.screenshot else { return nil }
+    switch prompt?.screenshotMode {
+    case .attach?: return prompt?.screenshot
+    case .off?: return nil
+    default: return PlatformScreenshot.capture()
+    }
+  }
 
   func body(content: Content) -> some View {
     content
       .onChange(of: isPresented) { wanted in
         if wanted {
-          screenshot = ops.feedback.config.screenshot ? PlatformScreenshot.capture() : nil
+          screenshot = takeScreenshot()
+          kind = prompt?.kind
           showing = true
         } else {
           showing = false
@@ -263,7 +316,7 @@ struct FeedbackSheetModifier: ViewModifier {
       }
       .sheet(isPresented: Binding(get: { showing }, set: { if !$0 { showing = false; isPresented = false } })) {
         NavigationView {
-          PlatformFeedbackForm(ops: ops, screenshot: screenshot, strings: strings) { _ in
+          PlatformFeedbackForm(ops: ops, screenshot: screenshot, kind: kind, strings: strings) { _ in
             Task { @MainActor in
               try? await Task.sleep(nanoseconds: 900_000_000)
               showing = false
@@ -285,6 +338,14 @@ struct FeedbackSheetModifier: ViewModifier {
 
 /// Captures the app's key window as a JPEG attachment for a feedback report.
 public enum PlatformScreenshot {
+  /// `capture()` as the runtime's `ScreenCapture`, for triggers with `screenshot: attach`.
+  /// `.platformFeedbackPrompt` installs it when no plugin did.
+  public struct Capture: ScreenCapture, PlatformPlugin {
+    public init() {}
+    @MainActor public func capture() -> Attachment? { PlatformScreenshot.capture() }
+    public func asPlugin() -> Plugin { Plugin(name: "platform-screenshot", screenCapture: self) }
+  }
+
   /// The key window as `screenshot.jpg`, or nil (tvOS, no window). Call it before presenting
   /// anything over the screen the user wants to report.
   @MainActor

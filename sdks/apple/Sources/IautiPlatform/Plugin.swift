@@ -74,6 +74,18 @@ public protocol ShakeSource: Sendable {
   @MainActor func onShake(_ listener: @escaping @MainActor () -> Void) -> PlatformSubscription
 }
 
+/// Calls back when the user takes a system screenshot (`UIApplication.userDidTakeScreenshotNotification`
+/// on iOS). The runtime listens only while the app watches the prompt and the screenshot trigger is on.
+public protocol ScreenshotSource: Sendable {
+  @MainActor func onScreenshot(_ listener: @escaping @MainActor () -> Void) -> PlatformSubscription
+}
+
+/// Captures what the user sees, for triggers with `screenshot: attach` (spec §9.1).
+/// `IautiPlatformUI` installs `PlatformScreenshot.capture` when nothing else is installed.
+public protocol ScreenCapture: Sendable {
+  @MainActor func capture() -> Attachment?
+}
+
 /// An error an error tracker captured: what was thrown and the tracker's event id, never the message.
 public struct CapturedError: Sendable, Hashable {
   /// The error's type, e.g. `URLError`.
@@ -139,7 +151,8 @@ public struct Hooks: Sendable {
   public var onReportFailed: (@Sendable (ReportEvent) -> Void)?
   public var onReviewMoment: (@Sendable (ReviewEvent) -> Void)?
   public var onError: (@Sendable (ErrorEvent) -> Void)?
-  /// A feedback prompt was raised (shake or error). Ids and names only.
+  /// A feedback prompt was raised (shake, screenshot or error). Ids and names only: a pre-attached
+  /// screenshot comes without its image data.
   public var onFeedbackPrompt: (@Sendable (FeedbackPrompt) -> Void)?
 
   public init(
@@ -173,7 +186,7 @@ public protocol PlatformPlugin: Sendable {
 /// A bundle of ports, providers and hooks.
 ///
 /// Single-claim ports (`config`, `storeVersion`, `reviewPresenter`, `storage`, `presence`, `shake`,
-/// `errorSource`): the last `use()`
+/// `errorSource`, `screenshots`, `screenCapture`): the last `use()`
 /// wins. Feedback sinks add up: the first one is the primary, the rest are mirrors.
 public struct Plugin: PlatformPlugin {
   /// The plugin API this SDK speaks. Plugins asking for a higher version are refused.
@@ -195,6 +208,10 @@ public struct Plugin: PlatformPlugin {
   public var shake: (any ShakeSource)?
   /// Captured errors for the feedback prompt (Sentry).
   public var errorSource: (any ErrorSource)?
+  /// System screenshots for the `screenshot` trigger.
+  public var screenshots: (any ScreenshotSource)?
+  /// Screen captures for `screenshot: attach`.
+  public var screenCapture: (any ScreenCapture)?
 
   public init(
     name: String,
@@ -209,8 +226,12 @@ public struct Plugin: PlatformPlugin {
     reportContext: [ReportContextProvider] = [],
     hooks: Hooks = Hooks(),
     shake: (any ShakeSource)? = nil,
-    errorSource: (any ErrorSource)? = nil
+    errorSource: (any ErrorSource)? = nil,
+    screenshots: (any ScreenshotSource)? = nil,
+    screenCapture: (any ScreenCapture)? = nil
   ) {
+    self.screenshots = screenshots
+    self.screenCapture = screenCapture
     self.name = name
     self.apiVersion = apiVersion
     self.config = config

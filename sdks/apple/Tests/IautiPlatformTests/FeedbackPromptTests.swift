@@ -32,14 +32,16 @@ func settle(until done: () -> Bool = { false }) async {
 
 @MainActor
 func promptClient(
-  feedback: String, clock: TestClock, cooldown: TimeInterval = IautiPlatform.defaultErrorPromptCooldown
+  feedback: String, clock: TestClock, cooldown: TimeInterval = IautiPlatform.defaultErrorPromptCooldown,
+  storage: MemoryStorage = MemoryStorage(), screen: FakeScreen = FakeScreen()
 ) -> (IautiPlatform, ScriptedSink, FakeShake) {
   let sink = ScriptedSink(name: "primary")
   let shake = FakeShake()
   let ops = IautiPlatform(app: "test", info: testInfo, now: { clock.now }, errorPromptCooldown: cooldown)
-    .use(MemoryStorage())
+    .use(storage)
     .use(sink)
     .use(shake)
+    .use(screen)
     .use(BundledConfig(data: Data(#"{"schemaVersion":1,"feedback":\#(feedback)}"#.utf8)))
   return (ops, sink, shake)
 }
@@ -58,7 +60,9 @@ struct FeedbackPromptConformance {
   func run(_ c: JSONValue) async {
     let clock = TestClock(Self.start)
     let cooldown = c["cooldownMs"]?.numberValue.map { $0 / 1000 } ?? IautiPlatform.defaultErrorPromptCooldown
-    let (ops, sink, shake) = promptClient(feedback: jsonText(c["feedback"]), clock: clock, cooldown: cooldown)
+    let screen = FakeScreen()
+    let (ops, sink, shake) = promptClient(
+      feedback: jsonText(c["feedback"]), clock: clock, cooldown: cooldown, screen: screen)
     let watch = ops.feedback.onPrompt { _ in }
     defer { watch.cancel() }
     for step in c["steps"]?.arrayValue ?? [] {
@@ -71,10 +75,16 @@ struct FeedbackPromptConformance {
           name: step["name"]?.stringValue, eventId: step["eventId"]?.stringValue, source: step["source"]?.stringValue)
         #expect(raised == step["expect"]?.boolValue, "\(label)")
       case "shake": shake.fire()
+      case "screenshot": screen.fire()
+      case "setTrigger":
+        ops.feedback.setTriggerEnabled(
+          FeedbackTrigger(rawValue: step["trigger"]?.stringValue ?? "")!, step["on"]?.boolValue ?? true)
       case "dismiss": ops.feedback.dismissPrompt()
       case "submit":
         let before = sink.received.count
-        let result = await ops.feedback.submit(FeedbackDraft(message: step["message"]?.stringValue ?? ""))
+        let shot = step["attach"]?.boolValue == true ? ops.feedback.prompt?.screenshot : nil
+        let result = await ops.feedback.submit(
+          FeedbackDraft(message: step["message"]?.stringValue ?? "", attachments: [shot].compactMap { $0 }))
         if step["invalid"]?.boolValue == true {
           if case .invalid = result {} else { Issue.record("\(label): expected invalid, got \(result)") }
         } else {
@@ -83,6 +93,9 @@ struct FeedbackPromptConformance {
             uniqueKeysWithValues: (step["context"]?.objectValue ?? []).map { ($0.key, $0.value.stringValue ?? "") })
           #expect(sink.received.count == before + 1, "\(label)")
           #expect(sink.received.last?.context == expected, "\(label)")
+          if let n = step["attachments"]?.numberValue {
+            #expect(Double(sink.received.last?.attachments.count ?? -1) == n, "\(label) attachments")
+          }
         }
       default: Issue.record("unknown step \(label)")
       }
@@ -95,7 +108,20 @@ struct FeedbackPromptConformance {
           #expect(prompt?.errorName == want["errorName"]?.stringValue, "\(label)")
           #expect(prompt?.eventId == want["eventId"]?.stringValue, "\(label)")
           #expect(prompt?.source == want["source"]?.stringValue, "\(label)")
+          #expect(prompt?.action.rawValue == want["action"]?.stringValue, "\(label) action")
+          #expect(prompt?.kind?.rawValue == want["kind"]?.stringValue, "\(label) kind")
+          #expect(
+            prompt?.screenshotMode.rawValue == (want["screenshotMode"]?.stringValue ?? "offer"), "\(label) mode")
+          #expect((prompt?.screenshot != nil) == (want["screenshot"]?.boolValue ?? false), "\(label) screenshot")
         }
+      }
+      if let n = step["captures"]?.numberValue { #expect(Double(screen.captures) == n, "\(label) captures") }
+      if let want = step["switches"]?.arrayValue {
+        let expected = want.map {
+          FeedbackTriggerSwitch(
+            trigger: FeedbackTrigger(rawValue: $0["trigger"]?.stringValue ?? "")!, on: $0["on"]?.boolValue ?? false)
+        }
+        #expect(ops.feedback.switches == expected, "\(label) switches")
       }
     }
   }
@@ -200,5 +226,55 @@ struct FeedbackPromptTests {
     #expect(await iterator.next() == .some(nil))
     #expect(ops.feedback.shake())
     #expect(await iterator.next()??.trigger == .shake)
+  }
+}
+
+@Suite("feedback triggers")
+@MainActor
+struct FeedbackTriggerTests {
+  @Test func theUsersSwitchIsKeptOnTheDevice() async {
+    let storage = MemoryStorage()
+    let feedback = #"{"triggers":{"shake":{"action":"form","userCanDisable":true}}}"#
+    let (first, _, _) = promptClient(feedback: feedback, clock: TestClock(Date()), storage: storage)
+    await first.start()
+    #expect(first.feedback.triggerEnabled(.shake))
+    first.feedback.setTriggerEnabled(.shake, false)
+    #expect(!first.feedback.triggerEnabled(.shake))
+    let (again, _, _) = promptClient(feedback: feedback, clock: TestClock(Date()), storage: storage)
+    await again.start()
+    #expect(!again.feedback.triggerEnabled(.shake))
+    #expect(again.feedback.switches == [FeedbackTriggerSwitch(trigger: .shake, on: false)])
+    #expect(!again.feedback.shake())
+  }
+
+  @Test func screenshotsAreWatchedOnlyWhileThePromptIsAndTheTriggerFires() async {
+    let screen = FakeScreen()
+    let (ops, _, _) = promptClient(
+      feedback: #"{"triggers":{"screenshot":{"action":"ask","userCanDisable":true}}}"#, clock: TestClock(Date()),
+      screen: screen)
+    await ops.start()
+    #expect(screen.listening == 0)
+    let watch = ops.feedback.onPrompt { _ in }
+    #expect(screen.listening == 1)
+    ops.feedback.setTriggerEnabled(.screenshot, false)
+    await settle { screen.listening == 0 }
+    #expect(screen.listening == 0)
+    ops.feedback.setTriggerEnabled(.screenshot, true)
+    #expect(screen.listening == 1)
+    watch.cancel()
+    await settle { screen.listening == 0 }
+    #expect(screen.listening == 0)
+  }
+
+  @Test func hooksGetThePromptWithoutTheImage() async {
+    let seen = Recorder<FeedbackPrompt>()
+    let (ops, _, _) = promptClient(
+      feedback: #"{"triggers":{"shake":{"action":"form","screenshot":"attach"}}}"#, clock: TestClock(Date()))
+    ops.use(Plugin(name: "hooks", hooks: Hooks(onFeedbackPrompt: { seen.append($0) })))
+    await ops.start()
+    #expect(ops.feedback.shake())
+    #expect(ops.feedback.prompt?.screenshot?.data != nil)
+    #expect(seen.all.first?.screenshot?.filename == "screen.jpg")
+    #expect(seen.all.first?.screenshot?.data == nil)
   }
 }

@@ -201,6 +201,14 @@ struct ConformanceTests {
       case "email": #expect(config.email.rawValue == expected.stringValue)
       case "kinds": #expect(config.kinds.map(\.rawValue) == expected.arrayValue?.compactMap(\.stringValue))
       case "maxLength": #expect(Double(config.maxLength) == expected.numberValue)
+      case "triggers":
+        for (name, want) in expected.objectValue ?? [] {
+          let t = config.trigger(FeedbackTrigger(rawValue: name)!)
+          #expect(t.action.rawValue == want["action"]?.stringValue, "\(c) \(name) action")
+          #expect(t.screenshot.rawValue == want["screenshot"]?.stringValue, "\(c) \(name) screenshot")
+          #expect(t.kind?.rawValue == want["kind"]?.stringValue, "\(c) \(name) kind")
+          #expect(t.userCanDisable == want["userCanDisable"]?.boolValue, "\(c) \(name) userCanDisable")
+        }
       default: Issue.record("unknown key \(key)")
       }
     }

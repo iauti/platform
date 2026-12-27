@@ -315,41 +315,93 @@ public func evaluateReview(
 }
 
 /// The resolved feedback settings (spec §9).
+/// How one trigger behaves, resolved from the manifest (spec §9.1).
+public struct FeedbackTriggerConfig: Sendable, Hashable {
+  public var action: FeedbackTriggerAction
+  public var screenshot: FeedbackScreenshotMode
+  public var kind: FeedbackKind?
+  public var userCanDisable: Bool
+
+  public init(
+    action: FeedbackTriggerAction = .off, screenshot: FeedbackScreenshotMode = .offer, kind: FeedbackKind? = nil,
+    userCanDisable: Bool = false
+  ) {
+    self.action = action
+    self.screenshot = screenshot
+    self.kind = kind
+    self.userCanDisable = userCanDisable
+  }
+}
+
 public struct FeedbackConfig: Sendable, Hashable {
   public var enabled: Bool
+  /// The shake trigger's action is not `off`.
   public var shake: Bool
-  /// Offer the feedback form after an error (acted on by the JS/React Native SDK for now).
+  /// The error trigger's action is not `off`.
   public var onError: Bool
   public var screenshot: Bool
   public var email: EmailMode
   public var kinds: [FeedbackKind]
   public var maxLength: Int
+  /// Every trigger, resolved (spec §9.1).
+  public var triggers: [FeedbackTrigger: FeedbackTriggerConfig]
 
+  /// `triggers` defaults to `ask` for `shake` / `onError` when they are true, `off` otherwise.
   public init(
     enabled: Bool = true, shake: Bool = false, screenshot: Bool = true, email: EmailMode = .optional,
-    kinds: [FeedbackKind] = FeedbackKind.allCases, maxLength: Int = 4000, onError: Bool = false
+    kinds: [FeedbackKind] = FeedbackKind.allCases, maxLength: Int = 4000, onError: Bool = false,
+    triggers: [FeedbackTrigger: FeedbackTriggerConfig]? = nil
   ) {
+    let mode: FeedbackScreenshotMode = screenshot ? .offer : .off
+    let resolved =
+      triggers ?? [
+        .shake: FeedbackTriggerConfig(action: shake ? .ask : .off, screenshot: mode),
+        .error: FeedbackTriggerConfig(action: onError ? .ask : .off, screenshot: mode),
+        .screenshot: FeedbackTriggerConfig(action: .off, screenshot: mode),
+      ]
     self.enabled = enabled
-    self.shake = shake
-    self.onError = onError
+    self.triggers = resolved
+    self.shake = resolved[.shake].map { $0.action != .off } ?? false
+    self.onError = resolved[.error].map { $0.action != .off } ?? false
     self.screenshot = screenshot
     self.email = email
     self.kinds = kinds
     self.maxLength = maxLength
   }
+
+  /// One trigger's config (`off` when missing).
+  public func trigger(_ trigger: FeedbackTrigger) -> FeedbackTriggerConfig {
+    triggers[trigger] ?? FeedbackTriggerConfig(screenshot: screenshot ? .offer : .off)
+  }
+}
+
+/// Spec §9.1: a listed trigger is `ask` unless it says otherwise; an unlisted one follows its
+/// legacy boolean. Screenshots off in the manifest turn every mode off.
+func resolveFeedbackTrigger(_ t: FeedbackTriggerSettings?, legacy: Bool?, screenshots: Bool) -> FeedbackTriggerConfig {
+  guard let t else {
+    return FeedbackTriggerConfig(action: legacy == true ? .ask : .off, screenshot: screenshots ? .offer : .off)
+  }
+  return FeedbackTriggerConfig(
+    action: t.action ?? .ask, screenshot: screenshots ? (t.screenshot ?? .offer) : .off, kind: t.kind,
+    userCanDisable: t.userCanDisable == true)
 }
 
 /// Spec §9.
 public func resolveFeedbackConfig(_ manifest: Manifest?, _ ctx: EvalContext, facts: Facts = [:]) -> FeedbackConfig {
   let f = manifest?.feedback ?? FeedbackSettings()
+  let screenshot = f.screenshot ?? true
+  let listed = f.triggers ?? [:]
   return FeedbackConfig(
     enabled: (f.enabled ?? true) && conditionMatches(f.when, ctx, facts, key: "feedback"),
-    shake: f.shake ?? false,
-    screenshot: f.screenshot ?? true,
+    screenshot: screenshot,
     email: f.email ?? .optional,
     kinds: (f.kinds?.isEmpty == false) ? f.kinds! : FeedbackKind.allCases,
     maxLength: f.maxLength ?? 4000,
-    onError: f.onError ?? false)
+    triggers: [
+      .shake: resolveFeedbackTrigger(listed[.shake], legacy: f.shake, screenshots: screenshot),
+      .error: resolveFeedbackTrigger(listed[.error], legacy: f.onError, screenshots: screenshot),
+      .screenshot: resolveFeedbackTrigger(listed[.screenshot], legacy: nil, screenshots: screenshot),
+    ])
 }
 
 /// Spec §6.1: what identifies an update prompt. Same rule, target and text give the same key, so a

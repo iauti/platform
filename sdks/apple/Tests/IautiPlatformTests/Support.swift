@@ -150,3 +150,26 @@ let baseManifest = """
     "review": { "moments": [{ "id": "export_done" }] }
   }
   """
+
+/// A system-screenshot source and a screen capture the test drives by hand.
+@MainActor
+final class FakeScreen: ScreenshotSource, ScreenCapture, PlatformPlugin, @unchecked Sendable {
+  private var listeners: [UUID: @MainActor () -> Void] = [:]
+  var listening: Int { listeners.count }
+  var captures = 0
+
+  nonisolated func asPlugin() -> Plugin { Plugin(name: "fake-screen", screenshots: self, screenCapture: self) }
+
+  func onScreenshot(_ listener: @escaping @MainActor () -> Void) -> PlatformSubscription {
+    let id = UUID()
+    listeners[id] = listener
+    return PlatformSubscription { [weak self] in Task { @MainActor in self?.listeners[id] = nil } }
+  }
+
+  func capture() -> Attachment? {
+    captures += 1
+    return Attachment(filename: "screen.jpg", contentType: "image/jpeg", data: Data([0, 0, 0]))
+  }
+
+  func fire() { listeners.values.forEach { $0() } }
+}

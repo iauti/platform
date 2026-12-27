@@ -19,9 +19,28 @@ public struct PlatformState: Sendable, Hashable {
   public var feedback = FeedbackConfig()
   /// Reports whose primary sink has not accepted them yet.
   public var pendingReports = 0
-  /// Spec §9.1: the current feedback prompt (shake or error), or nil. Watch it with
-  /// `ops.feedback.onPrompt` to also listen for shakes.
+  /// Spec §9.1: the current feedback prompt (shake, screenshot or error), or nil. Watch it with
+  /// `ops.feedback.onPrompt` to also listen for shakes and system screenshots.
   public var feedbackPrompt: FeedbackPrompt?
+  /// Triggers the user switched off on this device (`ops.feedback.setTriggerEnabled`).
+  public var feedbackTriggersOff: Set<FeedbackTrigger> = []
+
+  /// Spec §9.1: whether a trigger fires (feedback on, not `off` in the manifest, not switched off).
+  public func feedbackTriggerFires(_ trigger: FeedbackTrigger) -> Bool {
+    let t = feedback.trigger(trigger)
+    return feedback.enabled && t.action != .off && !(t.userCanDisable && feedbackTriggersOff.contains(trigger))
+  }
+
+  /// The switches a form shows ("Shake to report a problem"): triggers on in the manifest with
+  /// `userCanDisable`, in spec order.
+  public var feedbackSwitches: [FeedbackTriggerSwitch] {
+    guard feedback.enabled else { return [] }
+    return FeedbackTrigger.allCases.compactMap { trigger in
+      let t = feedback.trigger(trigger)
+      guard t.action != .off, t.userCanDisable else { return nil }
+      return FeedbackTriggerSwitch(trigger: trigger, on: !feedbackTriggersOff.contains(trigger))
+    }
+  }
 }
 
 /// The IAUTI Platform runtime: update rules, notices, feedback and review moments.
@@ -76,7 +95,10 @@ public final class IautiPlatform {
   private var presenceSink: (any PresenceSink)?
   private var shakeSource: (any ShakeSource)?
   private var errorSource: (any ErrorSource)?
+  private var screenshotSource: (any ScreenshotSource)?
+  private var screenCapture: (any ScreenCapture)?
   private var shakeSubscription: PlatformSubscription?
+  private var screenshotSubscription: PlatformSubscription?
   private var errorSubscription: PlatformSubscription?
   private var promptWatchers: [UUID: @MainActor (FeedbackPrompt?) -> Void] = [:]
   private var lastErrorPromptAt: Date?
@@ -145,6 +167,8 @@ public final class IautiPlatform {
     if let s = p.presence { presenceSink = s }
     if let s = p.shake { shakeSource = s }
     if let s = p.errorSource { errorSource = s }
+    if let s = p.screenshots { screenshotSource = s }
+    if let s = p.screenCapture { screenCapture = s }
     sinks.append(contentsOf: p.feedbackSinks)
     factProviders.append(contentsOf: p.facts)
     contextProviders.append(contentsOf: p.reportContext)
@@ -338,6 +362,8 @@ public final class IautiPlatform {
       if let identity { save(identity, key("identity")) } else { storage.remove(key("identity")) }
     }
     queue = decode([QueuedReport].self, key("feedback.queue")) ?? []
+    state.feedbackTriggersOff = Set(
+      (decode([String].self, key("feedback.triggersOff")) ?? []).compactMap(FeedbackTrigger.init(rawValue:)))
     if let raw = storage.get(key("manifest")), let cached = Manifest.parse(Data(raw.utf8)) {
       manifest = cached
       state.configOrigin = .cache
@@ -685,10 +711,43 @@ public final class IautiPlatform {
       ops.raiseError(name: name, eventId: eventId, source: source)
     }
 
-    /// The device was shaken: raises a shake prompt when the manifest sets `feedback.shake`. For
-    /// apps that detect shakes themselves (`motionEnded`); `ShakeSource` plugins call it for you.
+    /// The device was shaken: raises a shake prompt when the shake trigger fires. For apps that
+    /// detect shakes themselves (`motionEnded`); `ShakeSource` plugins call it for you.
     @discardableResult
-    public func shake() -> Bool { ops.raiseShake() }
+    public func shake() -> Bool { ops.raiseTrigger(.shake) }
+
+    /// The user took a system screenshot: raises a screenshot prompt when that trigger fires. For
+    /// apps that observe `userDidTakeScreenshotNotification` themselves.
+    @discardableResult
+    public func screenshotTaken() -> Bool { ops.raiseTrigger(.screenshot) }
+
+    /// Whether a trigger fires now: on in the manifest, feedback enabled, not switched off by the user.
+    public func triggerEnabled(_ trigger: FeedbackTrigger) -> Bool { ops.state.feedbackTriggerFires(trigger) }
+
+    /// The user's own switch for a trigger, kept on the device. Applies only where the manifest
+    /// sets `userCanDisable`; the manifest's `off` always wins.
+    public func setTriggerEnabled(_ trigger: FeedbackTrigger, _ on: Bool) {
+      var off = ops.state.feedbackTriggersOff
+      if on { off.remove(trigger) } else { off.insert(trigger) }
+      guard off != ops.state.feedbackTriggersOff else { return }
+      ops.state.feedbackTriggersOff = off
+      ops.save(FeedbackTrigger.allCases.filter(off.contains).map(\.rawValue), ops.key("feedback.triggersOff"))
+      ops.syncTriggers()
+    }
+
+    /// The switches a form shows ("Shake to report a problem"). Also `ops.state.feedbackSwitches`.
+    public var switches: [FeedbackTriggerSwitch] { ops.state.feedbackSwitches }
+
+    /// Captures the screen with the installed `ScreenCapture`, when the manifest allows screenshots.
+    public func captureScreen() -> Attachment? {
+      guard config.screenshot else { return nil }
+      return ops.screenCapture?.capture()
+    }
+
+    /// Installs `capture` unless a plugin installed a `ScreenCapture`. `IautiPlatformUI` calls it.
+    public func installDefaultScreenCapture(_ capture: some ScreenCapture) {
+      if ops.screenCapture == nil { ops.screenCapture = capture }
+    }
 
     /// The user declined or closed the form: forget the prompt.
     public func dismissPrompt() { ops.setPrompt(nil) }
@@ -702,42 +761,61 @@ public final class IautiPlatform {
 
   private func raise(_ prompt: FeedbackPrompt) {
     setPrompt(prompt)
-    hooks.forEach { $0.onFeedbackPrompt?(prompt) }
+    var event = prompt
+    event.screenshot?.data = nil
+    hooks.forEach { $0.onFeedbackPrompt?(event) }
   }
 
-  private func raiseShake() -> Bool {
-    guard state.feedback.enabled, state.feedback.shake else { return false }
-    raise(FeedbackPrompt(trigger: .shake, at: now()))
+  /// The prompt `trigger` raises as the manifest configures it. With `screenshot: attach` the
+  /// screen is captured now, before anything covers it.
+  private func prompt(for trigger: FeedbackTrigger, at: Date) -> FeedbackPrompt {
+    let t = state.feedback.trigger(trigger)
+    return FeedbackPrompt(
+      trigger: trigger, action: t.action == .form ? .form : .ask, at: at, kind: t.kind,
+      screenshot: t.screenshot == .attach ? feedback.captureScreen() : nil, screenshotMode: t.screenshot)
+  }
+
+  private func raiseTrigger(_ trigger: FeedbackTrigger) -> Bool {
+    guard state.feedbackTriggerFires(trigger) else { return false }
+    raise(prompt(for: trigger, at: now()))
     return true
   }
 
   private func raiseError(name: String?, eventId: String?, source: String?) -> Bool {
-    let config = state.feedback
-    guard state.started, config.enabled, config.onError else { return false }
+    guard state.started, state.feedbackTriggerFires(.error) else { return false }
     let at = now()
     if let last = lastErrorPromptAt, at.timeIntervalSince(last) < errorPromptCooldown { return false }
     // Leave a prompt the user may be answering right now (a fresh shake) alone.
     if let current = state.feedbackPrompt, at.timeIntervalSince(current.at) < errorPromptCooldown { return false }
     lastErrorPromptAt = at
-    raise(
-      FeedbackPrompt(
-        trigger: .error, at: at, eventId: PromptFilter.token(eventId), errorName: PromptFilter.errorName(name),
-        source: PromptFilter.token(source)))
+    var prompt = prompt(for: .error, at: at)
+    prompt.eventId = PromptFilter.token(eventId)
+    prompt.errorName = PromptFilter.errorName(name)
+    prompt.source = PromptFilter.token(source)
+    raise(prompt)
     return true
   }
 
-  /// Listens for shakes while the prompt is watched and shake is on, and for captured errors while
-  /// onError is on. Follows manifest changes.
+  /// Listens for shakes and system screenshots while the prompt is watched and those triggers
+  /// fire, and for captured errors while the error trigger fires. Follows manifest changes and the
+  /// user's switches.
   private func syncTriggers() {
-    let config = state.feedback
-    let wantShake = shakeSource != nil && !promptWatchers.isEmpty && config.enabled && config.shake
+    let wantShake = shakeSource != nil && !promptWatchers.isEmpty && state.feedbackTriggerFires(.shake)
     if wantShake, shakeSubscription == nil, let source = shakeSource {
-      shakeSubscription = source.onShake { [weak self] in _ = self?.raiseShake() }
+      shakeSubscription = source.onShake { [weak self] in _ = self?.raiseTrigger(.shake) }
     } else if !wantShake, let subscription = shakeSubscription {
       shakeSubscription = nil
       subscription.cancel()
     }
-    let wantErrors = errorSource != nil && state.started && config.enabled && config.onError
+    let wantScreenshots =
+      screenshotSource != nil && !promptWatchers.isEmpty && state.feedbackTriggerFires(.screenshot)
+    if wantScreenshots, screenshotSubscription == nil, let source = screenshotSource {
+      screenshotSubscription = source.onScreenshot { [weak self] in _ = self?.raiseTrigger(.screenshot) }
+    } else if !wantScreenshots, let subscription = screenshotSubscription {
+      screenshotSubscription = nil
+      subscription.cancel()
+    }
+    let wantErrors = errorSource != nil && state.started && state.feedbackTriggerFires(.error)
     if wantErrors, errorSubscription == nil, let source = errorSource {
       let name = source.name
       errorSubscription = source.onError { [weak self] error in

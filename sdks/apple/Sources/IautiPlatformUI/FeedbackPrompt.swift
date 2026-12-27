@@ -8,7 +8,7 @@ import SwiftUI
   import UIKit
 #endif
 
-/// The words the feedback prompt uses. Defaults come from the SDK's string catalog in the app's
+/// The words the feedback prompt uses (a screenshot prompt asks like a shake). Defaults come from the SDK's string catalog in the app's
 /// language (en, de, ro, ru); set any field to use your own text.
 public struct FeedbackPromptStrings: Sendable {
   public var errorTitle = PlatformUIText.string("feedback.prompt.errorTitle")
@@ -30,13 +30,19 @@ public struct FeedbackPromptStrings: Sendable {
 }
 
 extension View {
-  /// Asks "Something went wrong — report it?" after an error and "Report a problem?" after a
-  /// shake (spec §9.1), and opens `PlatformFeedbackForm` on "Report". The report carries the
-  /// prompt (`trigger`, `error.name`, `sentry.event`); "Not now" or closing the form forgets it.
+  /// Handles feedback prompts (spec §9.1). For `action: ask` it asks "Something went wrong —
+  /// report it?" after an error and "Report a problem?" after a shake or a screenshot, and opens
+  /// `PlatformFeedbackForm` on "Report"; for `action: form` it opens the form straight away. The
+  /// form starts on the prompt's kind, shows a screenshot captured when the trigger fired
+  /// (`screenshot: attach`) with a button to remove it, and the user's trigger switches. The report
+  /// carries the prompt (`trigger`, `error.name`, `sentry.event`); "Not now" or closing the form
+  /// forgets it.
   ///
-  /// While this view is on screen it watches the prompt, so an installed `ShakeSource` listens,
-  /// and on iOS it detects shakes itself (UIKit motion events) when the manifest sets
-  /// `feedback.shake`. Errors come from `ops.feedback.reportError` or `SentryPlugin(promptOnError:)`.
+  /// While this view is on screen it watches the prompt, so installed `ShakeSource` and
+  /// `ScreenshotSource` plugins listen; on iOS it also detects shakes itself (UIKit motion events)
+  /// and system screenshots (`userDidTakeScreenshotNotification`), and installs
+  /// `PlatformScreenshot.Capture` unless a plugin provides a `ScreenCapture`. Errors come from
+  /// `ops.feedback.reportError` or `SentryPlugin(promptOnError:)`.
   public func platformFeedbackPrompt(
     _ ops: IautiPlatform, strings: FeedbackPromptStrings = .init(), form: FeedbackFormStrings = .init()
   ) -> some View {
@@ -50,32 +56,55 @@ struct FeedbackPromptModifier: ViewModifier {
   let form: FeedbackFormStrings
   @State private var showForm = false
   @State private var reporting = false
+  @State private var formPrompt: FeedbackPrompt?
   @State private var watch: PlatformSubscription?
 
-  private var asking: FeedbackPrompt? { showForm || reporting ? nil : ops.state.feedbackPrompt }
+  private var asking: FeedbackPrompt? {
+    guard !showForm, !reporting, let prompt = ops.state.feedbackPrompt, prompt.action == .ask else { return nil }
+    return prompt
+  }
+
+  private func open(_ prompt: FeedbackPrompt) {
+    formPrompt = prompt
+    showForm = true
+  }
 
   func body(content: Content) -> some View {
     content
       #if os(iOS)
         .background(ShakeDetector { ops.feedback.shake() }.frame(width: 0, height: 0).accessibilityHidden(true))
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
+          ops.feedback.screenshotTaken()
+        }
       #endif
-      .onAppear { if watch == nil { watch = ops.feedback.onPrompt { _ in } } }
+      .onAppear {
+        ops.feedback.installDefaultScreenCapture(PlatformScreenshot.Capture())
+        if watch == nil { watch = ops.feedback.onPrompt { _ in } }
+      }
       .onDisappear {
         watch?.cancel()
         watch = nil
+      }
+      .onChange(of: ops.state.feedbackPrompt) { prompt in
+        // `form`: no question, straight to the form (its screenshot, if any, was taken already).
+        if let prompt, prompt.action == .form, !showForm, !reporting { open(prompt) }
       }
       .alert(
         asking.map(strings.title(for:)) ?? "",
         // The buttons decide: "Report" keeps the prompt for the report, "Not now" forgets it.
         isPresented: Binding(get: { asking != nil }, set: { _ in }),
         presenting: asking,
-        actions: { _ in
+        actions: { prompt in
           Button(strings.report) {
+            if prompt.screenshotMode != .offer {
+              open(prompt)
+              return
+            }
             reporting = true
             // Let the alert go first, so the form's screenshot shows the app, not the alert.
             Task { @MainActor in
               try? await Task.sleep(nanoseconds: 350_000_000)
-              showForm = true
+              open(prompt)
               reporting = false
             }
           }
@@ -84,10 +113,13 @@ struct FeedbackPromptModifier: ViewModifier {
         },
         message: { prompt in Text(strings.message(for: prompt)) }
       )
-      .platformFeedback(ops, isPresented: $showForm, strings: form)
+      .platformFeedback(ops, isPresented: $showForm, prompt: formPrompt, strings: form)
       .onChange(of: showForm) { open in
         // Closed without sending: forget the prompt (a sent report already cleared it).
-        if !open { ops.feedback.dismissPrompt() }
+        if !open {
+          formPrompt = nil
+          ops.feedback.dismissPrompt()
+        }
       }
   }
 }
