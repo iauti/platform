@@ -1,5 +1,11 @@
 # @iauti/platform
 
+## 0.3.3
+
+### Patch Changes
+
+- [`9499171`](https://github.com/iauti/platform/commit/9499171951c5f59483728f11b7b3860e99e68012) Thanks [@gugell](https://github.com/gugell)! - Feedback prompts are in the spec (§9.1) with shared conformance cases (`feedback-prompt.json`), and the Swift and Kotlin SDKs now raise them too: `reportError`, shake, `dismissPrompt`, the Sentry `promptOnError` forwarder and a ready prompt in the UI modules.
+
 ## 0.3.2
 
 No changes in this release.
