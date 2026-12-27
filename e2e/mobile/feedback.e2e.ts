@@ -34,12 +34,15 @@ describe('feedback', { tags: ['feedback'] }, () => {
     await expect(await reveal(screen, 'transport-requests')).toHaveText('requests: 2');
   });
 
-  test('429 retries, 413 and 415 drop, validation: scripted steps', async ({ device, screen }) => {
+  test('429 retries, 413 and 415 drop, validation, error prompts: scripted steps', async ({ device, screen }) => {
     for (const [scenario, index] of [
       ['feedback-429', 0],
       ['feedback-drop', 0],
       ['feedback-drop', 1],
       ['feedback-validation', 0],
+      ['feedback-on-error', 0],
+      ['feedback-on-error', 1],
+      ['feedback-on-error', 2],
     ] as const) {
       await openScenario(device, scenario, index);
       await (await reveal(screen, 'steps-run')).tap();
