@@ -247,8 +247,10 @@ try { await sync(); } catch (e) { ops.feedback.reportError(e, { source: 'sync' }
   `useShakeToReport`. `useFeedbackPrompt()` returns the current prompt for your own UI.
 - `PlatformErrorBoundary` calls `reportError` for render errors; its `onError(error, info)` may
   return `{ eventId }` (e.g. from `Sentry.captureException`). With Sentry, `sentry(Sentry, {
-  promptOnError: true })` reports every captured error instead; see
-  [Sentry](plugins/sentry.md).
+  promptOnError: errors })` reports every error Sentry sends instead: `errors = sentryErrors()`,
+  and your `beforeSend` calls `errors.forward(event)` for each event it returns, so dropped or
+  sampled-out events never prompt or link. `promptOnError: true` needs no `beforeSend` but also
+  sees events it drops; use it only without a `beforeSend` filter. See [Sentry](plugins/sentry.md).
 - Replies need a sink that returns a thread token and a `ThreadSource` (the Supabase plugin has
   both): `useThreads()`, `ops.feedback.messages(token)`, `ops.feedback.reply(token, text)`.
 

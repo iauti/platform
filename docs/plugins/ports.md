@@ -96,7 +96,7 @@ Errors another tool captured, so `feedback()` can offer a report after one (mani
 `feedback.onError`). `feedback()` subscribes on start while `onError` is on and calls
 `feedback.reportError` for each. Pass the error's type and the tracker's event id only, never the
 message or stack, and never change or drop the tool's own events. `sentry(Sentry, { promptOnError:
-true })` provides one.
+sentryErrors() })` provides one fed from `beforeSend` (or `promptOnError: true`, an event processor).
 
 ## Facts, context, hooks
 
