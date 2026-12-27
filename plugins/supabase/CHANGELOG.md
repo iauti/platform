@@ -1,5 +1,12 @@
 # @iauti/platform-supabase
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [[`5aaac95`](https://github.com/iauti/platform/commit/5aaac95f02e7ed8dd7b1e189260c924ab12f4754)]:
+  - @iauti/platform@0.4.0
+
 ## 0.3.4
 
 No changes in this release.
