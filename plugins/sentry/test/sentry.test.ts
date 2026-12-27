@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bundledConfig, createPlatform, feedback, memoryPlatform, memorySink, updates } from '@iauti/platform';
-import { capturedError, sentry, type SentryEventLike, type SentryLike } from '../src';
+import { capturedError, sentry, sentryErrors, type SentryEventLike, type SentryLike, type SentryPluginOptions } from '../src';
 
 function fakeSentry() {
   const tags: Record<string, string> = {};
@@ -46,7 +46,7 @@ describe('sentry plugin', () => {
       };
       return { S, processors, capture: (e: SentryEventLike) => processors.reduce<SentryEventLike | null>((ev, p) => (ev ? p(ev) : ev), e) };
     }
-    const client = (S: SentryLike, onError: boolean, options = { promptOnError: true }) => {
+    const client = (S: SentryLike, onError: boolean, options: SentryPluginOptions = { promptOnError: true }) => {
       const sink = memorySink();
       const ops = createPlatform({ app: 'x', onError: () => {} })
         .use(memoryPlatform({ platform: 'ios', version: '1.0.0' }))
@@ -111,6 +111,96 @@ describe('sentry plugin', () => {
     it('works without addEventProcessor', async () => {
       const { ops } = client({ setTag: () => {} }, true);
       await expect(ops.start()).resolves.toBeTruthy();
+    });
+
+    describe('with a sentryErrors() forwarder from beforeSend', () => {
+      // A Sentry stand-in that runs processors, then the app's beforeSend, like the real pipeline.
+      function pipeline(beforeSend: (e: SentryEventLike) => SentryEventLike | null) {
+        const base = withProcessors('evt-dropped-by-lastEventId');
+        const sent: SentryEventLike[] = [];
+        const capture = (e: SentryEventLike) => {
+          const processed = base.capture(e);
+          const out = processed ? beforeSend(processed) : null;
+          if (out) sent.push(out);
+          return out;
+        };
+        return { ...base, sent, capture };
+      }
+      const handled = (id: string): SentryEventLike => ({ event_id: id, level: 'error', exception: { values: [{ type: 'TypeError' }] } });
+      // Like Suitcase: sends unhandled crashes only.
+      const unhandledOnly = (errors: ReturnType<typeof sentryErrors>) => (e: SentryEventLike) => {
+        const out = e.event_id?.startsWith('crash') ? e : null;
+        if (out) errors.forward(out);
+        return out;
+      };
+
+      it('never prompts or links an event beforeSend drops', async () => {
+        const errors = sentryErrors();
+        const { S, processors, capture, sent } = pipeline(unhandledOnly(errors));
+        const { ops, sink } = client(S, true, { promptOnError: errors });
+        await ops.start();
+        expect(processors).toHaveLength(0);
+        capture(handled('evt-handled'));
+        await tick();
+        expect(sent).toHaveLength(0);
+        expect(ops.feedback.prompt$.get()).toBeNull();
+        expect((await ops.feedback.preview({ message: 'hm' })).context['sentry.event']).toBeUndefined();
+        await ops.feedback.submit({ message: 'hm' });
+        expect(sink.reports[0]?.context['sentry.event']).toBeUndefined();
+      });
+
+      it('prompts for a forwarded event and links the report to it, keeping only type and id', async () => {
+        const errors = sentryErrors();
+        const { S, capture } = pipeline(unhandledOnly(errors));
+        const { ops, sink } = client(S, true, { promptOnError: errors });
+        await ops.start();
+        const crash: SentryEventLike & { message: string } = { ...handled('crash-7'), message: 'secret user text' };
+        const copy = structuredClone(crash);
+        expect(capture(crash)).toBe(crash);
+        expect(crash).toEqual(copy);
+        capture(handled('evt-later-dropped'));
+        await tick();
+        expect(ops.feedback.prompt$.get()).toMatchObject({ trigger: 'error', errorName: 'TypeError', eventId: 'crash-7', source: 'sentry' });
+        await ops.feedback.submit({ message: 'It crashed' });
+        const context = sink.reports[0]?.context ?? {};
+        expect(context).toMatchObject({ 'error.name': 'TypeError', 'sentry.event': 'crash-7' });
+        expect(JSON.stringify(sink.reports[0])).not.toContain('secret user text');
+        expect(errors.lastEventId()).toBe('crash-7');
+      });
+
+      it('links the last forwarded error even without a prompt, and ignores non-errors and null', () => {
+        const errors = sentryErrors();
+        errors.forward(null);
+        errors.forward(undefined);
+        errors.forward({ type: 'transaction', event_id: 't' });
+        errors.forward({ level: 'info', event_id: 'm' });
+        expect(errors.lastEventId()).toBeUndefined();
+        errors.forward(handled('crash-1'));
+        expect(errors.lastEventId()).toBe('crash-1');
+      });
+
+      it('links forwarded errors when the manifest leaves onError off', async () => {
+        const errors = sentryErrors();
+        const { S, capture } = pipeline(unhandledOnly(errors));
+        const { ops } = client(S, false, { promptOnError: errors });
+        await ops.start();
+        capture(handled('crash-2'));
+        await tick();
+        expect(ops.feedback.prompt$.get()).toBeNull();
+        expect((await ops.feedback.preview({ message: 'x' })).context['sentry.event']).toBe('crash-2');
+      });
+
+      it('never throws into beforeSend, and one failing listener does not stop the others', async () => {
+        const errors = sentryErrors();
+        const seen: string[] = [];
+        errors.onError(() => {
+          throw new Error('ui broke');
+        });
+        errors.onError((e) => void seen.push(e.eventId ?? ''));
+        expect(() => errors.forward(handled('crash-3'))).not.toThrow();
+        await tick();
+        expect(seen).toEqual(['crash-3']);
+      });
     });
   });
 });

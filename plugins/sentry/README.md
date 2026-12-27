@@ -23,6 +23,26 @@ import { sentry } from '@iauti/platform-sentry';
 ops.use(sentry(Sentry, { tagRules: true, linkEvents: true, mirrorFeedback: false, promptOnError: false }));
 ```
 
+To offer the feedback form after a crash, forward from your `beforeSend` the events you keep, so
+dropped or sampled-out events never prompt or get linked:
+
+```ts
+import { sentry, sentryErrors } from '@iauti/platform-sentry';
+
+const errors = sentryErrors();
+Sentry.init({
+  beforeSend: (event) => {
+    const out = scrub(event);
+    if (out) errors.forward(out);
+    return out;
+  },
+});
+ops.use(sentry(Sentry, { promptOnError: errors }));
+```
+
+`promptOnError: true` uses an event processor instead; it runs before `beforeSend`, so use it only
+when Sentry sends every error it captures.
+
 Docs: [Sentry plugin](https://github.com/iauti/platform/blob/main/docs/plugins/sentry.md) · [Repository](https://github.com/iauti/platform)
 
 MIT licensed.
