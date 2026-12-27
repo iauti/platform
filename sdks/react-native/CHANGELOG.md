@@ -1,5 +1,26 @@
 # @iauti/platform-react-native
 
+## 0.3.0
+
+### Minor Changes
+
+- [`fb8acd9`](https://github.com/iauti/platform/commit/fb8acd914c3c96e8686037149f49bfa891474807) Thanks [@gugell](https://github.com/gugell)! - Feedback after an error. The manifest setting `feedback.onError` (default `false`) lets
+  `feedback.reportError(error, { eventId, source })` raise a prompt on the new `feedback.prompt$`
+  (at most one per 5 minutes, `feedback({ errorCooldownMs })`); `dismissPrompt()` clears it. Only the
+  error's type and the event id are kept, never the message or stack; a report sent while the prompt
+  is up carries `trigger`, `error.name` and `sentry.event` in its (previewed) context. Shakes feed the
+  same `prompt$`, `onShake` is unchanged. New `errorSource` port and `onFeedbackPrompt` hook.
+  
+  React Native: `useFeedbackTrigger(open)`, `useFeedbackPrompt()` and `PlatformErrorBoundary`.
+  Sentry: `sentry(Sentry, { promptOnError: true })` reports every captured error event through an
+  event processor, without changing it, and the report links to that event. Swift and Kotlin parse
+  `feedback.onError` into their feedback config; prompting there is not implemented yet.
+
+### Patch Changes
+
+- Updated dependencies [[`fb8acd9`](https://github.com/iauti/platform/commit/fb8acd914c3c96e8686037149f49bfa891474807), [`069e447`](https://github.com/iauti/platform/commit/069e4471f035126fa4d09bce6852e9915181f63c)]:
+  - @iauti/platform@0.3.0
+
 ## 0.2.1
 
 ### Patch Changes

@@ -6,7 +6,7 @@
 # `import IautiPlatform` alone when installed through CocoaPods.
 Pod::Spec.new do |s|
   s.name         = 'IautiPlatform'
-  s.version      = '0.2.1'
+  s.version      = '0.3.0'
   s.summary      = 'Update rules, notices, feedback and review moments from one manifest.'
   s.description  = <<~DESC
     IAUTI Platform reads one JSON manifest per app and decides whether to ask for an update, which
