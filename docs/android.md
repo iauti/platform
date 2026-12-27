@@ -53,7 +53,7 @@ you everything, including `format` (spec §10) and `parseText` for formatted bod
 setContent {
     AppTheme {
         PlatformNotices(ops) { AppContent() }          // banners above, sheet notices as dialogs
-        PlatformUpdatePrompt(ops, strings = myStrings) // UpdatePromptStrings: your translations
+        PlatformUpdatePrompt(ops)                      // or strings = UpdatePromptStrings(…)
     }
 }
 ```
@@ -73,6 +73,28 @@ setContent {
   wrong" after an error and "Report a problem?" after a shake, and opens `FeedbackForm` in a dialog
   on "Report" (see [Feedback after an error or a shake](#feedback-after-an-error-or-a-shake)).
   `FeedbackPromptStrings` holds its words.
+
+#### Languages
+
+The UI ships its own text in **English, German, Romanian and Russian** as Android string
+resources (`res/values`, `values-de`, `values-ro`, `values-ru` in the AAR), all named
+`iauti_platform_…` so they never clash with yours. They follow the app's locale, including a
+per-app language set with `AppCompatDelegate.setApplicationLocales`; English is the fallback.
+
+- **Override one text**: pass it in the strings class. An empty field (the default) means the SDK's
+  text, so you set only what you change:
+  `PlatformUpdatePrompt(ops, strings = UpdatePromptStrings(later = stringResource(R.string.not_now)))`,
+  `PlatformNotices(ops, close = stringResource(R.string.close)) { … }`.
+- **Override or add through resources**: declare the same name in your app's `res/values*/strings.xml`,
+  e.g. `<string name="iauti_platform_update_later">Not now</string>` in `values`, or every
+  `iauti_platform_…` name in `values-fr` to add French. App resources win over library ones when
+  Gradle merges them. The names are in the module's
+  [`strings.xml`](../sdks/android/ui/src/main/res/values/strings.xml).
+- `strings.localized()` (in Compose) or `strings.localized(context)` gives the class with every
+  field filled, for your own screens.
+
+Text from the manifest (titles, bodies, buttons) is picked per locale by the platform and is not
+part of these resources.
 
 ## Quick start
 

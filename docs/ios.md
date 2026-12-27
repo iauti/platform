@@ -56,7 +56,7 @@ everything, including `format` (spec §10) and `parseText` for formatted bodies.
 import IautiPlatformUI
 
 ContentView()
-  .platformUpdatePrompt(ops, strings: myStrings)  // UpdatePromptStrings: your translations
+  .platformUpdatePrompt(ops)  // or strings: UpdatePromptStrings with your own text
   .platformNotices(ops)
 ```
 
@@ -74,6 +74,29 @@ ContentView()
   "Attach screenshot" switch and everything else that will be sent. `FeedbackFormStrings` holds
   its words. Use `PlatformFeedbackForm(ops:screenshot:onDone:)` directly to place it yourself, and
   `PlatformScreenshot.capture()` to take the screenshot before you present it.
+
+### Languages
+
+The UI ships its own text in **English, German, Romanian and Russian**, from a String Catalog
+(`Localizable.xcstrings`) in the `IautiPlatformUI` resource bundle (`IautiPlatformUI.bundle` with
+CocoaPods). It follows the language iOS picks for your app, so list the languages your app
+supports (Xcode → Project → Info → Localizations); an app that only ships English shows English.
+English is the fallback for any other language.
+
+The string structs (`UpdatePromptStrings`, `FeedbackPromptStrings`, `FeedbackFormStrings`) start
+from that text. Set a field to override it, or set them all to add a language from your own
+catalog:
+
+```swift
+var update = UpdatePromptStrings()        // the SDK's text in the current language
+update.later = String(localized: "Not now")  // your own text wins
+ContentView()
+  .platformUpdatePrompt(ops, strings: update)
+  .platformNotices(ops, close: String(localized: "Close"))  // nil (the default) uses the SDK's
+```
+
+Text from the manifest (titles, bodies, buttons) is picked per locale by the platform and is not
+part of the catalog.
 
 ## Quick start (SwiftUI)
 
