@@ -1,5 +1,13 @@
 # @iauti/platform-react-native
 
+## 0.3.2
+
+### Patch Changes
+
+- [`ad621f2`](https://github.com/iauti/platform/commit/ad621f28cc22739dd07ea465c7ef413976555708) Thanks [@gugell](https://github.com/gugell)! - Apps bundle again with 0.3.x: `PlatformErrorBoundary` used a `declare` class field, which the React Native / Expo Babel preset rejects, so Metro failed on `src/react.tsx`. A test now compiles every source file with `babel-preset-expo`.
+- Updated dependencies []:
+  - @iauti/platform@0.3.2
+
 ## 0.3.1
 
 ### Patch Changes
