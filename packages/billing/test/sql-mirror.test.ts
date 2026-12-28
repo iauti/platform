@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PLAN, PLANS, PLAN_IDS } from '../src';
+import { DEFAULT_PLAN, INSTALL_CAP, PLANS, PLAN_IDS } from '../src';
 
 /**
  * The database enforces one limit itself (apps per account, in create_app). Its copy of the
@@ -90,4 +90,20 @@ describe('ops.plan_cloud_push mirrors the catalogue', () => {
   it('anything unknown is the default plan’s', () => {
     expect(push.match(/else (true|false)/)?.[1] === 'true').toBe(PLANS[DEFAULT_PLAN].limits.cloudPush);
   });
+});
+
+describe('ops.plan_install_limit mirrors the catalogue', () => {
+  const installs = sqlBody('ops.plan_install_limit');
+  it.each(PLAN_IDS)('%s', (id) => {
+    const explicit = installs.match(new RegExp(`when '${id}' then (\\d+)`));
+    const fallback = installs.match(/else (\d+)/);
+    const value = explicit?.[1] ?? (id === DEFAULT_PLAN ? fallback?.[1] : undefined);
+    expect(Number(value)).toBe(PLANS[id].limits.monthlyActiveInstalls);
+  });
+});
+
+describe('ops.install_capped mirrors INSTALL_CAP', () => {
+  const capped = sqlBody('ops.install_capped');
+  it('ratio', () => expect(Number(capped.match(/\* ([\d.]+)/)?.[1])).toBe(INSTALL_CAP.ratio));
+  it('grace', () => expect(Number(capped.match(/interval '(\d+) days'/)?.[1])).toBe(INSTALL_CAP.graceDays));
 });

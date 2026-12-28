@@ -9,8 +9,8 @@ import { NEAR_LIMIT } from './gates.ts';
 import { PLANS, planOf, type PlanId } from './plans.ts';
 import type { RpcClient } from './rpc-store.ts';
 
-/** Plans that get the warning: the ones with an upgrade to offer. */
-export const USAGE_ALERT_PLANS: readonly PlanId[] = ['free', 'indie', 'pro'];
+/** Plans that get the warning: every plan (Studio's answer is a quote; see installCapDenial). */
+export const USAGE_ALERT_PLANS: readonly PlanId[] = ['free', 'indie', 'pro', 'studio'];
 
 export type UsageAlertLevel = 'near' | 'over';
 
@@ -20,6 +20,8 @@ export interface UsageAlert {
   limit: number;
   level: UsageAlertLevel;
   planName: string;
+  /** The plan has something the install cap pauses (screenshots, IAUTI Cloud push). */
+  pauses: boolean;
 }
 
 /** 80% of the limit and up is `near`; the limit itself and up is `over`; below 80%, nothing. */
@@ -47,7 +49,7 @@ export function usageAlerts(rows: readonly UsageRow[], plans: readonly PlanId[] 
     const used = Math.max(0, Math.floor(Number(r.activeInstalls) || 0));
     const limit = plan.limits.monthlyActiveInstalls;
     const level = usageAlertLevel(limit, used);
-    if (level) out.push({ accountId: r.accountId, used, limit, level, planName: plan.name });
+    if (level) out.push({ accountId: r.accountId, used, limit, level, planName: plan.name, pauses: plan.limits.screenshots || plan.limits.cloudPush });
   }
   return out;
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  INSTALL_CAP,
   PLANS,
+  installCap,
   canAddMember,
   canUseCloudPush,
   canAttachScreenshots,
@@ -49,7 +51,7 @@ describe('catalogue', () => {
     expect(lookupKeys()).toEqual(['indie_monthly_eur', 'indie_yearly_eur', 'pro_monthly_eur', 'pro_yearly_eur', 'studio_monthly_eur', 'studio_yearly_eur']);
     expect(isPaidPlanId('free')).toBe(false);
     expect(isPaidPlanId('studio')).toBe(true);
-    expect(priceFor('studio_extra_25k_monthly_eur')).toBeNull();
+    expect(priceFor('custom_addon_monthly_eur')).toBeNull();
   });
   it('reads unknown plan values as Free', () => {
     expect(planOf('enterprise').id).toBe('free');
@@ -125,5 +127,43 @@ describe('gates', () => {
     for (const s of ['active', 'trialing', 'past_due'] as const) expect(planForSubscription(s, 'pro')).toBe('pro');
     for (const s of ['canceled', 'unpaid', 'incomplete', 'incomplete_expired', 'paused'] as const) expect(planForSubscription(s, 'pro')).toBe('free');
     expect(planForSubscription(null, 'pro')).toBe('free');
+  });
+});
+
+describe('install cap', () => {
+  const pro = entitlements('pro');
+  const day = 86_400_000;
+  const now = new Date('2027-01-20T00:00:00Z');
+  const ago = (days: number) => new Date(now.getTime() - days * day);
+
+  it('under the limit nothing is capped and there is no grace', () => {
+    expect(installCap(pro, 25_000, ago(30), now)).toEqual({ capped: false, capsAt: null });
+  });
+  it('over the limit: a 7-day grace from the first count above it', () => {
+    expect(INSTALL_CAP).toEqual({ graceDays: 7, ratio: 1.2 });
+    const r = installCap(pro, 26_000, ago(3), now);
+    expect(r.capped).toBe(false);
+    expect(r.capsAt?.toISOString()).toBe(new Date(ago(3).getTime() + 7 * day).toISOString());
+    expect(installCap(pro, 26_000, ago(7), now).capped).toBe(true);
+  });
+  it('above 120% of the limit: capped right away', () => {
+    expect(installCap(pro, 30_000, now, now).capped).toBe(false);
+    expect(installCap(pro, 30_001, now, now).capped).toBe(true);
+    expect(installCap(pro, 30_001, null, now).capped).toBe(true);
+  });
+  it('capped: screenshots and cloud push pause, with the next plan up', () => {
+    const capped = entitlements('pro', { installsCapped: true });
+    expect(canAttachScreenshots(capped)).toMatchObject({ allowed: false, reason: 'install_cap', upgradeTo: 'studio' });
+    expect(canUseCloudPush(capped)).toMatchObject({ allowed: false, reason: 'install_cap', upgradeTo: 'studio' });
+    const shots = canAttachScreenshots(capped);
+    expect(shots.allowed ? '' : shots.message).toMatch(/Upgrade to Studio to resume/);
+    expect(feedbackAttachments(capped, [1, 2])).toEqual({ keep: [], dropped: 2 });
+  });
+  it('capped on Studio: a quote, not an upgrade', () => {
+    const d = canUseCloudPush(entitlements('studio', { installsCapped: true }));
+    expect(d.allowed ? '' : d.message).toMatch(/Contact us for more than 100,000 installs/);
+  });
+  it('Free keeps its plan message, not the cap', () => {
+    expect(canAttachScreenshots(entitlements('free', { installsCapped: true }))).toMatchObject({ reason: 'screenshots' });
   });
 });

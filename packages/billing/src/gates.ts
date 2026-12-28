@@ -4,15 +4,23 @@
  */
 import { PLANS, planOf, plansAbove, type Plan, type PlanId, type PlanLimits } from './plans';
 
-export type Entitlements = PlanLimits & { plan: PlanId; planName: string };
+export type Entitlements = PlanLimits & {
+  plan: PlanId;
+  planName: string;
+  /** Over the install limit past the grace (installCapped): screenshots and IAUTI Cloud sends pause. */
+  installsCapped: boolean;
+};
 
-/** What an account on `plan` may do. Unknown plan values read as Free. */
-export function entitlements(plan: PlanId | Plan | string | null | undefined): Entitlements {
+/**
+ * What an account on `plan` may do. Unknown plan values read as Free. `installsCapped` comes from
+ * the database (ops.account_install_capped), which applies installCapped to the daily count.
+ */
+export function entitlements(plan: PlanId | Plan | string | null | undefined, state: { installsCapped?: boolean | null } = {}): Entitlements {
   const p = typeof plan === 'object' && plan ? plan : planOf(plan);
-  return { ...p.limits, plan: p.id, planName: p.name };
+  return { ...p.limits, plan: p.id, planName: p.name, installsCapped: Boolean(state.installsCapped) };
 }
 
-export type GateReason = 'app_limit' | 'screenshots' | 'team_members' | 'cloud_push';
+export type GateReason = 'app_limit' | 'screenshots' | 'team_members' | 'cloud_push' | 'install_cap';
 
 export type GateDecision =
   | { allowed: true }
@@ -45,6 +53,7 @@ export function canCreateApp(e: Entitlements, ownedApps: number): GateDecision {
 
 /** Are screenshots attached to feedback stored? On Free the report is kept and its attachments dropped. */
 export function canAttachScreenshots(e: Entitlements): GateDecision {
+  if (e.screenshots && e.installsCapped) return installCapDenial(e);
   if (e.screenshots) return allow;
   const to = upgradeFor(e, (l) => l.screenshots);
   return deny('screenshots', null, `Screenshots with feedback are part of ${nameOf(to)} and up. Reports still arrive, without their screenshots.`, to);
@@ -62,6 +71,7 @@ export function canAddMember(e: Entitlements, members: number): GateDecision {
  * keep delivery stats? Without it reminders still go out by hand through the customer's provider.
  */
 export function canUseCloudPush(e: Entitlements): GateDecision {
+  if (e.cloudPush && e.installsCapped) return installCapDenial(e);
   if (e.cloudPush) return allow;
   const to = upgradeFor(e, (l) => l.cloudPush);
   return deny('cloud_push', null, `IAUTI Cloud delivery (APNs, FCM, Expo), automatic reminders and delivery stats are part of ${nameOf(to)} and up. On ${e.planName}, send through your own webhook or OneSignal.`, to);
@@ -89,8 +99,9 @@ export type UsageLevel = 'ok' | 'near' | 'over';
 export const NEAR_LIMIT = 0.8;
 
 /**
- * Monthly active installs against the plan. Soft: `over` only changes what the dashboard says;
- * check-ins and reports keep being accepted.
+ * Monthly active installs against the plan. `over` alone changes what the dashboard says; past the
+ * grace (installCapped) screenshots and IAUTI Cloud sends pause. Check-ins, update rules and
+ * feedback text are always accepted.
  */
 export function installUsage(e: Entitlements, activeInstalls: number) {
   const used = Math.max(0, Math.floor(activeInstalls || 0));
@@ -108,4 +119,39 @@ export function installUsage(e: Entitlements, activeInstalls: number) {
 export function feedbackAttachments<T>(e: Entitlements, attachments: readonly T[] | null | undefined): { keep: T[]; dropped: number } {
   const list = Array.isArray(attachments) ? [...attachments] : [];
   return canAttachScreenshots(e).allowed ? { keep: list, dropped: 0 } : { keep: [], dropped: list.length };
+}
+
+/**
+ * Above the install limit: a grace period, then screenshots and IAUTI Cloud sends pause until the
+ * account is back under the limit or on a larger plan. Mirrored by ops.install_capped (checked by
+ * test/sql-mirror.test.ts).
+ */
+export const INSTALL_CAP = { graceDays: 7, ratio: 1.2 } as const;
+
+/**
+ * The cap for `activeInstalls` (the daily count) on the account's plan, over the limit since
+ * `overSince` (the first daily count above it; null when under). Capped right away above
+ * INSTALL_CAP.ratio of the limit, otherwise once the grace has passed. `capsAt` is when the grace
+ * ends (null when under the limit).
+ */
+export function installCap(e: Pick<Entitlements, 'monthlyActiveInstalls'>, activeInstalls: number, overSince: string | Date | null | undefined, now: Date = new Date()) {
+  const used = Math.max(0, Math.floor(activeInstalls || 0));
+  const limit = e.monthlyActiveInstalls;
+  const since = overSince ? new Date(overSince) : null;
+  if (used <= limit) return { capped: false, capsAt: null as Date | null };
+  if (!since || !Number.isFinite(since.getTime())) return { capped: used > limit * INSTALL_CAP.ratio, capsAt: null as Date | null };
+  const capsAt = new Date(since.getTime() + INSTALL_CAP.graceDays * 86_400_000);
+  return { capped: used > limit * INSTALL_CAP.ratio || now.getTime() >= capsAt.getTime(), capsAt };
+}
+
+/** What pauses past the grace, and how to resume: the next plan up, or a quote above Studio. */
+function installCapDenial(e: Entitlements): GateDecision {
+  const to = upgradeFor(e, (l) => l.monthlyActiveInstalls > e.monthlyActiveInstalls);
+  const resume = to === e.plan ? `Contact us for more than ${e.monthlyActiveInstalls.toLocaleString('en-US')} installs.` : `Upgrade to ${nameOf(to)} to resume.`;
+  return deny(
+    'install_cap',
+    e.monthlyActiveInstalls,
+    `Your apps are over the ${e.planName} plan's ${e.monthlyActiveInstalls.toLocaleString('en-US')} monthly active installs, so screenshots with feedback and IAUTI Cloud push are paused. Update checks and feedback keep working. ${resume}`,
+    to,
+  );
 }

@@ -113,11 +113,12 @@ async function rateLimit(req: Request, route: Route, key: string, who: { install
   if (retryAfter) throw new HttpError(429, 'too many requests, try again later', { 'retry-after': String(retryAfter) });
 }
 
-async function projectPlan(key: string): Promise<{ projectId: string; plan: string }> {
-  const rows = await rpc<{ project_id: string; plan: string }[] | null>('project_plan', { p_key: key });
+/** The project, its plan and whether its account is past the install grace (screenshots pause). */
+async function projectPlan(key: string): Promise<{ projectId: string; plan: string; installsCapped: boolean }> {
+  const rows = await rpc<{ project_id: string; plan: string; installs_capped: boolean }[] | null>('project_entitlements', { p_key: key });
   const row = rows?.[0];
   if (!row) throw new HttpError(401, 'unknown key');
-  return { projectId: row.project_id, plan: row.plan };
+  return { projectId: row.project_id, plan: row.plan, installsCapped: Boolean(row.installs_capped) };
 }
 
 function decodeBase64(data: string): Uint8Array {
@@ -197,8 +198,8 @@ async function route(req: Request): Promise<Response> {
     validateReport(report);
     const installId = typeof body.installId === 'string' && ID.test(body.installId) ? body.installId : null;
     await rateLimit(req, 'report', key, { install: installId });
-    const { projectId, plan } = await projectPlan(key);
-    const allowed = feedbackAttachments(entitlements(plan), report.attachments as unknown[]);
+    const { projectId, plan, installsCapped } = await projectPlan(key);
+    const allowed = feedbackAttachments(entitlements(plan, { installsCapped }), report.attachments as unknown[]);
     const attachments = await storeAttachments(projectId, report.id, allowed.keep);
     const stored = await rpc<{ token: string; created: boolean }>('submit_report_v2', {
       p_key: key,

@@ -64,6 +64,12 @@ describe('templates', () => {
     expect(over.text).toContain('1,200 monthly active installs');
     expect(over.text).toContain('Nothing stops');
   });
+
+  it('usage mail on a plan with screenshots or cloud push says what pauses and when', () => {
+    const over = renderTemplate('usage-near-limit', { ...SAMPLE['usage-near-limit'], planName: 'Pro', used: 26000, limit: 25000, level: 'over', pauses: true });
+    expect(over.text).toContain('screenshots with feedback and IAUTI Cloud push pause');
+    expect(over.text).toContain('7 days');
+  });
 });
 
 describe('contract and withdrawal mails', () => {

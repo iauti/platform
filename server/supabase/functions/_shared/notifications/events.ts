@@ -20,7 +20,7 @@ export type DomainEvent =
       startedAt: string | null;
     }
   | { type: 'billing.payment_failed'; accountId: string }
-  | { type: 'usage.near_limit'; accountId: string; used: number; limit: number; level: 'near' | 'over'; planName: string };
+  | { type: 'usage.near_limit'; accountId: string; used: number; limit: number; level: 'near' | 'over'; planName: string; pauses?: boolean };
 
 export type EventType = DomainEvent['type'];
 

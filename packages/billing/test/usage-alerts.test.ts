@@ -11,7 +11,7 @@ describe('usage alerts', () => {
     expect(usageAlertLevel(0, 10)).toBeNull();
     expect(usageAlertThreshold('free')).toBe(800);
   });
-  it('Free, Indie and Pro accounts get them (Studio has no plan above), with the plan name and limit', () => {
+  it('every plan gets them, with the plan name, limit and whether something pauses', () => {
     expect(
       usageAlerts([
         { accountId: 'a', plan: 'free', activeInstalls: 812.7 },
@@ -23,10 +23,11 @@ describe('usage alerts', () => {
         { accountId: 'g', plan: 'indie', activeInstalls: 4_000 },
       ]),
     ).toEqual([
-      { accountId: 'a', used: 812, limit: 1000, level: 'near', planName: 'Free' },
-      { accountId: 'b', used: 1200, limit: 1000, level: 'over', planName: 'Free' },
-      { accountId: 'd', used: 30000, limit: 25000, level: 'over', planName: 'Pro' },
-      { accountId: 'g', used: 4000, limit: 5000, level: 'near', planName: 'Indie' },
+      { accountId: 'a', used: 812, limit: 1000, level: 'near', planName: 'Free', pauses: false },
+      { accountId: 'b', used: 1200, limit: 1000, level: 'over', planName: 'Free', pauses: false },
+      { accountId: 'd', used: 30000, limit: 25000, level: 'over', planName: 'Pro', pauses: true },
+      { accountId: 'f', used: 150000, limit: 100000, level: 'over', planName: 'Studio', pauses: true },
+      { accountId: 'g', used: 4000, limit: 5000, level: 'near', planName: 'Indie', pauses: true },
     ]);
   });
   it('the runner queries from the threshold, notifies each warning and survives a failing one', async () => {
@@ -49,7 +50,7 @@ describe('usage alerts', () => {
         return { delivered: 1, skipped: 0, failed: 0 };
       },
     });
-    expect(asked).toEqual([['free', 800], ['indie', 4000], ['pro', 20000]]);
+    expect(asked).toEqual([['free', 800], ['indie', 4000], ['pro', 20000], ['studio', 80000]]);
     expect(seen.map((a) => [a.accountId, a.level])).toEqual([['a', 'near'], ['b', 'over']]);
     expect(result).toEqual({ checked: 2, alerts: 2, delivered: 1, skipped: 0, failed: 1 });
   });

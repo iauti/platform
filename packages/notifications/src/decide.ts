@@ -74,7 +74,7 @@ export function decide(event: DomainEvent, audience: Audience, { dashboardUrl }:
       }
       if (event.type === 'billing.plan_changed') return fan([a.owner], { template: 'plan-changed', params: { fromPlan: event.fromPlan, toPlan: event.toPlan, billingUrl } });
       if (event.type === 'billing.payment_failed') return fan([a.owner], { template: 'payment-failed', params: { billingUrl } });
-      return fan([a.owner], { template: 'usage-near-limit', params: { used: event.used, limit: event.limit, level: event.level, planName: event.planName, billingUrl } });
+      return fan([a.owner], { template: 'usage-near-limit', params: { used: event.used, limit: event.limit, level: event.level, planName: event.planName, pauses: event.pauses ?? false, billingUrl } });
     }
   }
 }

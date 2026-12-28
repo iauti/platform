@@ -29,7 +29,7 @@ const usage = createUsageJobHandler({
   async run() {
     const result = await runUsageAlerts({
       source: rpcUsageSource(api),
-      notify: (a) => notifier.notify({ type: 'usage.near_limit', accountId: a.accountId, used: a.used, limit: a.limit, level: a.level, planName: a.planName }),
+      notify: (a) => notifier.notify({ type: 'usage.near_limit', accountId: a.accountId, used: a.used, limit: a.limit, level: a.level, planName: a.planName, pauses: a.pauses }),
     });
     console.log('jobs.usage_alerts', JSON.stringify(result));
     return result;
