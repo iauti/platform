@@ -3,7 +3,7 @@ import { Link } from '@/i18n/navigation';
 import { COMPANY } from '@/lib/legal';
 
 export async function TermsEn() {
-  const { indie, pro, studio, studioExtra } = await planPrices();
+  const { indie, pro, studio } = await planPrices();
   const lockUntil = await foundingLockDate();
   return (
     <>
@@ -49,12 +49,14 @@ export async function TermsEn() {
         </li>
         <li>
           <b>Studio</b>: {studio.monthly} per month or {studio.yearly} per year, including any VAT that applies. Everything in Pro, with 100,000
-          monthly active installs. Above that, each further 25,000 monthly active installs cost {studioExtra} per month, including any VAT that
-          applies; we tell you by email before we add them to your subscription, and you can decline and reduce your apps&apos; installs instead.
+          monthly active installs. For more, write to us for a quote.
         </li>
         <li>
-          Install limits are soft: we keep accepting your apps&apos; data above them and tell you by email when you reach 80% and 100% of your
-          plan&apos;s limit. If you stay well above the limit for several months, we may ask you to move to a larger plan.
+          Monthly active installs are installs that checked in during the last 30 days, across all apps of the account, counted once a day.
+          Above your plan&apos;s limit, update checks, check-ins and feedback keep working. We tell you by email when you reach 80% and 100%
+          of the limit. If your apps stay above it for 7 days, or go above 120% of it, we stop storing screenshots with new feedback and
+          pause push reminders delivered by us (including automatic ones) until your apps are back under the limit or you move to a larger
+          plan. Reminders through your own webhook or OneSignal keep working. We never charge more than your plan&apos;s price for this.
         </li>
         <li>
           Founding price: a subscription to Indie or Studio started on or before {lockUntil} keeps the price it started with for as long as it

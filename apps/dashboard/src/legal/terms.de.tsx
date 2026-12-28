@@ -4,7 +4,7 @@ import { COMPANY } from '@/lib/legal';
 
 /** German translation of /terms. Keep both in step: same sections, same facts. */
 export async function TermsDe() {
-  const { indie, pro, studio, studioExtra } = await planPrices();
+  const { indie, pro, studio } = await planPrices();
   const lockUntil = await foundingLockDate();
   return (
     <>
@@ -54,14 +54,15 @@ export async function TermsDe() {
         </li>
         <li>
           <b>Studio</b>: {studio.monthly} pro Monat oder {studio.yearly} pro Jahr, inklusive anfallender Umsatzsteuer. Alles aus Pro, mit
-          100.000 monatlich aktiven Installationen. Darüber kosten je weitere 25.000 monatlich aktive Installationen {studioExtra} pro Monat,
-          inklusive anfallender Umsatzsteuer; wir teilen es Ihnen per E-Mail mit, bevor wir sie Ihrem Abonnement hinzufügen, und Sie können
-          ablehnen und stattdessen die Installationen Ihrer Apps verringern.
+          100.000 monatlich aktiven Installationen. Für mehr schreiben Sie uns für ein Angebot.
         </li>
         <li>
-          Installationsgrenzen sind weich: Wir nehmen die Daten Ihrer Apps auch darüber an und informieren Sie per E-Mail, wenn Sie 80 % und
-          100 % der Grenze Ihres Plans erreichen. Liegen Sie mehrere Monate deutlich darüber, können wir Sie bitten, in einen größeren Plan zu
-          wechseln.
+          Monatlich aktive Installationen sind Installationen, die sich in den letzten 30 Tagen gemeldet haben, über alle Apps des Kontos,
+          einmal täglich gezählt. Über der Grenze Ihres Plans funktionieren Update-Prüfungen, Check-ins und Feedback weiter. Wir informieren
+          Sie per E-Mail, wenn Sie 80 % und 100 % der Grenze erreichen. Liegen Ihre Apps 7 Tage darüber oder über 120 % der Grenze, speichern
+          wir keine Screenshots zu neuem Feedback mehr und pausieren Push-Erinnerungen, die wir zustellen (auch automatische), bis Ihre Apps
+          wieder unter der Grenze liegen oder Sie in einen größeren Plan wechseln. Erinnerungen über Ihren eigenen Webhook oder OneSignal
+          funktionieren weiter. Dafür berechnen wir nie mehr als den Preis Ihres Plans.
         </li>
         <li>
           Gründungspreis: Ein Indie- oder Studio-Abonnement, das bis einschließlich {lockUntil} beginnt, behält seinen Anfangspreis, solange es
