@@ -166,7 +166,7 @@
         "tagline": "Große Reichweite oder viele Kunden-Apps."
       },
       "paidNote": "pro Monat oder {yearly} pro Jahr. Inklusive anfallender USt.",
-      "studioExtra": "Studio über 100.000 monatlich aktiven Installationen: {price} pro Monat für jede weiteren 25.000. Wir sagen es Ihnen per E-Mail, bevor wir etwas hinzufügen.",
+      "installCap": "Über den Installationen eines Plans funktionieren Update-Prüfungen und Feedback weiter. Nach 7 Tagen darüber oder ab 120 % pausieren Screenshots und IAUTI-Cloud-Push, bis Sie upgraden. Mehr als 100.000 Installationen? Schreiben Sie uns für ein Angebot.",
       "foundingLock": "Gründungspreis: Wer Indie oder Studio bis {date} startet, behält diesen Preis, solange das Abo ohne Unterbrechung läuft.",
       "items": {
         "apps": "{count, plural, one {# App} other {# Apps}}",

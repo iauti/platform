@@ -164,7 +164,7 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
               </Card>
             ))}
           </div>
-          <p className="text-label text-muted">{t('pricing.studioExtra', { price: prices.studioExtra })}</p>
+          <p className="text-label text-muted">{t('pricing.installCap')}</p>
           <p className="text-label text-muted">{t('pricing.foundingLock', { date: lockUntil })}</p>
           <p className="text-label text-muted">
             {t.rich('pricing.withdrawal', {

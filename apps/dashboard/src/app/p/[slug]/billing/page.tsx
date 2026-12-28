@@ -96,7 +96,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
               </tr>
             ))}
           </Table>
-          <CardFoot>Monthly active installs are installs that checked in during the last 30 days, across all apps of the account. Over the limit nothing stops: the API keeps accepting check-ins and feedback.</CardFoot>
+          <CardFoot>Monthly active installs are installs that checked in during the last 30 days, across all apps of the account. Over the limit update checks and feedback keep working. After 7 days over it, or above 120% of it, screenshots with feedback and IAUTI Cloud push pause until you are back under the limit or on a larger plan. More than 100,000? Write to us for a quote.</CardFoot>
         </Card>
 
         <Card title="Plans">

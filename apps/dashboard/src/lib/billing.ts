@@ -3,8 +3,9 @@
  * @iauti/platform-billing (the same functions the API enforces with); this file turns them into
  * rows and messages, and talks to the billing edge function.
  */
-import { ATTENTION_STATUSES, PLANS, canCreateApp, entitlements, installUsage, isPlanId, priceFor, type Entitlements, type PlanId, type SubscriptionStatus, type UsageLevel } from '@iauti/platform-billing';
+import { ATTENTION_STATUSES, PLANS, canCreateApp, canUseCloudPush, entitlements, installCap, installUsage, isPlanId, priceFor, type Entitlements, type PlanId, type SubscriptionStatus, type UsageLevel } from '@iauti/platform-billing';
 import { num } from './format';
+import { COMPANY } from './legal';
 
 export interface AccountRow {
   id: string;
@@ -30,6 +31,19 @@ export const usageFrom = (row: { apps?: number | null; active_installs?: number 
   apps: Number(row?.apps ?? 0),
   activeInstalls: Number(row?.active_installs ?? 0),
   extraMembers: Number(row?.extra_members ?? 0),
+});
+
+/** ops.account_install_state: the daily count, since when it is over the limit, and the cap. */
+export interface InstallState {
+  counted: number;
+  overSince: string | null;
+  capped: boolean;
+}
+
+export const installStateFrom = (row: { installs_counted?: number | null; installs_over_since?: string | null; installs_capped?: boolean | null } | null | undefined): InstallState => ({
+  counted: Number(row?.installs_counted ?? 0),
+  overSince: row?.installs_over_since ?? null,
+  capped: Boolean(row?.installs_capped),
 });
 
 export interface UsageRow {
@@ -61,13 +75,33 @@ export function usageRows(e: Entitlements, u: Usage): UsageRow[] {
   ];
 }
 
-/** The banner over every project page when installs near or pass the plan (soft: nothing stops). */
-export function installWarning(e: Entitlements, activeInstalls: number): { tone: 'warn' | 'danger'; text: string } | null {
+const day = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * The banner over every project page when installs near or pass the plan. Over the limit a grace
+ * runs (INSTALL_CAP); past it screenshots and IAUTI Cloud push pause (state.capped, from the
+ * database). Update checks and feedback never stop. Studio's answer is a quote, not an upgrade.
+ */
+export function installWarning(e: Entitlements, activeInstalls: number, state: InstallState = installStateFrom(null), now: Date = new Date()): { tone: 'warn' | 'danger'; text: string; contact: boolean } | null {
   const u = installUsage(e, activeInstalls);
+  const top = e.plan === 'studio';
+  const contact = top && (u.level === 'over' || state.capped);
+  const more = top ? ` Need more? Write to ${COMPANY.email} for a quote.` : ' Upgrade to resume.';
+  if (state.capped) {
+    const gate = canUseCloudPush(e);
+    return { tone: 'danger', text: gate.allowed ? `Your apps are over the ${e.planName} install limit.${more}` : gate.message, contact };
+  }
   if (u.level === 'ok') return null;
-  return u.level === 'over'
-    ? { tone: 'danger', text: `Your apps had ${num(u.used)} monthly active installs; ${e.planName} includes ${num(u.limit)}. Nothing stops, but please upgrade.` }
-    : { tone: 'warn', text: `Your apps had ${num(u.used)} of ${num(u.limit)} monthly active installs included in ${e.planName}.` };
+  if (u.level === 'near') return { tone: 'warn', text: `Your apps had ${num(u.used)} of ${num(u.limit)} monthly active installs included in ${e.planName}.`, contact: false };
+  const pauses = e.screenshots || e.cloudPush;
+  if (!pauses) return { tone: 'danger', text: `Your apps had ${num(u.used)} monthly active installs; ${e.planName} includes ${num(u.limit)}. Nothing stops, but please upgrade.`, contact: false };
+  const { capsAt } = installCap(e, state.counted || u.used, state.overSince, now);
+  const when = capsAt ? `on ${day(capsAt)}` : 'in 7 days';
+  return {
+    tone: 'danger',
+    text: `Your apps had ${num(u.used)} monthly active installs; ${e.planName} includes ${num(u.limit)}. Update checks and feedback keep working; screenshots and IAUTI Cloud push pause ${when} unless you are back under the limit.${more}`,
+    contact,
+  };
 }
 
 /**
@@ -93,7 +127,8 @@ export function statusLine(a: AccountRow | null): string {
   return 'Free plan.';
 }
 
-export const entitlementsOf = (a: { plan: string } | null | undefined) => entitlements(a?.plan ?? 'free');
+export const entitlementsOf = (a: { plan: string } | null | undefined, state?: Pick<InstallState, 'capped'>) =>
+  entitlements(a?.plan ?? 'free', { installsCapped: state?.capped ?? false });
 
 /** A PT402 from create_app (the database's app limit) as the wizard's message. */
 export function appLimitMessage(error: { code?: string; message?: string } | null | undefined): string | null {

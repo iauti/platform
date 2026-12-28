@@ -19,11 +19,11 @@ const keys = (value: unknown, prefix = ''): string[] =>
 describe('landing page facts', () => {
   it('the terms print the prices through the locale currency formatter', () => {
     for (const l of routing.locales) expect(read(`terms.${l}`)).toContain('planPrices()');
-    expect(PRICES).toEqual({ indie: { month: 8, year: 80 }, pro: { month: 19, year: 190 }, studio: { month: 49, year: 490 }, studioExtra: 10 });
+    expect(PRICES).toEqual({ indie: { month: 8, year: 80 }, pro: { month: 19, year: 190 }, studio: { month: 49, year: 490 } });
   });
 
   it('every paid plan has a price, and every price a paid plan', () => {
-    expect(Object.keys(PRICES).filter((k) => k !== 'studioExtra').sort()).toEqual(PAID_PLAN_IDS.slice().sort());
+    expect(Object.keys(PRICES).sort()).toEqual(PAID_PLAN_IDS.slice().sort());
     for (const l of routing.locales) for (const id of PAID_PLAN_IDS) expect(read(`terms.${l}`)).toContain(`<b>${PLANS[id].name}</b>`);
   });
 

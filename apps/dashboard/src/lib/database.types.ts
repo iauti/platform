@@ -448,6 +448,10 @@ export type Database = {
         Args: { p_account: string }
         Returns: { active_installs: number; apps: number; extra_members: number }[]
       }
+      account_install_state: {
+        Args: { p_account: string }
+        Returns: { installs_counted: number; installs_over_since: string | null; installs_capped: boolean }[]
+      }
       my_account: {
         Args: never
         Returns: Database["ops"]["Tables"]["accounts"]["Row"]
