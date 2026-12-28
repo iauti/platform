@@ -53,7 +53,7 @@ export async function PrivacyEn() {
         </li>
         <li>
           <b>Feedback</b>: the message, its kind, the device and app context, an email address if the user gives one, replies in the thread, and,
-          on Pro, screenshots the user attaches.
+          on a paid plan, screenshots the user attaches.
         </li>
         <li>
           <b>Push reminders</b>: when the developer sends update reminders, we use the install&apos;s push token, its token type, platform,
@@ -81,7 +81,7 @@ export async function PrivacyEn() {
         </li>
         <li>
           <b>Apple</b> (Apple Push Notification service), <b>Google</b> (Firebase Cloud Messaging) and <b>Expo</b> (Expo push service): only
-          when a developer on Pro sends update reminders through IAUTI Cloud delivery. They receive the push token and the reminder&apos;s text.
+          when a developer on a paid plan sends update reminders through IAUTI Cloud delivery. They receive the push token and the reminder&apos;s text.
           When a developer sends through their own webhook or OneSignal, we hand the reminder to that service on the developer&apos;s behalf;
           it is the developer&apos;s processor, not ours.
         </li>
@@ -95,7 +95,7 @@ export async function PrivacyEn() {
       <h2>4. How long we keep it</h2>
       <ul>
         <li>
-          The dashboard shows feedback and install history for 30 days on Free and 365 days on Pro. Older data is deleted after 13 months on every plan: feedback threads
+          The dashboard shows feedback and install history for 30 days on Free, 90 days on Indie and 365 days on Pro and Studio. Older data is deleted after 13 months on every plan: feedback threads
           without a new message, installs not seen since, and daily install counts. The extra month means a renewal or a late payment never
           loses data.
         </li>

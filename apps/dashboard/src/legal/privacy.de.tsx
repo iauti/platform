@@ -61,7 +61,7 @@ export async function PrivacyDe() {
         </li>
         <li>
           <b>Feedback</b>: die Nachricht, ihre Art, Geräte- und App-Kontext, eine E-Mail-Adresse, falls der Nutzer eine angibt, Antworten im
-          Verlauf und, bei Pro, Screenshots, die der Nutzer anhängt.
+          Verlauf und, bei einem bezahlten Plan, Screenshots, die der Nutzer anhängt.
         </li>
         <li>
           <b>Push-Erinnerungen</b>: Wenn der Entwickler Update-Erinnerungen sendet, nutzen wir Push-Token, Token-Typ, Plattform, Version,
@@ -90,7 +90,7 @@ export async function PrivacyDe() {
         </li>
         <li>
           <b>Apple</b> (Apple Push Notification Service), <b>Google</b> (Firebase Cloud Messaging) und <b>Expo</b> (Expo-Push-Dienst): nur
-          wenn ein Entwickler mit Pro Update-Erinnerungen über die Zustellung durch IAUTI Cloud sendet. Sie erhalten das Push-Token und den
+          wenn ein Entwickler mit einem bezahlten Plan Update-Erinnerungen über die Zustellung durch IAUTI Cloud sendet. Sie erhalten das Push-Token und den
           Text der Erinnerung. Sendet ein Entwickler über seinen eigenen Webhook oder OneSignal, übergeben wir die Erinnerung in seinem Auftrag
           an diesen Dienst; dieser ist sein Auftragsverarbeiter, nicht unserer.
         </li>
@@ -104,7 +104,7 @@ export async function PrivacyDe() {
       <h2>4. Wie lange wir Daten aufbewahren</h2>
       <ul>
         <li>
-          Das Dashboard zeigt Feedback und Installationsverlauf für 30 Tage bei Free und 365 Tage bei Pro. Ältere Daten werden in jedem Plan
+          Das Dashboard zeigt Feedback und Installationsverlauf für 30 Tage bei Free, 90 Tage bei Indie und 365 Tage bei Pro und Studio. Ältere Daten werden in jedem Plan
           nach 13 Monaten gelöscht: Feedback-Verläufe ohne neue Nachricht, seitdem nicht mehr gesehene Installationen und tägliche
           Installationszahlen. Der zusätzliche Monat sorgt dafür, dass bei einer Verlängerung oder verspäteten Zahlung nie Daten verloren
           gehen.
