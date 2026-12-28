@@ -21,7 +21,7 @@ describe('stripe adapter', () => {
       webhookSecret: 'whsec_x',
       fetch: fakeFetch({ '/v1/prices': { data: [{ id: 'price_123', currency: 'eur' }] }, '/v1/checkout/sessions': { url: 'https://checkout.stripe.com/c/1' } }, calls),
     });
-    const out = await stripe.createCheckout({ accountId: 'acct-1', customerId: null, email: 'a@b.c', lookupKey: 'pro_monthly_eur', successUrl: 'https://d/s', cancelUrl: 'https://d/c' });
+    const out = await stripe.createCheckout({ accountId: 'acct-1', customerId: null, email: 'a@b.c', lookupKey: 'pro_monthly_eur', successUrl: 'https://d/s', cancelUrl: 'https://d/c', plan: 'pro', planName: 'Pro' });
     expect(out.url).toBe('https://checkout.stripe.com/c/1');
     expect(calls[0]!.url).toContain('lookup_keys%5B0%5D=pro_monthly_eur');
     expect(calls[0]!.headers.authorization).toBe('Bearer sk_test_x');
@@ -42,7 +42,7 @@ describe('stripe adapter', () => {
   it('reuses an existing customer instead of the email', async () => {
     const calls: Call[] = [];
     const stripe = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: fakeFetch({ '/v1/prices': { data: [{ id: 'p' }] }, '/v1/checkout/sessions': { url: 'u' } }, calls) });
-    await stripe.createCheckout({ accountId: 'a', customerId: 'cus_1', email: 'x@y.z', lookupKey: 'k', successUrl: 's', cancelUrl: 'c' });
+    await stripe.createCheckout({ accountId: 'a', customerId: 'cus_1', email: 'x@y.z', lookupKey: 'k', successUrl: 's', cancelUrl: 'c', plan: 'pro', planName: 'Pro' });
     const form = new URLSearchParams(calls[1]!.body);
     expect(form.get('customer')).toBe('cus_1');
     expect(form.has('customer_email')).toBe(false);
@@ -56,15 +56,17 @@ describe('stripe adapter', () => {
   it('links the terms in the consent line for consumers', async () => {
     const calls: Call[] = [];
     const stripe = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: fakeFetch({ '/v1/prices': { data: [{ id: 'p' }] }, '/v1/checkout/sessions': { url: 'u' } }, calls) });
-    await stripe.createCheckout({ accountId: 'a', customerId: null, email: null, lookupKey: 'k', successUrl: 's', cancelUrl: 'c', termsUrl: 'https://platform.iautilabs.com/terms' });
+    await stripe.createCheckout({ accountId: 'a', customerId: null, email: null, lookupKey: 'k', successUrl: 's', cancelUrl: 'c', termsUrl: 'https://platform.iautilabs.com/terms', plan: 'indie', planName: 'Indie' });
     const msg = new URLSearchParams(calls[1]!.body).get('custom_text[submit][message]');
     expect(msg).toContain('[terms](https://platform.iautilabs.com/terms)');
     expect(msg).toContain('withdraw within 14 days');
+    expect(msg).toContain('ask for Indie to start now');
+    expect(new URLSearchParams(calls[1]!.body).get('metadata[plan]')).toBe('indie');
   });
 
   it('a missing price is a clear error', async () => {
     const stripe = stripeProvider({ secretKey: 'sk', webhookSecret: 'w', fetch: fakeFetch({ '/v1/prices': { data: [] } }, []) });
-    await expect(stripe.createCheckout({ accountId: 'a', customerId: null, email: null, lookupKey: 'pro_yearly_eur', successUrl: 's', cancelUrl: 'c' })).rejects.toMatchObject({ code: 'price_not_found' });
+    await expect(stripe.createCheckout({ accountId: 'a', customerId: null, email: null, lookupKey: 'pro_yearly_eur', successUrl: 's', cancelUrl: 'c', plan: 'pro', planName: 'Pro' })).rejects.toMatchObject({ code: 'price_not_found' });
   });
 
   it('passes the portal configuration when one is set', async () => {

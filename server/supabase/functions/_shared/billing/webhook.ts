@@ -3,7 +3,7 @@
  * Stripe events → plan state, idempotently. Pure apart from the store it is given.
  *
  *   checkout.session.completed      links the Stripe customer and subscription to the account
- *                                   (client_reference_id) and turns Pro on
+ *                                   (client_reference_id) and turns the paid plan on
  *   customer.subscription.created   plan, status, price, period end, cancel-at-period-end (or a
  *   customer.subscription.updated   `cancel_at` date) from the subscription; status decides the
  *                                   plan (planForSubscription)
@@ -17,7 +17,7 @@
  * retry can help (retryUnknownAccount).
  */
 import { PAID_STATUSES, isSubscriptionStatus, planForSubscription, type AccountPatch, type BillingAccount } from './account.ts';
-import { catalogueKeyFor, priceFor, type LookupKeyOverrides, type PlanId } from './plans.ts';
+import { catalogueKeyFor, isPaidPlanId, priceFor, type LookupKeyOverrides, type PlanId } from './plans.ts';
 import type { ProviderEvent } from './provider.ts';
 import type { AccountRef, BillingStore } from './store.ts';
 
@@ -61,6 +61,8 @@ export interface ContractStarted {
 }
 
 type Obj = Record<string, unknown>;
+/** A paid plan id from metadata, else `fallback`. */
+const paidPlanOr = (v: unknown, fallback: PlanId): PlanId => (isPaidPlanId(v) ? v : fallback);
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 /** Stripe fields that may be an id or an expanded object. */
 const idOf = (v: unknown): string | null => str(v) ?? (v && typeof v === 'object' ? str((v as Obj).id) : null);
@@ -68,18 +70,24 @@ const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v
 const iso = (unixSeconds: unknown): string | null =>
   typeof unixSeconds === 'number' && unixSeconds > 0 ? new Date(unixSeconds * 1000).toISOString() : null;
 
-function firstItem(sub: Obj): Obj {
+/**
+ * The subscription item that sells the plan. A Studio subscription may carry a second item
+ * (extra installs, STUDIO_EXTRA_INSTALLS) in any order, so the item whose price is a plan in the
+ * catalogue wins; otherwise the first.
+ */
+function planItem(sub: Obj, overrides: LookupKeyOverrides = {}): Obj {
   const items = obj(sub.items).data;
-  return Array.isArray(items) ? obj(items[0]) : {};
+  if (!Array.isArray(items)) return {};
+  return obj(items.find((i) => priceFor(catalogueKeyFor(str(obj(obj(i).price).lookup_key), overrides))) ?? items[0]);
 }
 
 /** What a subscription object says about the account. */
 export function subscriptionPatch(sub: Obj, overrides: LookupKeyOverrides = {}): AccountPatch {
-  const item = firstItem(sub);
+  const item = planItem(sub, overrides);
   const lookupKey = str(obj(item.price).lookup_key);
   const catalogue = catalogueKeyFor(lookupKey, overrides);
-  // Pro is the only paid plan; a price outside the catalogue still counts as Pro.
-  const paidPlan: PlanId = priceFor(catalogue)?.plan.id ?? 'pro';
+  // A price outside the catalogue: the plan Checkout recorded on the subscription, else Pro.
+  const paidPlan: PlanId = priceFor(catalogue)?.plan.id ?? paidPlanOr(obj(sub.metadata).plan, 'pro');
   const status = isSubscriptionStatus(sub.status) ? sub.status : null;
   // Newer API versions moved the period to the subscription item.
   const periodEnd = iso(sub.current_period_end) ?? iso(item.current_period_end);
@@ -179,9 +187,9 @@ export async function applyStripeEvent(
     case 'checkout.session.completed': {
       patch = { stripeCustomerId: idOf(o.customer) ?? account.stripeCustomerId, stripeSubscriptionId: idOf(o.subscription) ?? account.stripeSubscriptionId };
       // The subscription events carry the real status; until one says otherwise, a completed
-      // subscription checkout means Pro is on (also when coming back after a cancellation).
+      // subscription checkout means the plan it sold is on (also when coming back after a cancellation).
       if (!isPaying(account.subscriptionStatus) && o.mode === 'subscription' && o.status === 'complete') {
-        patch = { ...patch, plan: 'pro', subscriptionStatus: 'active' };
+        patch = { ...patch, plan: paidPlanOr(obj(o.metadata).plan, 'pro'), subscriptionStatus: 'active' };
       }
       break;
     }
@@ -197,10 +205,11 @@ export async function applyStripeEvent(
         break;
       }
       patch = { ...subscriptionPatch(o, lookupKeyOverrides), stripeEventAt: eventAt };
-      // New to Pro, or Pro before the price was known (checkout.session.completed came first),
-      // or another subscription: a new contract.
+      // New to a paid plan, or paid before the price was known (checkout.session.completed came
+      // first), or another subscription: a new contract. Moving between paid plans on the same
+      // subscription is not a new contract (the plan-changed mail tells the owner).
       if (patch.plan !== 'free' && patch.stripeSubscriptionId && (account.plan === 'free' || !account.priceLookupKey || account.stripeSubscriptionId !== patch.stripeSubscriptionId)) {
-        const price = obj(firstItem(o).price);
+        const price = obj(planItem(o, lookupKeyOverrides).price);
         const interval = obj(price.recurring).interval;
         contract = {
           subscriptionId: patch.stripeSubscriptionId,

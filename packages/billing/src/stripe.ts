@@ -149,6 +149,7 @@ export function stripeProvider(config: StripeConfig): PaymentProvider {
         'line_items[0][quantity]': 1,
         client_reference_id: r.accountId,
         'metadata[account_id]': r.accountId,
+        'metadata[plan]': r.plan,
         'subscription_data[metadata][account_id]': r.accountId,
         customer: r.customerId ?? undefined,
         customer_email: r.customerId ? undefined : (r.email ?? undefined),
@@ -163,9 +164,9 @@ export function stripeProvider(config: StripeConfig): PaymentProvider {
         // customer's country VAT for consumers elsewhere in the EU, reverse charge for EU businesses
         // with a valid VAT ID. Prices are VAT-inclusive, so the total stays the same.
         'automatic_tax[enabled]': true,
-        // Consumers: asking for Pro to start now (14-day withdrawal right, see /terms §4).
+        // Consumers: asking for the plan to start now (14-day withdrawal right, see /terms §4).
         'custom_text[submit][message]': r.termsUrl
-          ? `By subscribing you accept the [terms](${r.termsUrl}) and ask for Pro to start now. Consumers can still withdraw within 14 days and pay only for the days used.`
+          ? `By subscribing you accept the [terms](${r.termsUrl}) and ask for ${r.planName} to start now. Consumers can still withdraw within 14 days and pay only for the days used.`
           : undefined,
         success_url: r.successUrl,
         cancel_url: r.cancelUrl,
@@ -179,6 +180,8 @@ export function stripeProvider(config: StripeConfig): PaymentProvider {
         customer: r.customerId,
         return_url: r.returnUrl,
         configuration: config.portalConfiguration || undefined,
+        'flow_data[type]': r.updateSubscriptionId ? 'subscription_update' : undefined,
+        'flow_data[subscription_update][subscription]': r.updateSubscriptionId || undefined,
       });
       if (!session.url) throw new ProviderError(502, 'no_url', 'Stripe returned a portal session without a url');
       return { url: session.url };

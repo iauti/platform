@@ -32,10 +32,35 @@ describe('billing handler', () => {
       customerId: null,
       email: 'owner@example.com',
       lookupKey: 'pro_yearly_eur',
+      plan: 'pro',
+      planName: 'Pro',
       successUrl: 'https://platform.example.com/p/suitcase/billing?checkout=success',
       cancelUrl: 'https://platform.example.com/p/suitcase/billing?checkout=cancelled',
       termsUrl: 'https://platform.example.com/terms',
     });
+  });
+
+  it('checkout sells the plan asked for, and refuses Free or an unknown plan', async () => {
+    const { handler, provider } = setup();
+    expect((await handler(post('/checkout', { plan: 'indie', interval: 'month' }))).status).toBe(200);
+    expect((await handler(post('/checkout', { plan: 'studio', interval: 'year' }))).status).toBe(200);
+    expect(provider.checkouts.map((c) => [c.lookupKey, c.plan, c.planName])).toEqual([
+      ['indie_monthly_eur', 'indie', 'Indie'],
+      ['studio_yearly_eur', 'studio', 'Studio'],
+    ]);
+    for (const plan of ['free', 'gold', 7]) expect((await handler(post('/checkout', { plan }))).status).toBe(400);
+  });
+
+  it('a paying account changes plan in the portal, not with a second subscription', async () => {
+    const { handler, store, provider } = setup();
+    await store.updateAccount(ACCOUNT, { plan: 'indie', stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', subscriptionStatus: 'active' });
+    const same = await handler(post('/checkout', { plan: 'indie' }));
+    expect(same.status).toBe(409);
+    expect(await same.json()).toEqual({ error: 'already_on_plan' });
+    const up = await handler(post('/checkout', { plan: 'pro', returnPath: '/p/suitcase/billing' }));
+    expect(await up.json()).toEqual({ url: 'https://billing.stripe.test/p/1', portal: true });
+    expect(provider.checkouts).toEqual([]);
+    expect(provider.portals[0]).toEqual({ customerId: 'cus_1', returnUrl: 'https://platform.example.com/p/suitcase/billing', updateSubscriptionId: 'sub_1' });
   });
 
   it.each(['past_due', 'unpaid', 'incomplete', 'paused'] as const)('checkout with a %s subscription opens the portal instead', async (status) => {

@@ -40,7 +40,7 @@ export function maskEmail(email: string): string {
 export type InviteErrorCode = 'PT402' | 'PT403' | 'PT404' | 'PT409' | 'PT410' | 'PT429' | '22023';
 
 const MESSAGES: Record<InviteErrorCode, string> = {
-  PT402: 'Team members are part of Pro. Upgrade to invite your team.',
+  PT402: 'Team members are part of Pro and Studio. Upgrade to invite your team.',
   PT403: 'Only an owner of this app can do that.',
   PT404: 'This invite does not exist.',
   PT409: 'That person is already a member of this app.',
