@@ -53,7 +53,7 @@ export default async function Push({ params, searchParams }: { params: Promise<{
       <div key={provider} className={`${panelClass} space-y-3 p-4`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-control font-bold text-ink">{info.label}</span>
-          {saved ? <Pill tone="success" dot>on</Pill> : locked ? <Pill>Pro</Pill> : null}
+          {saved ? <Pill tone="success" dot>on</Pill> : locked ? <Pill>Indie and up</Pill> : null}
         </div>
         <p className={hintClass}>{info.blurb}</p>
         {saved ? (

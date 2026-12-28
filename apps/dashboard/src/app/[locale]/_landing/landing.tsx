@@ -6,7 +6,7 @@ import { SdkSnippets } from '@/components/sdk-snippets';
 import { ButtonLink, Card, CardBody, Logo } from '@/components/ui';
 import { Link } from '@/i18n/navigation';
 import { DOCS_URL, REPO_URL, RETENTION_MONTHS, HERO_SNIPPETS, START_TIMEOUT_SECONDS } from '@/lib/landing';
-import { planPrices } from '@/legal/parts';
+import { foundingLockDate, planPrices } from '@/legal/parts';
 import { Examples } from './examples';
 
 const SIGN_UP = '/login';
@@ -53,10 +53,14 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
       l.cloudPush ? t('pricing.items.cloudPush') : t('pricing.items.ownPush'),
     ];
   };
+  const paid = (id: 'indie' | 'pro' | 'studio') => ({ id, name: PLANS[id].name, tagline: t(`pricing.${id}.tagline`), price: prices[id].monthly, priceNote: t('pricing.paidNote', { yearly: prices[id].yearly }) });
   const plans = [
     { id: 'free' as const, name: PLANS.free.name, tagline: t('pricing.free.tagline'), price: prices.free, priceNote: t('pricing.free.note') },
-    { id: 'pro' as const, name: PLANS.pro.name, tagline: t('pricing.pro.tagline'), price: prices.monthly, priceNote: t('pricing.pro.note', { yearly: prices.yearly }) },
+    paid('indie'),
+    paid('pro'),
+    paid('studio'),
   ];
+  const lockUntil = await foundingLockDate();
 
   const features = t.raw('features.items') as Feature[];
   const backends = t.raw('backends.items') as string[];
@@ -136,7 +140,7 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
         </Section>
 
         <Section id="pricing" eyebrow={t('pricing.eyebrow')} title={t('pricing.title')} intro={t('pricing.intro')}>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {plans.map((p) => (
               <Card key={p.id} as="div" className={p.id === 'pro' ? 'ring-2 ring-accent' : ''}>
                 <CardBody className="flex h-full flex-col gap-5">
@@ -154,12 +158,14 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
                     ))}
                   </ul>
                   <ButtonLink href={cta.href} variant={p.id === 'pro' ? 'primary' : 'secondary'} className="mt-auto w-full">
-                    {signedIn ? cta.label : p.id === 'pro' ? t('cta.startThenUpgrade') : t('cta.start')}
+                    {signedIn ? cta.label : p.id !== 'free' ? t('cta.startThenUpgrade') : t('cta.start')}
                   </ButtonLink>
                 </CardBody>
               </Card>
             ))}
           </div>
+          <p className="text-label text-muted">{t('pricing.studioExtra', { price: prices.studioExtra })}</p>
+          <p className="text-label text-muted">{t('pricing.foundingLock', { date: lockUntil })}</p>
           <p className="text-label text-muted">
             {t.rich('pricing.withdrawal', {
               terms: (chunks) => <Link href="/terms" className="underline underline-offset-2 hover:text-ink">{chunks}</Link>,

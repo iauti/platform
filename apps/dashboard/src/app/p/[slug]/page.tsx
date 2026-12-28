@@ -84,7 +84,7 @@ export default async function Versions({ params, searchParams }: { params: Promi
       </PageHeader>
       {history.clamped ? (
         <Notice tone="info" className="mb-6">
-          The {entitlements.planName} plan keeps {entitlements.historyDays} days of history, so this shows the last {history.days} days. Pro keeps a year.
+          The {entitlements.planName} plan keeps {entitlements.historyDays} days of history, so this shows the last {history.days} days. Pro and Studio keep a year.
         </Notice>
       ) : null}
 

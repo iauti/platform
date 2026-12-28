@@ -6,8 +6,20 @@
 export const REPO_URL = 'https://github.com/iauti/platform';
 export const DOCS_URL = `${REPO_URL}#docs`;
 
-/** Euro amounts, VAT included where it applies (terms §3). */
-export const PRICES = { proMonthly: 19, proYearly: 190 } as const;
+/** Euro amounts per paid plan, VAT included where it applies (terms §3). */
+export const PRICES = {
+  indie: { month: 8, year: 80 },
+  pro: { month: 19, year: 190 },
+  studio: { month: 49, year: 490 },
+  /** Studio, per extra 25,000 monthly active installs a month (STUDIO_EXTRA_INSTALLS). */
+  studioExtra: 10,
+} as const;
+
+/**
+ * Founding price lock (terms §3): a subscription to Indie or Studio started by this day keeps its
+ * price for as long as it runs without a break.
+ */
+export const FOUNDING_LOCK_UNTIL = '2027-03-31';
 
 /** start() waits at most this long for the manifest (docs/concepts.md). */
 export const START_TIMEOUT_SECONDS = 1.5;

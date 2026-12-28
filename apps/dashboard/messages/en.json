@@ -151,15 +151,23 @@
     "pricing": {
       "eyebrow": "Pricing",
       "title": "Start free. Upgrade for more apps, installs or your team.",
-      "intro": "Both plans include update rules, notices, feedback, review moments and push reminders.",
+      "intro": "Every plan includes update rules, notices, feedback, review moments and push reminders.",
       "free": {
         "tagline": "One app, to try everything.",
         "note": "No card needed"
       },
-      "pro": {
-        "tagline": "All your apps, with your team.",
-        "note": "per month, or {yearly} per year. VAT included where it applies."
+      "indie": {
+        "tagline": "A few apps of your own."
       },
+      "pro": {
+        "tagline": "All your apps, with your team."
+      },
+      "studio": {
+        "tagline": "Large audiences, or many client apps."
+      },
+      "paidNote": "per month, or {yearly} per year. VAT included where it applies.",
+      "studioExtra": "Studio above 100,000 monthly active installs: {price} per month for each further 25,000. We tell you by email before we add any.",
+      "foundingLock": "Founding price: start Indie or Studio by {date} and keep that price for as long as the subscription runs without a break.",
       "items": {
         "apps": "{count, plural, one {# app} other {# apps}}",
         "unlimitedApps": "Unlimited apps",

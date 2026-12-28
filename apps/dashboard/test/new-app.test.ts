@@ -136,7 +136,7 @@ describe('createApp action', () => {
   });
   it('the database’s own limit (PT402) reads as the plan message', async () => {
     db({ create_app: { data: null, error: { code: 'PT402', message: 'app_limit: the Free plan includes 1 app(s)' } } });
-    expect(await actions.createApp(suitcase())).toEqual({ ok: false, error: 'Your plan includes one app. Upgrade to Pro to add more.' });
+    expect(await actions.createApp(suitcase())).toEqual({ ok: false, error: 'The Free plan includes 1 app. Upgrade to Indie to add more.' });
   });
   it('does not call the database with invalid input or when signed out', async () => {
     expect(await actions.createApp({ ...suitcase(), slug: '' })).toMatchObject({ ok: false, errors: { slug: expect.any(String) } });
