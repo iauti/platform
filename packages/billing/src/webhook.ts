@@ -70,9 +70,9 @@ const iso = (unixSeconds: unknown): string | null =>
   typeof unixSeconds === 'number' && unixSeconds > 0 ? new Date(unixSeconds * 1000).toISOString() : null;
 
 /**
- * The subscription item that sells the plan. A Studio subscription may carry a second item
- * (extra installs, STUDIO_EXTRA_INSTALLS) in any order, so the item whose price is a plan in the
- * catalogue wins; otherwise the first.
+ * The subscription item that sells the plan. A subscription edited by hand in Stripe may carry
+ * another item in any order, so the item whose price is a plan in the catalogue wins; otherwise
+ * the first.
  */
 function planItem(sub: Obj, overrides: LookupKeyOverrides = {}): Obj {
   const items = obj(sub.items).data;

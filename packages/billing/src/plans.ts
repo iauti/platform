@@ -86,12 +86,6 @@ export const PLANS: Readonly<Record<PlanId, Plan>> = {
   },
 };
 
-/**
- * Studio above its included installs: each extra block, added to the subscription by us after
- * telling the owner by email (terms §3). Not a plan; a second item on the Studio subscription.
- */
-export const STUDIO_EXTRA_INSTALLS = { installs: 25_000, lookupKey: 'studio_extra_25k_monthly_eur' } as const;
-
 /** Cheapest first: the order the dashboard shows and upgrades go in. */
 export const PLAN_IDS = Object.keys(PLANS) as PlanId[];
 export const PAID_PLAN_IDS = PLAN_IDS.filter((id) => PLANS[id].prices.length > 0);

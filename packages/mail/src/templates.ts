@@ -87,6 +87,8 @@ export interface UsageNearLimitParams {
   limit: number;
   level: 'near' | 'over';
   planName: string;
+  /** The plan has screenshots or IAUTI Cloud push, which pause past the grace. */
+  pauses?: boolean;
   billingUrl: string;
 }
 
@@ -182,7 +184,11 @@ export const templates = {
       {
         paragraphs: [
           `Your apps had ${num(p.used)} monthly active installs; ${p.planName} includes ${num(p.limit)}.`,
-          'Nothing stops: check-ins and feedback keep arriving.',
+          !p.pauses
+            ? 'Nothing stops: check-ins and feedback keep arriving.'
+            : p.level === 'over'
+              ? 'Update checks and feedback keep working. If your apps stay over the limit for 7 days, or go above 120% of it, screenshots with feedback and IAUTI Cloud push pause until you are back under the limit or on a larger plan.'
+              : 'Nothing changes yet. Over the limit, update checks and feedback keep working; after 7 days over it, or above 120% of it, screenshots with feedback and IAUTI Cloud push pause.',
         ],
         action: { label: 'See usage and plans', url: p.billingUrl },
       },
