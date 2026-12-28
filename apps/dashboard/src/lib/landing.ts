@@ -11,8 +11,6 @@ export const PRICES = {
   indie: { month: 8, year: 80 },
   pro: { month: 19, year: 190 },
   studio: { month: 49, year: 490 },
-  /** Studio, per extra 25,000 monthly active installs a month (STUDIO_EXTRA_INSTALLS). */
-  studioExtra: 10,
 } as const;
 
 /**

@@ -90,9 +90,9 @@ export default async function Push({ params, searchParams }: { params: Promise<{
               <div className="grid gap-3 lg:grid-cols-2">{PROVIDER_ORDER.filter((p) => !PROVIDER_INFO[p].cloud).map(providerBlock)}</div>
             </div>
             <div className="space-y-3">
-              <div className={eyebrow}>IAUTI Cloud delivery · Pro</div>
-              {!overview.cloudPush ? (
-                <p className={hintClass}>{gate.allowed ? null : gate.message} <Link href={`/p/${slug}/billing`} className={textLink}>See Pro</Link></p>
+              <div className={eyebrow}>IAUTI Cloud delivery · Indie and up</div>
+              {!gate.allowed ? (
+                <p className={hintClass}>{gate.message} <Link href={`/p/${slug}/billing`} className={textLink}>See plans</Link></p>
               ) : null}
               <div className="grid gap-3 lg:grid-cols-3">{PROVIDER_ORDER.filter((p) => PROVIDER_INFO[p].cloud).map(providerBlock)}</div>
             </div>

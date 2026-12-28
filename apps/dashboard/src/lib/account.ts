@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { entitlementsOf, usageFrom, type AccountRow } from './billing';
+import { entitlementsOf, installStateFrom, usageFrom, type AccountRow } from './billing';
 import type { PlatformClient } from './supabase/server';
 import type { WithdrawalRow } from './withdrawal';
 
@@ -11,13 +11,15 @@ const COLUMNS = 'id, owner_id, plan, subscription_status, current_period_end, ca
  * Members read the plan columns only; Stripe ids stay with the owner (`has_billing` says whether there is a customer).
  */
 export const accountFor = cache(async (supabase: PlatformClient, accountId: string | null) => {
-  if (!accountId) return { account: null, entitlements: entitlementsOf(null), usage: usageFrom(null) };
-  const [accountRes, usageRes] = await Promise.all([
+  if (!accountId) return { account: null, entitlements: entitlementsOf(null), usage: usageFrom(null), installState: installStateFrom(null) };
+  const [accountRes, usageRes, stateRes] = await Promise.all([
     supabase.from('accounts').select(COLUMNS).eq('id', accountId).maybeSingle(),
     supabase.rpc('account_usage', { p_account: accountId }),
+    supabase.rpc('account_install_state', { p_account: accountId }),
   ]);
   const account = (accountRes.data as AccountRow | null) ?? null;
-  return { account, entitlements: entitlementsOf(account), usage: usageFrom(usageRes.data?.[0]) };
+  const installState = installStateFrom(stateRes.data?.[0]);
+  return { account, entitlements: entitlementsOf(account, installState), usage: usageFrom(usageRes.data?.[0]), installState };
 });
 
 /** The account's newest withdrawal (RLS: the owner reads their own; others get none). */
@@ -36,8 +38,12 @@ export async function latestWithdrawal(supabase: PlatformClient, accountId: stri
 /** The signed-in user's own account (created on first use): what /new checks before a new app. */
 export async function myAccount(supabase: PlatformClient) {
   const { data, error } = await supabase.rpc('my_account');
-  if (error || !data) return { account: null, entitlements: entitlementsOf(null), usage: usageFrom(null) };
+  if (error || !data) return { account: null, entitlements: entitlementsOf(null), usage: usageFrom(null), installState: installStateFrom(null) };
   const account = data as unknown as AccountRow;
-  const { data: usage } = await supabase.rpc('account_usage', { p_account: account.id });
-  return { account, entitlements: entitlementsOf(account), usage: usageFrom(usage?.[0]) };
+  const [{ data: usage }, { data: state }] = await Promise.all([
+    supabase.rpc('account_usage', { p_account: account.id }),
+    supabase.rpc('account_install_state', { p_account: account.id }),
+  ]);
+  const installState = installStateFrom(state?.[0]);
+  return { account, entitlements: entitlementsOf(account, installState), usage: usageFrom(usage?.[0]), installState };
 }

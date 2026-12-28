@@ -77,3 +77,23 @@ describe('callBilling', () => {
     expect(await callBilling('checkout', {}, opts(offline))).toEqual({ ok: false, error: 'Could not reach billing. Try again.' });
   });
 });
+
+describe('install cap banner', () => {
+  const now = new Date('2027-01-20T00:00:00Z');
+  it('over the limit on Pro: the grace ends on a date, then screenshots and push pause', () => {
+    const w = installWarning(pro, 26_000, { counted: 26_000, overSince: '2027-01-17T06:50:00Z', capped: false }, now);
+    expect(w).toMatchObject({ tone: 'danger', contact: false });
+    expect(w?.text).toMatch(/pause on 24 Jan 2027/);
+    expect(w?.text).toMatch(/Upgrade to resume/);
+  });
+  it('capped on Pro: says what is paused and the plan to move to', () => {
+    const capped = entitlements('pro', { installsCapped: true });
+    expect(installWarning(capped, 31_000, { counted: 31_000, overSince: null, capped: true }, now)?.text).toMatch(/paused.*Upgrade to Studio/);
+  });
+  it('over or capped on Studio: a quote by mail', () => {
+    const studio = entitlements('studio', { installsCapped: true });
+    const w = installWarning(studio, 130_000, { counted: 130_000, overSince: null, capped: true }, now);
+    expect(w).toMatchObject({ contact: true });
+    expect(w?.text).toMatch(/Contact us for more than 100,000 installs/);
+  });
+});

@@ -166,7 +166,7 @@
         "tagline": "Large audiences, or many client apps."
       },
       "paidNote": "per month, or {yearly} per year. VAT included where it applies.",
-      "studioExtra": "Studio above 100,000 monthly active installs: {price} per month for each further 25,000. We tell you by email before we add any.",
+      "installCap": "Over a plan's installs, update checks and feedback keep working. After 7 days over, or above 120%, screenshots and IAUTI Cloud push pause until you upgrade. More than 100,000 installs? Write to us for a quote.",
       "foundingLock": "Founding price: start Indie or Studio by {date} and keep that price for as long as the subscription runs without a break.",
       "items": {
         "apps": "{count, plural, one {# app} other {# apps}}",
