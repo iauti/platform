@@ -1,4 +1,4 @@
-import { PLANS, PLAN_IDS, type PlanLimits } from '@iauti/platform-billing';
+import { PLANS, PLAN_IDS, plansAbove, type PlanId, type PlanLimits } from '@iauti/platform-billing';
 import type { Metadata } from 'next';
 import { Button, ButtonLink, Card, CardBody, CardFoot, Notice, PageHeader, Pill, Table, hintClass, toneDot } from '@/components/ui';
 import { accountFor, latestWithdrawal } from '@/lib/account';
@@ -27,7 +27,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
     <>
       <PageHeader title="Billing" description="Your plan, what it includes and what your apps use. Plans cover every app the account owns." />
       <div className="space-y-6">
-        {search.checkout === 'success' ? <Notice tone="success">Thank you! Pro turns on as soon as Stripe confirms the payment, usually within seconds. Reload if it still says Free.</Notice> : null}
+        {search.checkout === 'success' ? <Notice tone="success">Thank you! Your plan turns on as soon as Stripe confirms the payment, usually within seconds. Reload if it still says Free.</Notice> : null}
         {search.checkout === 'cancelled' ? <Notice tone="info">Checkout was cancelled; nothing was charged.</Notice> : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
         {withdrawal?.kind === 'received' ? (
@@ -36,7 +36,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
           </Notice>
         ) : null}
 
-        <Card title="Plan" actions={<Pill tone={entitlements.plan === 'pro' ? 'accent' : 'neutral'}>{entitlements.planName}</Pill>}>
+        <Card title="Plan" actions={<Pill tone={entitlements.plan !== 'free' ? 'accent' : 'neutral'}>{entitlements.planName}</Pill>}>
           <CardBody className="space-y-4">
             <p className="text-body text-ink">{statusLine(account)}</p>
             {isOwner ? (
@@ -46,20 +46,16 @@ export default async function Billing({ params, searchParams }: { params: Promis
                     <input type="hidden" name="slug" value={slug} />
                     <Button type="submit">Fix the payment</Button>
                   </form>
-                ) : entitlements.plan === 'free' ? (
-                  <>
-                    <form action={upgrade}>
+                ) : (
+                  upgrades(entitlements.plan, account?.has_billing && entitlements.plan !== 'free').map((u) => (
+                    <form key={`${u.plan}-${u.interval}`} action={upgrade}>
                       <input type="hidden" name="slug" value={slug} />
-                      <input type="hidden" name="interval" value="month" />
-                      <Button type="submit">Upgrade to Pro, monthly</Button>
+                      <input type="hidden" name="plan" value={u.plan} />
+                      <input type="hidden" name="interval" value={u.interval} />
+                      <Button type="submit" variant={u.primary ? 'primary' : 'secondary'}>{u.label}</Button>
                     </form>
-                    <form action={upgrade}>
-                      <input type="hidden" name="slug" value={slug} />
-                      <input type="hidden" name="interval" value="year" />
-                      <Button type="submit" variant="secondary">Pro, yearly</Button>
-                    </form>
-                  </>
-                ) : null}
+                  ))
+                )}
                 {account?.has_billing && !attention ? (
                   <form action={manageBilling}>
                     <input type="hidden" name="slug" value={slug} />
@@ -77,7 +73,7 @@ export default async function Billing({ params, searchParams }: { params: Promis
               <ButtonLink href={`/p/${slug}/billing/withdraw`} variant="secondary">{WITHDRAWAL_COPY.button}</ButtonLink>
             </CardBody>
           ) : null}
-          <CardFoot>Prices in EUR are shown in Stripe Checkout. Invoices, receipts, card and cancellation are in Manage billing.</CardFoot>
+          <CardFoot>Prices in EUR are shown in Stripe Checkout; a change between paid plans is prorated by Stripe. Invoices, receipts, card and cancellation are in Manage billing.</CardFoot>
         </Card>
 
         <Card title="Usage">
@@ -117,6 +113,22 @@ export default async function Billing({ params, searchParams }: { params: Promis
         </Card>
       </div>
     </>
+  );
+}
+
+/**
+ * The upgrade buttons: each plan above the account's. On Free, monthly and yearly (Checkout); on a
+ * paid plan one button per plan, which opens the portal's plan change (interval kept by Stripe).
+ */
+function upgrades(plan: PlanId, paying: boolean | undefined) {
+  const above = plansAbove(plan);
+  return above.flatMap((id, i) =>
+    paying
+      ? [{ plan: id, interval: 'month' as const, label: `Change to ${PLANS[id].name}`, primary: i === 0 }]
+      : [
+          { plan: id, interval: 'month' as const, label: `${PLANS[id].name}, monthly`, primary: i === 0 },
+          { plan: id, interval: 'year' as const, label: `${PLANS[id].name}, yearly`, primary: false },
+        ],
   );
 }
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
-import { PLANS } from '@iauti/platform-billing';
+import { PAID_PLAN_IDS, PLANS } from '@iauti/platform-billing';
 import en from '../messages/en.json';
 import de from '../messages/de.json';
 import { PRICES } from '../src/lib/landing';
@@ -19,7 +19,12 @@ const keys = (value: unknown, prefix = ''): string[] =>
 describe('landing page facts', () => {
   it('the terms print the prices through the locale currency formatter', () => {
     for (const l of routing.locales) expect(read(`terms.${l}`)).toContain('planPrices()');
-    expect(PRICES).toEqual({ proMonthly: 19, proYearly: 190 });
+    expect(PRICES).toEqual({ indie: { month: 8, year: 80 }, pro: { month: 19, year: 190 }, studio: { month: 49, year: 490 }, studioExtra: 10 });
+  });
+
+  it('every paid plan has a price, and every price a paid plan', () => {
+    expect(Object.keys(PRICES).filter((k) => k !== 'studioExtra').sort()).toEqual(PAID_PLAN_IDS.slice().sort());
+    for (const l of routing.locales) for (const id of PAID_PLAN_IDS) expect(read(`terms.${l}`)).toContain(`<b>${PLANS[id].name}</b>`);
   });
 
   it('plan limits come from the billing plans, formatted for each language', () => {

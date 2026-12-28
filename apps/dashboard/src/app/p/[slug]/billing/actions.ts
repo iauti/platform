@@ -21,7 +21,12 @@ async function go(route: 'checkout' | 'portal', form: FormData, extra: Record<st
 }
 
 export async function upgrade(form: FormData) {
-  await go('checkout', form, { interval: form.get('interval') === 'year' ? 'year' : 'month' });
+  const plan = form.get('plan');
+  await go('checkout', form, {
+    interval: form.get('interval') === 'year' ? 'year' : 'month',
+    // The billing function checks the plan; anything else is refused there.
+    plan: typeof plan === 'string' && plan ? plan.slice(0, 20) : 'pro',
+  });
 }
 
 export async function manageBilling(form: FormData) {

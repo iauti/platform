@@ -113,7 +113,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
             ) : (
               <CardFoot>
                 {gate.message}{' '}
-                <Link href={`/p/${slug}/billing`} className={textLink}>See Pro</Link>
+                <Link href={`/p/${slug}/billing`} className={textLink}>See plans</Link>
               </CardFoot>
             )
           ) : (

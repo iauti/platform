@@ -48,7 +48,8 @@ describe('billing view', () => {
     expect(needsAttention(null)).toBe(false);
   });
   it('maps the database’s app limit error', () => {
-    expect(appLimitMessage({ code: 'PT402', message: 'x' })).toMatch(/Upgrade to Pro/);
+    expect(appLimitMessage({ code: 'PT402', message: 'x' })).toMatch(/Upgrade on the Billing page/);
+    expect(appLimitMessage({ code: 'PT402', message: 'app_limit: the Indie plan includes 3 app(s)' })).toBe('The Indie plan includes 3 apps. Upgrade to Pro to add more.');
     expect(appLimitMessage({ code: '23505' })).toBeNull();
     expect(appLimitMessage(null)).toBeNull();
   });

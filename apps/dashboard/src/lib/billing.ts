@@ -3,7 +3,7 @@
  * @iauti/platform-billing (the same functions the API enforces with); this file turns them into
  * rows and messages, and talks to the billing edge function.
  */
-import { ATTENTION_STATUSES, PLANS, entitlements, installUsage, type Entitlements, type PlanId, type SubscriptionStatus, type UsageLevel } from '@iauti/platform-billing';
+import { ATTENTION_STATUSES, PLANS, canCreateApp, entitlements, installUsage, isPlanId, priceFor, type Entitlements, type PlanId, type SubscriptionStatus, type UsageLevel } from '@iauti/platform-billing';
 import { num } from './format';
 
 export interface AccountRow {
@@ -82,13 +82,14 @@ export function statusLine(a: AccountRow | null): string {
   const plan = PLANS[a.plan as PlanId]?.name ?? 'Free';
   const end = a.current_period_end ? new Date(a.current_period_end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null;
   if (a.subscription_status === 'past_due') return `${plan}: the last payment failed. Stripe retries; update the card to keep ${plan}.`;
-  if (a.subscription_status === 'unpaid') return 'Free for now: the Pro subscription is unpaid. Pay the open invoice in Manage billing to turn Pro back on.';
-  if (a.subscription_status === 'incomplete') return 'Free for now: the first Pro payment is not complete. Finish it in Manage billing.';
-  if (a.subscription_status === 'paused') return 'Free for now: the Pro subscription is paused. Resume it in Manage billing.';
+  const paid = PLANS[priceFor(a.price_lookup_key)?.plan.id ?? 'pro'].name;
+  if (a.subscription_status === 'unpaid') return `Free for now: the ${paid} subscription is unpaid. Pay the open invoice in Manage billing to turn ${paid} back on.`;
+  if (a.subscription_status === 'incomplete') return `Free for now: the first ${paid} payment is not complete. Finish it in Manage billing.`;
+  if (a.subscription_status === 'paused') return `Free for now: the ${paid} subscription is paused. Resume it in Manage billing.`;
   if (a.cancel_at_period_end && end) return `${plan} until ${end}, then Free.`;
   if (a.subscription_status === 'trialing' && end) return `${plan} trial until ${end}.`;
-  if (a.plan === 'pro' && end) return `${plan}, renews ${end}.`;
-  if (a.plan === 'pro') return `${plan}.`;
+  if (a.plan !== 'free' && isPlanId(a.plan) && end) return `${plan}, renews ${end}.`;
+  if (a.plan !== 'free' && isPlanId(a.plan)) return `${plan}.`;
   return 'Free plan.';
 }
 
@@ -97,7 +98,16 @@ export const entitlementsOf = (a: { plan: string } | null | undefined) => entitl
 /** A PT402 from create_app (the database's app limit) as the wizard's message. */
 export function appLimitMessage(error: { code?: string; message?: string } | null | undefined): string | null {
   if (!error) return null;
-  if (error.code === 'PT402' || /app_limit/.test(error.message ?? '')) return 'Your plan includes one app. Upgrade to Pro to add more.';
+  if (error.code === 'PT402' || /app_limit/.test(error.message ?? '')) {
+    // "app_limit: the Indie plan includes 3 app(s)": the same message the gate gives.
+    const plan = /the (\w+) plan includes/.exec(error.message ?? '')?.[1]?.toLowerCase();
+    if (isPlanId(plan)) {
+      const e = entitlements(plan);
+      const d = canCreateApp(e, e.apps ?? 0);
+      if (!d.allowed) return d.message;
+    }
+    return 'Your plan includes no more apps. Upgrade on the Billing page to add more.';
+  }
   return null;
 }
 
@@ -105,7 +115,8 @@ export type BillingCall = { ok: true; url: string } | { ok: false; error: string
 
 const ERRORS: Record<string, string> = {
   'sign in first': 'Sign in again.',
-  'already on Pro: manage the subscription in the portal': 'You are on Pro already: use Manage billing.',
+  already_on_plan: 'You are on this plan already.',
+  unknown_plan: 'That plan cannot be bought.',
   'no subscription yet: upgrade first': 'There is no subscription to manage yet.',
   subscription_needs_attention: 'Your subscription has an open payment. Contact support@iautilabs.com to sort it out.',
   price_not_found: 'Billing is not set up yet (no Stripe price). Try again later.',

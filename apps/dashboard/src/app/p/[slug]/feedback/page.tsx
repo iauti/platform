@@ -17,7 +17,7 @@ export default async function Inbox({ params, searchParams }: { params: Promise<
   const status = isStatus(search.status) ? search.status : 'new';
   const filters = readFilters(search);
   const { supabase, project } = await projectBySlug(slug);
-  // The plan's history: Free shows the last 30 days, Pro a year.
+  // The plan's history: Free shows the last 30 days, Indie 90, Pro and Studio a year.
   const { entitlements } = await accountFor(supabase, project.account_id);
   const since = historyWindow(entitlements, entitlements.historyDays).since.toISOString();
 
@@ -66,7 +66,7 @@ export default async function Inbox({ params, searchParams }: { params: Promise<
         </Table>
         <CardFoot>
           Showing the last {entitlements.historyDays} days ({entitlements.planName} plan).
-          {entitlements.plan === 'free' ? <> Pro keeps a year: <Link href={`/p/${slug}/billing`} className={textLink}>see plans</Link>.</> : null}
+          {entitlements.historyDays < 365 ? <> Pro and Studio keep a year: <Link href={`/p/${slug}/billing`} className={textLink}>see plans</Link>.</> : null}
         </CardFoot>
       </Card>
     </>

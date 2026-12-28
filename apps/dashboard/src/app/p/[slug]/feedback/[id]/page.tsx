@@ -35,7 +35,7 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
             title="Older than your plan’s history"
             action={<Link href={`/p/${slug}/billing`} className={buttonClass('primary')}>See plans</Link>}
           >
-            The {entitlements.planName} plan shows the last {entitlements.historyDays} days of feedback. This report is older; it is kept, and Pro shows a year.
+            The {entitlements.planName} plan shows the last {entitlements.historyDays} days of feedback. This report is older; it is kept, and Pro and Studio show a year.
           </EmptyState>
         </Card>
       </>
