@@ -139,7 +139,7 @@ const withdrawalFacts = (p: WithdrawalParams) => [
   `Contract: ${contractName(p.planName, p.interval)}, started ${formatDate(p.startedAt)}.`,
   `Withdrawal received: ${formatDateTime(p.receivedAt)}.`,
   p.refundAmount > 0
-    ? `Refund: ${formatMoney(p.refundAmount, p.currency)}, to the payment method you used, within 14 days. That is what you paid minus the share for the days Pro was on before you told us.`
+    ? `Refund: ${formatMoney(p.refundAmount, p.currency)}, to the payment method you used, within 14 days. That is what you paid minus the share for the days ${p.planName} was on before you told us.`
     : 'Refund: nothing was paid for this subscription, so there is nothing to refund.',
 ];
 
@@ -170,7 +170,7 @@ export const templates = {
 
   'payment-failed': (p: PaymentFailedParams) =>
     render('Your IAUTI Platform payment did not go through', 'A payment did not go through', {
-      paragraphs: ['We could not charge the card on file for your Pro subscription. Stripe will retry over the next days; Pro stays on meanwhile.'],
+      paragraphs: ['We could not charge the card on file for your IAUTI Platform subscription. Stripe will retry over the next days; your plan stays on meanwhile.'],
       note: 'If the payment keeps failing, the subscription ends and your account moves to Free.',
       action: { label: 'Update the payment method', url: p.billingUrl },
     }),

@@ -16,7 +16,7 @@
  * racing the checkout that links it, see retryUnknownAccount), 200 otherwise.
  */
 import { needsAttention } from './account';
-import { PLANS, catalogueKeyFor, priceFor, resolveLookupKey, type BillingInterval, type LookupKeyOverrides } from './plans';
+import { PLANS, catalogueKeyFor, isPaidPlanId, priceFor, resolveLookupKey, type BillingInterval, type LookupKeyOverrides, type PlanId } from './plans';
 import type { PaymentProvider } from './provider';
 import { ProviderError } from './provider';
 import { SignatureError } from './signature';
@@ -93,7 +93,10 @@ export function createBillingHandler(deps: BillingHandlerDeps): (req: Request) =
     if (!caller) return json(401, { error: 'sign in first' });
     const b = await body(req);
     const interval: BillingInterval = b.interval === 'year' ? 'year' : 'month';
-    const price = PLANS.pro.prices.find((p) => p.interval === interval)!;
+    // Pro when the request names no plan (older dashboards); Free is never bought.
+    const plan: PlanId = b.plan === undefined ? 'pro' : isPaidPlanId(b.plan) ? b.plan : 'free';
+    if (plan === 'free') return json(400, { error: 'unknown_plan' });
+    const price = PLANS[plan].prices.find((p) => p.interval === interval)!;
     const account = await deps.store.accountForUser(caller.userId);
     const path = safeReturnPath(b.returnPath, '/');
     // An unpaid, past-due, incomplete or paused subscription is settled in the portal, never by a
@@ -104,17 +107,31 @@ export function createBillingHandler(deps: BillingHandlerDeps): (req: Request) =
       log.info('billing.checkout.portal', { status: account.subscriptionStatus });
       return json(200, { url: session.url, portal: true });
     }
-    if (account.plan === 'pro' && account.stripeSubscriptionId) return json(409, { error: 'already on Pro: manage the subscription in the portal' });
+    // A paying account moves between paid plans in the portal (Stripe prorates), never through a
+    // second subscription next to the first.
+    if (account.plan !== 'free' && account.stripeSubscriptionId) {
+      if (account.plan === plan) return json(409, { error: 'already_on_plan' });
+      if (!account.stripeCustomerId) return json(409, { error: 'subscription_needs_attention' });
+      const session = await deps.provider.createPortal({
+        customerId: account.stripeCustomerId,
+        returnUrl: new URL(path, deps.dashboardUrl).toString(),
+        updateSubscriptionId: account.stripeSubscriptionId,
+      });
+      log.info('billing.checkout.change_plan', { from: account.plan, to: plan });
+      return json(200, { url: session.url, portal: true });
+    }
     const session = await deps.provider.createCheckout({
       accountId: account.id,
       customerId: account.stripeCustomerId,
       email: caller.email,
       lookupKey: resolveLookupKey(price.lookupKey, deps.lookupKeyOverrides),
+      plan,
+      planName: PLANS[plan].name,
       termsUrl: new URL('/terms', deps.dashboardUrl).toString(),
       successUrl: withQuery(deps.dashboardUrl, path, 'checkout=success'),
       cancelUrl: withQuery(deps.dashboardUrl, path, 'checkout=cancelled'),
     });
-    log.info('billing.checkout', { interval });
+    log.info('billing.checkout', { plan, interval });
     return json(200, session);
   }
 

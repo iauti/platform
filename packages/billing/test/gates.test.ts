@@ -12,6 +12,10 @@ import {
   inHistory,
   installUsage,
   lookupKeys,
+  PAID_PLAN_IDS,
+  PLAN_IDS,
+  isPaidPlanId,
+  plansAbove,
   planForSubscription,
   planOf,
   priceFor,
@@ -29,7 +33,23 @@ describe('catalogue', () => {
       ['month', 'eur', 'pro_monthly_eur'],
       ['year', 'eur', 'pro_yearly_eur'],
     ]);
-    expect(lookupKeys()).toEqual(['pro_monthly_eur', 'pro_yearly_eur']);
+  });
+  it('Indie: 3 apps, 5,000 installs, screenshots, 90 days, owner only, cloud push', () => {
+    expect(PLANS.indie.limits).toEqual({ apps: 3, monthlyActiveInstalls: 5000, screenshots: true, historyDays: 90, teamMembers: false, cloudPush: true });
+    expect(PLANS.indie.prices.map((p) => p.lookupKey)).toEqual(['indie_monthly_eur', 'indie_yearly_eur']);
+  });
+  it('Studio: Pro with 100,000 installs', () => {
+    expect(PLANS.studio.limits).toEqual({ ...PLANS.pro.limits, monthlyActiveInstalls: 100000 });
+    expect(PLANS.studio.prices.map((p) => p.lookupKey)).toEqual(['studio_monthly_eur', 'studio_yearly_eur']);
+  });
+  it('plans go cheapest first and every paid one sells monthly and yearly', () => {
+    expect(PLAN_IDS).toEqual(['free', 'indie', 'pro', 'studio']);
+    expect(PAID_PLAN_IDS).toEqual(['indie', 'pro', 'studio']);
+    expect(plansAbove('indie')).toEqual(['pro', 'studio']);
+    expect(lookupKeys()).toEqual(['indie_monthly_eur', 'indie_yearly_eur', 'pro_monthly_eur', 'pro_yearly_eur', 'studio_monthly_eur', 'studio_yearly_eur']);
+    expect(isPaidPlanId('free')).toBe(false);
+    expect(isPaidPlanId('studio')).toBe(true);
+    expect(priceFor('studio_extra_25k_monthly_eur')).toBeNull();
   });
   it('reads unknown plan values as Free', () => {
     expect(planOf('enterprise').id).toBe('free');
@@ -54,11 +74,16 @@ describe('gates', () => {
   it('app creation: Free allows the first app only', () => {
     expect(canCreateApp(free, 0)).toEqual({ allowed: true });
     const d = canCreateApp(free, 1);
-    expect(d).toMatchObject({ allowed: false, reason: 'app_limit', limit: 1, upgradeTo: 'pro' });
-    expect(d.allowed === false && d.message).toMatch(/includes 1 app\b/);
+    expect(d).toMatchObject({ allowed: false, reason: 'app_limit', limit: 1, upgradeTo: 'indie' });
+    expect(d.allowed === false && d.message).toMatch(/includes 1 app\b.*Upgrade to Indie/);
     expect(canCreateApp(pro, 500)).toEqual({ allowed: true });
+    const indie = entitlements('indie');
+    expect(canCreateApp(indie, 2)).toEqual({ allowed: true });
+    expect(canCreateApp(indie, 3)).toMatchObject({ allowed: false, limit: 3, upgradeTo: 'pro' });
+    // An account already past Indie's apps (a downgrade) is sent past Indie.
+    expect(canCreateApp(free, 5)).toMatchObject({ upgradeTo: 'pro' });
   });
-  it('screenshots: Pro only', () => {
+  it('screenshots: Indie and up', () => {
     expect(canAttachScreenshots(free)).toMatchObject({ allowed: false, reason: 'screenshots' });
     expect(canAttachScreenshots(pro)).toEqual({ allowed: true });
   });
@@ -71,10 +96,11 @@ describe('gates', () => {
     expect(canAddMember(free, 0)).toEqual({ allowed: true });
     expect(canAddMember(free, 1)).toMatchObject({ allowed: false, reason: 'team_members' });
     expect(canAddMember(pro, 10)).toEqual({ allowed: true });
+    expect(canAddMember(entitlements('indie'), 1)).toMatchObject({ allowed: false, upgradeTo: 'pro' });
   });
-  it('cloud push: Pro only', () => {
+  it('cloud push: Indie and up', () => {
     const d = canUseCloudPush(free);
-    expect(d).toMatchObject({ allowed: false, reason: 'cloud_push', upgradeTo: 'pro' });
+    expect(d).toMatchObject({ allowed: false, reason: 'cloud_push', upgradeTo: 'indie' });
     expect(d.allowed === false && d.message).toMatch(/webhook or OneSignal/);
     expect(canUseCloudPush(pro)).toEqual({ allowed: true });
   });

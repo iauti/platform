@@ -7,7 +7,7 @@
  * code finds it. Amounts live in Stripe only; Checkout shows them.
  */
 
-export type PlanId = 'free' | 'pro';
+export type PlanId = 'free' | 'indie' | 'pro' | 'studio';
 export type BillingInterval = 'month' | 'year';
 
 export interface PlanLimits {
@@ -55,6 +55,16 @@ export const PLANS: Readonly<Record<PlanId, Plan>> = {
     limits: { apps: 1, monthlyActiveInstalls: 1_000, screenshots: false, historyDays: 30, teamMembers: false, cloudPush: false },
     prices: [],
   },
+  indie: {
+    id: 'indie',
+    name: 'Indie',
+    tagline: 'A few apps of your own.',
+    limits: { apps: 3, monthlyActiveInstalls: 5_000, screenshots: true, historyDays: 90, teamMembers: false, cloudPush: true },
+    prices: [
+      { interval: 'month', currency: 'eur', lookupKey: 'indie_monthly_eur' },
+      { interval: 'year', currency: 'eur', lookupKey: 'indie_yearly_eur' },
+    ],
+  },
   pro: {
     id: 'pro',
     name: 'Pro',
@@ -65,9 +75,32 @@ export const PLANS: Readonly<Record<PlanId, Plan>> = {
       { interval: 'year', currency: 'eur', lookupKey: 'pro_yearly_eur' },
     ],
   },
+  studio: {
+    id: 'studio',
+    name: 'Studio',
+    tagline: 'Apps with a large audience, or many clients.',
+    limits: { apps: null, monthlyActiveInstalls: 100_000, screenshots: true, historyDays: 365, teamMembers: true, cloudPush: true },
+    prices: [
+      { interval: 'month', currency: 'eur', lookupKey: 'studio_monthly_eur' },
+      { interval: 'year', currency: 'eur', lookupKey: 'studio_yearly_eur' },
+    ],
+  },
 };
 
+/**
+ * Studio above its included installs: each extra block, added to the subscription by us after
+ * telling the owner by email (terms §3). Not a plan; a second item on the Studio subscription.
+ */
+export const STUDIO_EXTRA_INSTALLS = { installs: 25_000, lookupKey: 'studio_extra_25k_monthly_eur' } as const;
+
+/** Cheapest first: the order the dashboard shows and upgrades go in. */
 export const PLAN_IDS = Object.keys(PLANS) as PlanId[];
+export const PAID_PLAN_IDS = PLAN_IDS.filter((id) => PLANS[id].prices.length > 0);
+
+export const isPaidPlanId = (value: unknown): value is PlanId => isPlanId(value) && PLANS[value].prices.length > 0;
+
+/** The plans above `plan`, cheapest first. */
+export const plansAbove = (plan: PlanId): PlanId[] => PLAN_IDS.slice(PLAN_IDS.indexOf(plan) + 1);
 export const DEFAULT_PLAN: PlanId = 'free';
 
 export const isPlanId = (value: unknown): value is PlanId => typeof value === 'string' && value in PLANS;
@@ -89,12 +122,16 @@ export function priceFor(lookupKey: string | null | undefined): { plan: Plan; pr
 }
 
 /**
- * Lookup keys can be renamed per deployment (STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_YEARLY);
+ * Lookup keys can be renamed per deployment (STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_INDIE_YEARLY, …);
  * this maps the catalogue's key to the configured one and back.
  */
 export interface LookupKeyOverrides {
+  indie_monthly_eur?: string;
+  indie_yearly_eur?: string;
   pro_monthly_eur?: string;
   pro_yearly_eur?: string;
+  studio_monthly_eur?: string;
+  studio_yearly_eur?: string;
 }
 
 export function resolveLookupKey(catalogueKey: string, overrides: LookupKeyOverrides = {}): string {

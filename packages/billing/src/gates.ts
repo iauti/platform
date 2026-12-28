@@ -2,7 +2,7 @@
  * Entitlements and gates: pure functions from a plan (and current usage) to a decision. The
  * server enforces with them; the dashboard shows the same decision to explain a limit.
  */
-import { planOf, type Plan, type PlanId, type PlanLimits } from './plans';
+import { PLANS, planOf, plansAbove, type Plan, type PlanId, type PlanLimits } from './plans';
 
 export type Entitlements = PlanLimits & { plan: PlanId; planName: string };
 
@@ -19,32 +19,42 @@ export type GateDecision =
   | { allowed: false; reason: GateReason; limit: number | null; message: string; upgradeTo: PlanId };
 
 const allow: GateDecision = { allowed: true };
-const deny = (reason: GateReason, limit: number | null, message: string): GateDecision => ({
+/** The cheapest plan above the account's that passes `ok` (Studio when none does). */
+export function upgradeFor(e: Entitlements, ok: (l: PlanLimits) => boolean): PlanId {
+  return plansAbove(e.plan).find((id) => ok(PLANS[id].limits)) ?? 'studio';
+}
+
+const deny = (reason: GateReason, limit: number | null, message: string, upgradeTo: PlanId): GateDecision => ({
   allowed: false,
   reason,
   limit,
   message,
-  upgradeTo: 'pro',
+  upgradeTo,
 });
+
+const nameOf = (id: PlanId) => PLANS[id].name;
 
 const apps = (n: number) => `${n} app${n === 1 ? '' : 's'}`;
 
 /** May the account create one more app, owning `ownedApps` now? */
 export function canCreateApp(e: Entitlements, ownedApps: number): GateDecision {
   if (e.apps === null || ownedApps < e.apps) return allow;
-  return deny('app_limit', e.apps, `The ${e.planName} plan includes ${apps(e.apps)}. Upgrade to Pro to add more.`);
+  const to = upgradeFor(e, (l) => l.apps === null || l.apps > ownedApps);
+  return deny('app_limit', e.apps, `The ${e.planName} plan includes ${apps(e.apps)}. Upgrade to ${nameOf(to)} to add more.`, to);
 }
 
 /** Are screenshots attached to feedback stored? On Free the report is kept and its attachments dropped. */
 export function canAttachScreenshots(e: Entitlements): GateDecision {
   if (e.screenshots) return allow;
-  return deny('screenshots', null, `Screenshots with feedback are part of Pro. Reports still arrive, without their screenshots.`);
+  const to = upgradeFor(e, (l) => l.screenshots);
+  return deny('screenshots', null, `Screenshots with feedback are part of ${nameOf(to)} and up. Reports still arrive, without their screenshots.`, to);
 }
 
 /** May someone besides the owner be added to the account's projects (now `members` incl. the owner)? */
 export function canAddMember(e: Entitlements, members: number): GateDecision {
   if (e.teamMembers || members < 1) return allow;
-  return deny('team_members', 1, `Team members are part of Pro. On ${e.planName} only the owner has access.`);
+  const to = upgradeFor(e, (l) => l.teamMembers);
+  return deny('team_members', 1, `Team members are part of ${nameOf(to)} and up. On ${e.planName} only the owner has access.`, to);
 }
 
 /**
@@ -53,7 +63,8 @@ export function canAddMember(e: Entitlements, members: number): GateDecision {
  */
 export function canUseCloudPush(e: Entitlements): GateDecision {
   if (e.cloudPush) return allow;
-  return deny('cloud_push', null, `IAUTI Cloud delivery (APNs, FCM, Expo), automatic reminders and delivery stats are part of Pro. On ${e.planName}, send through your own webhook or OneSignal.`);
+  const to = upgradeFor(e, (l) => l.cloudPush);
+  return deny('cloud_push', null, `IAUTI Cloud delivery (APNs, FCM, Expo), automatic reminders and delivery stats are part of ${nameOf(to)} and up. On ${e.planName}, send through your own webhook or OneSignal.`, to);
 }
 
 /**
@@ -90,7 +101,7 @@ export function installUsage(e: Entitlements, activeInstalls: number) {
 }
 
 /**
- * Feedback attachments under the plan. Pro keeps them. Free keeps the report and drops every
+ * Feedback attachments under the plan. Paid plans keep them. Free keeps the report and drops every
  * attachment (a 403 would make the SDK drop or retry the whole report, and the text is what
  * matters); the API says how many it dropped.
  */

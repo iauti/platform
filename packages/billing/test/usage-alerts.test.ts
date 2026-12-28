@@ -11,7 +11,7 @@ describe('usage alerts', () => {
     expect(usageAlertLevel(0, 10)).toBeNull();
     expect(usageAlertThreshold('free')).toBe(800);
   });
-  it('only Free accounts get them, with the plan name and limit', () => {
+  it('Free, Indie and Pro accounts get them (Studio has no plan above), with the plan name and limit', () => {
     expect(
       usageAlerts([
         { accountId: 'a', plan: 'free', activeInstalls: 812.7 },
@@ -19,10 +19,14 @@ describe('usage alerts', () => {
         { accountId: 'c', plan: 'free', activeInstalls: 10 },
         { accountId: 'd', plan: 'pro', activeInstalls: 30_000 },
         { accountId: 'e', plan: 'gold', activeInstalls: 5000 },
+        { accountId: 'f', plan: 'studio', activeInstalls: 150_000 },
+        { accountId: 'g', plan: 'indie', activeInstalls: 4_000 },
       ]),
     ).toEqual([
       { accountId: 'a', used: 812, limit: 1000, level: 'near', planName: 'Free' },
       { accountId: 'b', used: 1200, limit: 1000, level: 'over', planName: 'Free' },
+      { accountId: 'd', used: 30000, limit: 25000, level: 'over', planName: 'Pro' },
+      { accountId: 'g', used: 4000, limit: 5000, level: 'near', planName: 'Indie' },
     ]);
   });
   it('the runner queries from the threshold, notifies each warning and survives a failing one', async () => {
@@ -32,6 +36,7 @@ describe('usage alerts', () => {
       source: {
         async candidates(plan, min) {
           asked.push([plan, min]);
+          if (plan !== 'free') return [];
           return [
             { accountId: 'a', plan: 'free', activeInstalls: 900 },
             { accountId: 'b', plan: 'free', activeInstalls: 1000 },
@@ -44,7 +49,7 @@ describe('usage alerts', () => {
         return { delivered: 1, skipped: 0, failed: 0 };
       },
     });
-    expect(asked).toEqual([['free', 800]]);
+    expect(asked).toEqual([['free', 800], ['indie', 4000], ['pro', 20000]]);
     expect(seen.map((a) => [a.accountId, a.level])).toEqual([['a', 'near'], ['b', 'over']]);
     expect(result).toEqual({ checked: 2, alerts: 2, delivered: 1, skipped: 0, failed: 1 });
   });

@@ -9,7 +9,7 @@ import { PLANS, planOf, type PlanId } from './plans';
 import type { RpcClient } from './rpc-store';
 
 /** Plans that get the warning: the ones with an upgrade to offer. */
-export const USAGE_ALERT_PLANS: readonly PlanId[] = ['free'];
+export const USAGE_ALERT_PLANS: readonly PlanId[] = ['free', 'indie', 'pro'];
 
 export type UsageAlertLevel = 'near' | 'over';
 

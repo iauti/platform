@@ -10,8 +10,9 @@
 // Deployed with --no-verify-jwt (Stripe sends no JWT); checkout and portal check the user's JWT here.
 // All logic is in packages/billing (createBillingHandler), tested with fakes.
 //
-// Env: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, optional STRIPE_PRICE_PRO_MONTHLY /
-// STRIPE_PRICE_PRO_YEARLY (lookup keys, default pro_monthly_eur / pro_yearly_eur), optional
+// Env: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, optional STRIPE_PRICE_<PLAN>_MONTHLY /
+// STRIPE_PRICE_<PLAN>_YEARLY for INDIE, PRO and STUDIO (lookup keys, default <plan>_monthly_eur /
+// <plan>_yearly_eur), optional
 // STRIPE_PORTAL_CONFIGURATION (`bpc_…`, the customer portal configuration; unset = the Stripe
 // account's default, set it when the account is shared with other products), DASHBOARD_URL,
 // BREVO_API_KEY (welcome, plan-changed, payment-failed and withdrawal mail). Never logs keys,
@@ -33,8 +34,12 @@ const handler = createBillingHandler({
   store: rpcBillingStore(api),
   dashboardUrl: DASHBOARD_URL,
   lookupKeyOverrides: {
+    indie_monthly_eur: env('STRIPE_PRICE_INDIE_MONTHLY') || undefined,
+    indie_yearly_eur: env('STRIPE_PRICE_INDIE_YEARLY') || undefined,
     pro_monthly_eur: env('STRIPE_PRICE_PRO_MONTHLY') || undefined,
     pro_yearly_eur: env('STRIPE_PRICE_PRO_YEARLY') || undefined,
+    studio_monthly_eur: env('STRIPE_PRICE_STUDIO_MONTHLY') || undefined,
+    studio_yearly_eur: env('STRIPE_PRICE_STUDIO_YEARLY') || undefined,
   },
   async authenticate(req) {
     const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');

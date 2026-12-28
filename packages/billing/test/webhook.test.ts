@@ -13,6 +13,32 @@ describe('applyStripeEvent', () => {
     expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'pro', stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', subscriptionStatus: 'active' });
   });
 
+  it('checkout for Indie turns Indie on, from the plan Checkout recorded', async () => {
+    const store = setup();
+    const indie = { ...checkoutCompleted, data: { object: { ...checkoutCompleted.data.object, metadata: { account_id: ACCOUNT, plan: 'indie' } } } };
+    expect(await applyStripeEvent(ev(indie), store)).toMatchObject({ planAfter: 'indie' });
+  });
+
+  it('the plan comes from the price; a Studio extra-installs item in front does not hide it', async () => {
+    const store = setup();
+    const items = { data: [
+      { id: 'si_x', price: { id: 'price_x', lookup_key: 'studio_extra_25k_monthly_eur' }, quantity: 2 },
+      { id: 'si_1', current_period_end: 1_769_078_400, price: { id: 'price_s', lookup_key: 'studio_monthly_eur', unit_amount: 4900, currency: 'eur', recurring: { interval: 'month' } } },
+    ] };
+    const out = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.created', 'active', 1_766_400_100, 'evt_s1', { items })), store);
+    expect(out).toMatchObject({ planAfter: 'studio', contract: { plan: 'studio', amount: 4900, interval: 'month' } });
+    expect(store.accounts.get(ACCOUNT)).toMatchObject({ plan: 'studio', priceLookupKey: 'studio_monthly_eur' });
+  });
+
+  it('moving from Indie to Pro on the same subscription is a plan change, not a new contract', async () => {
+    const store = setup();
+    const item = (key: string) => ({ items: { data: [{ id: 'si_1', current_period_end: 1_769_078_400, price: { id: 'p', lookup_key: key } }] } });
+    await applyStripeEvent(ev(subscriptionEvent('customer.subscription.created', 'active', 1_766_400_100, 'evt_i1', item('indie_monthly_eur'))), store);
+    const up = await applyStripeEvent(ev(subscriptionEvent('customer.subscription.updated', 'active', 1_766_400_200, 'evt_i2', item('pro_monthly_eur'))), store);
+    expect(up).toMatchObject({ planBefore: 'indie', planAfter: 'pro' });
+    expect(up).not.toHaveProperty('contract');
+  });
+
   it('is idempotent: the same event id twice applies once', async () => {
     const store = setup();
     await applyStripeEvent(ev(checkoutCompleted), store);

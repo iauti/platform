@@ -12,6 +12,10 @@ export interface CheckoutRequest {
   email: string | null;
   /** A catalogue lookup key (pro_monthly_eur, …), already resolved to the configured one. */
   lookupKey: string;
+  /** The plan the lookup key sells, recorded on the session and the subscription. */
+  plan: string;
+  /** The plan's name, for Checkout's consent line ("ask for Indie to start now"). */
+  planName: string;
   successUrl: string;
   cancelUrl: string;
   /** The terms page, linked in Checkout's consent line. */
@@ -21,6 +25,8 @@ export interface CheckoutRequest {
 export interface PortalRequest {
   customerId: string;
   returnUrl: string;
+  /** Open the portal on "change plan" for this subscription (moving between paid plans). */
+  updateSubscriptionId?: string;
 }
 
 export interface ProviderEvent {

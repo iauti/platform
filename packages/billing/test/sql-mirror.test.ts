@@ -8,9 +8,10 @@ import { DEFAULT_PLAN, PLANS, PLAN_IDS } from '../src';
  * catalogue is `ops.plan_app_limit` in the newest migration that defines it.
  */
 const dir = fileURLToPath(new URL('../../../server/supabase/migrations/', import.meta.url));
-const latest = readdirSync(dir)
+const all = readdirSync(dir)
   .sort()
-  .map((f) => readFileSync(dir + f, 'utf8'))
+  .map((f) => readFileSync(dir + f, 'utf8'));
+const latest = all
   .filter((sql) => sql.includes('function ops.plan_app_limit'))
   .at(-1)!;
 const body = latest.slice(latest.indexOf('function ops.plan_app_limit')).split('$$')[1]!;
@@ -26,10 +27,18 @@ describe('ops.plan_app_limit mirrors the catalogue', () => {
   it('anything unknown is the default plan’s limit', () => {
     expect(Number(body.match(/else (\d+)/)?.[1])).toBe(PLANS[DEFAULT_PLAN].limits.apps);
   });
-  it('the plan check constraint lists every plan', () => {
-    const check = latest.match(/plan text not null default '(\w+)' check \(plan in \(([^)]+)\)\)/);
-    expect(check?.[1]).toBe(DEFAULT_PLAN);
-    expect(check?.[2]?.split(',').map((s) => s.trim().replace(/'/g, '')).sort()).toEqual([...PLAN_IDS].sort());
+  it('the accounts plan column defaults to the default plan', () => {
+    const created = all.find((sql) => sql.includes('create table ops.accounts'))!;
+    expect(created.match(/plan text not null default '(\w+)'/)?.[1]).toBe(DEFAULT_PLAN);
+  });
+  it.each(['accounts', 'withdrawals'])('the newest ops.%s plan check lists every plan', (table) => {
+    // Either the column's own check (create table) or a later accounts_plan_check constraint.
+    const lists = all.flatMap((sql) => {
+      const own = sql.includes(`create table ops.${table}`) ? sql.slice(sql.indexOf(`create table ops.${table}`)).match(/\bplan text not null default '\w+' check \(plan in \(([^)]+)\)\)/)?.[1] : undefined;
+      const added = [...sql.matchAll(new RegExp(`alter table ops\\.${table} add constraint ${table}_plan_check check \\(plan in \\(([^)]+)\\)\\)`, 'g'))].map((m) => m[1]);
+      return [own, ...added].filter((x): x is string => Boolean(x));
+    });
+    expect(lists.at(-1)?.split(',').map((s) => s.trim().replace(/'/g, '')).sort()).toEqual([...PLAN_IDS].sort());
   });
 });
 
