@@ -1,10 +1,11 @@
-import { TranslationNote, Updated, planPrices } from './parts';
+import { TranslationNote, Updated, foundingLockDate, planPrices } from './parts';
 import { Link } from '@/i18n/navigation';
 import { COMPANY } from '@/lib/legal';
 
 /** German translation of /terms. Keep both in step: same sections, same facts. */
 export async function TermsDe() {
-  const { monthly, yearly } = await planPrices();
+  const { indie, pro, studio, studioExtra } = await planPrices();
+  const lockUntil = await foundingLockDate();
   return (
     <>
       <h1>Allgemeine Geschäftsbedingungen</h1>
@@ -41,23 +42,43 @@ export async function TermsDe() {
           Keine Zahlung.
         </li>
         <li>
-          <b>Pro</b>: {monthly} pro Monat oder {yearly} pro Jahr, inklusive anfallender Umsatzsteuer. Unbegrenzt viele
+          <b>Indie</b>: {indie.monthly} pro Monat oder {indie.yearly} pro Jahr, inklusive anfallender Umsatzsteuer. Drei Apps, 5.000 monatlich
+          aktive Installationen, 90 Tage Verlauf, Screenshots im Feedback sowie Push-Erinnerungen, die wir zustellen (Apple-, Firebase- und
+          Expo-Push), automatische Erinnerungen und Zustellstatistiken. Keine Teammitglieder.
+        </li>
+        <li>
+          <b>Pro</b>: {pro.monthly} pro Monat oder {pro.yearly} pro Jahr, inklusive anfallender Umsatzsteuer. Unbegrenzt viele
           Apps, 25.000 monatlich aktive Installationen, 365 Tage Verlauf, Teammitglieder, Screenshots im Feedback sowie Push-Erinnerungen,
           die wir zustellen (Apple-, Firebase- und Expo-Push), automatische Erinnerungen und Zustellstatistiken. Im Free-Plan laufen
           Erinnerungen über Ihren eigenen Webhook oder OneSignal.
+        </li>
+        <li>
+          <b>Studio</b>: {studio.monthly} pro Monat oder {studio.yearly} pro Jahr, inklusive anfallender Umsatzsteuer. Alles aus Pro, mit
+          100.000 monatlich aktiven Installationen. Darüber kosten je weitere 25.000 monatlich aktive Installationen {studioExtra} pro Monat,
+          inklusive anfallender Umsatzsteuer; wir teilen es Ihnen per E-Mail mit, bevor wir sie Ihrem Abonnement hinzufügen, und Sie können
+          ablehnen und stattdessen die Installationen Ihrer Apps verringern.
         </li>
         <li>
           Installationsgrenzen sind weich: Wir nehmen die Daten Ihrer Apps auch darüber an und informieren Sie per E-Mail, wenn Sie 80 % und
           100 % der Grenze Ihres Plans erreichen. Liegen Sie mehrere Monate deutlich darüber, können wir Sie bitten, in einen größeren Plan zu
           wechseln.
         </li>
+        <li>
+          Gründungspreis: Ein Indie- oder Studio-Abonnement, das bis einschließlich {lockUntil} beginnt, behält seinen Anfangspreis, solange es
+          ohne Unterbrechung läuft, gleich was spätere Preisänderungen vorsehen. Er endet, wenn das Abonnement endet oder in einen anderen
+          Plan wechselt.
+        </li>
       </ul>
 
       <h2>4. Zahlung, Verlängerung und Kündigung</h2>
       <ul>
-        <li>Pro wird über Stripe, unseren Zahlungsdienstleister, im Voraus für jeden Monat oder jedes Jahr bezahlt und verlängert sich automatisch, bis Sie kündigen.</li>
+        <li>Bezahlte Pläne werden über Stripe, unseren Zahlungsdienstleister, im Voraus für jeden Monat oder jedes Jahr bezahlt und verlängern sich automatisch, bis Sie kündigen.</li>
         <li>
-          Sie können jederzeit im Dashboard kündigen (Billing → Manage billing). Pro bleibt bis zum Ende des bezahlten Zeitraums aktiv, danach
+          Sie können jederzeit im Dashboard (Billing) zwischen bezahlten Plänen wechseln. Der neue Plan beginnt sofort; Stripe rechnet den
+          ungenutzten Teil des alten Plans auf den neuen an.
+        </li>
+        <li>
+          Sie können jederzeit im Dashboard kündigen (Billing → Manage billing). Der Plan bleibt bis zum Ende des bezahlten Zeitraums aktiv, danach
           wechselt das Konto zu Free. Bezahlte Zeiträume werden nicht erstattet, außer das Gesetz verlangt es.
         </li>
         <li>Schlägt eine Zahlung fehl, versucht Stripe es einige Tage erneut. Schlägt sie weiter fehl, endet das Abonnement und das Konto wechselt zu Free.</li>
@@ -76,15 +97,15 @@ export async function TermsDe() {
 
       <h2>4a. Rücktrittsrecht für Verbraucher</h2>
       <p>
-        Sind Sie Verbraucher, können Sie binnen 14 Tagen ab dem Tag des Abschlusses ohne Angabe von Gründen von einem Pro-Abonnement
+        Sind Sie Verbraucher, können Sie binnen 14 Tagen ab dem Tag des Abschlusses ohne Angabe von Gründen von einem bezahlten Abonnement
         zurücktreten. Teilen Sie uns das per E-Mail an <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> mit (zum Beispiel: „Ich trete
-        von meinem IAUTI Platform Pro-Abonnement zurück“), mit der E-Mail-Adresse, mit der Sie sich anmelden, oder nutzen Sie die
+        von meinem IAUTI Platform-Abonnement zurück“), mit der E-Mail-Adresse, mit der Sie sich anmelden, oder nutzen Sie die
         Schaltfläche „Withdraw from contract here“ auf der Billing-Seite im Dashboard. Sie können das Muster-Widerrufsformular (Anhang I Teil B des Fern- und
         Auswärtsgeschäfte-Gesetzes, FAGG) verwenden, müssen es aber nicht.
       </p>
       <p>
-        Mit dem Abschluss verlangen Sie, dass Pro sofort beginnt. Treten Sie danach zurück, erstatten wir Ihnen binnen 14 Tagen den bezahlten
-        Betrag abzüglich des Anteils für die Tage, an denen Pro vor Ihrer Mitteilung aktiv war, auf das verwendete Zahlungsmittel. Ihr Konto
+        Mit dem Abschluss verlangen Sie, dass der Plan sofort beginnt. Treten Sie danach zurück, erstatten wir Ihnen binnen 14 Tagen den bezahlten
+        Betrag abzüglich des Anteils für die Tage, an denen der Plan vor Ihrer Mitteilung aktiv war, auf das verwendete Zahlungsmittel. Ihr Konto
         wechselt zu Free.
       </p>
 
@@ -131,7 +152,7 @@ export async function TermsDe() {
       <h2>8. Beendigung</h2>
       <p>
         Sie können die Plattform jederzeit nicht mehr nutzen; um Ihr Konto und seine Daten löschen zu lassen, schreiben Sie an{' '}
-        <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>. Wir können ein Free-Konto mit 30 Tagen Frist beenden und ein Pro-Abonnement
+        <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>. Wir können ein Free-Konto mit 30 Tagen Frist beenden und ein bezahltes Abonnement
         zum Ende eines bezahlten Zeitraums mit 30 Tagen Frist, oder sofort bei einem schweren Verstoß gegen diese Bedingungen.
       </p>
 

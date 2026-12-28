@@ -17,7 +17,7 @@ export const WITHDRAWAL_COPY = {
   contractLabel: 'Contract',
   emailLabel: 'Email for the confirmation',
   emailHint: 'We send the confirmation of your withdrawal here.',
-  effect: 'Pro ends now and your account moves to Free. We refund what you paid, minus the share for the days Pro was on, to the payment method you used, within 14 days.',
+  effect: 'Your paid plan ends now and your account moves to Free. We refund what you paid, minus the share for the days the plan was on, to the payment method you used, within 14 days.',
   confirm: 'Confirm withdrawal',
   back: 'Back to billing',
   received: (at: string, email: string) => `We received your withdrawal on ${at}. The confirmation went to ${email}.`,
@@ -68,7 +68,7 @@ const withdrawnNow = (a: WithdrawalAccount, w: WithdrawalRow | null | undefined)
 
 /**
  * What the billing page shows about withdrawing:
- *   offer    the owner, on Pro, less than 14 days since the subscription started: the button
+ *   offer    the owner, on a paid plan, less than 14 days since the subscription started: the button
  *   received a withdrawal of the last 14 days: when it was received and the refund
  *   null     anything else (members, Free, after 14 days): nothing
  */

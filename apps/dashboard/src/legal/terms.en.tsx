@@ -1,9 +1,10 @@
-import { Updated, planPrices } from './parts';
+import { Updated, foundingLockDate, planPrices } from './parts';
 import { Link } from '@/i18n/navigation';
 import { COMPANY } from '@/lib/legal';
 
 export async function TermsEn() {
-  const { monthly, yearly } = await planPrices();
+  const { indie, pro, studio, studioExtra } = await planPrices();
+  const lockUntil = await foundingLockDate();
   return (
     <>
       <h1>Terms of service</h1>
@@ -37,21 +38,39 @@ export async function TermsEn() {
           <b>Free</b>: one app, 1,000 monthly active installs, 30 days of history, no team members, no screenshots with feedback. No payment.
         </li>
         <li>
-          <b>Pro</b>: {monthly} per month or {yearly} per year, including any VAT that applies. Unlimited apps, 25,000 monthly active installs, 365 days of history, team
+          <b>Indie</b>: {indie.monthly} per month or {indie.yearly} per year, including any VAT that applies. Three apps, 5,000 monthly active
+          installs, 90 days of history, screenshots with feedback, and push reminders delivered by us (Apple, Firebase and Expo push),
+          automatic reminders and delivery stats. No team members.
+        </li>
+        <li>
+          <b>Pro</b>: {pro.monthly} per month or {pro.yearly} per year, including any VAT that applies. Unlimited apps, 25,000 monthly active installs, 365 days of history, team
           members, screenshots with feedback, and push reminders delivered by us (Apple, Firebase and Expo push), automatic reminders and
           delivery stats. On Free, reminders go through your own webhook or OneSignal.
+        </li>
+        <li>
+          <b>Studio</b>: {studio.monthly} per month or {studio.yearly} per year, including any VAT that applies. Everything in Pro, with 100,000
+          monthly active installs. Above that, each further 25,000 monthly active installs cost {studioExtra} per month, including any VAT that
+          applies; we tell you by email before we add them to your subscription, and you can decline and reduce your apps&apos; installs instead.
         </li>
         <li>
           Install limits are soft: we keep accepting your apps&apos; data above them and tell you by email when you reach 80% and 100% of your
           plan&apos;s limit. If you stay well above the limit for several months, we may ask you to move to a larger plan.
         </li>
+        <li>
+          Founding price: a subscription to Indie or Studio started on or before {lockUntil} keeps the price it started with for as long as it
+          runs without a break, whatever later price changes say. It ends if the subscription ends or moves to another plan.
+        </li>
       </ul>
 
       <h2>4. Payment, renewal and cancellation</h2>
       <ul>
-        <li>Pro is paid in advance through Stripe, our payment provider, for each month or year, and renews automatically until you cancel.</li>
+        <li>Paid plans are paid in advance through Stripe, our payment provider, for each month or year, and renew automatically until you cancel.</li>
         <li>
-          You can cancel at any time in the dashboard (Billing → Manage billing). Pro stays on until the end of the period you paid for, then the
+          You can move between paid plans at any time in the dashboard (Billing). The new plan starts at once; Stripe credits the unused part of
+          the old plan against the new one.
+        </li>
+        <li>
+          You can cancel at any time in the dashboard (Billing → Manage billing). The plan stays on until the end of the period you paid for, then the
           account moves to Free. Paid periods are not refunded, unless the law requires it.
         </li>
         <li>If a payment fails, Stripe retries for some days. If it keeps failing, the subscription ends and the account moves to Free.</li>
@@ -69,15 +88,15 @@ export async function TermsEn() {
 
       <h2>4a. Right of withdrawal for consumers</h2>
       <p>
-        If you are a consumer, you can withdraw from a Pro subscription within 14 days of the day you subscribe, without giving a reason. Tell
-        us by email to <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> (for example: &quot;I withdraw from my IAUTI Platform Pro
+        If you are a consumer, you can withdraw from a paid subscription within 14 days of the day you subscribe, without giving a reason. Tell
+        us by email to <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> (for example: &quot;I withdraw from my IAUTI Platform
         subscription&quot;), with the email address you sign in with, or use the &quot;Withdraw from contract here&quot; button on the
         billing page in the dashboard. You may use the model withdrawal form (Annex I B of the
         Austrian Distance and Off-Premises Contracts Act, FAGG), but you do not have to.
       </p>
       <p>
-        When you subscribe you ask us to start Pro right away. If you then withdraw, we refund what you paid within 14 days, minus the share for
-        the days Pro was on before you told us, to the payment method you used. Your account moves to Free.
+        When you subscribe you ask us to start the plan right away. If you then withdraw, we refund what you paid within 14 days, minus the share for
+        the days the plan was on before you told us, to the payment method you used. Your account moves to Free.
       </p>
 
       <h2>5. Your data and your users&apos; data</h2>
@@ -119,7 +138,7 @@ export async function TermsEn() {
       <h2>8. Ending the agreement</h2>
       <p>
         You can stop using the platform at any time; to have your account and its data deleted, write to{' '}
-        <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>. We can end a Free account with 30 days&apos; notice, and a Pro subscription at the
+        <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>. We can end a Free account with 30 days&apos; notice, and a paid subscription at the
         end of a paid period with 30 days&apos; notice, or at once for a serious breach of these terms.
       </p>
 
