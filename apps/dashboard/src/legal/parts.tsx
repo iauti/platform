@@ -32,7 +32,7 @@ export async function planPrices() {
   const format = await getFormatter();
   const eur = (amount: number) => format.number(amount, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
   const plan = (p: { month: number; year: number }) => ({ monthly: eur(p.month), yearly: eur(p.year) });
-  return { free: eur(0), indie: plan(PRICES.indie), pro: plan(PRICES.pro), studio: plan(PRICES.studio), studioExtra: eur(PRICES.studioExtra) };
+  return { free: eur(0), indie: plan(PRICES.indie), pro: plan(PRICES.pro), studio: plan(PRICES.studio) };
 }
 
 /** The founding price lock's last day, as a date in the page's language. */
