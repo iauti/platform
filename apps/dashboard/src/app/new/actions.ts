@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { canCreateApp } from '@iauti/platform-billing';
 import { myAccount } from '@/lib/account';
 import { appLimitMessage } from '@/lib/billing';
+import { funnel } from '@/lib/observability';
 import { supabaseServer } from '@/lib/supabase/server';
 import type { Json } from '@/lib/database.types';
 import { findApps as searchStores, lookupPlay, type FindResult, type StoreApp } from '@/lib/stores';
@@ -73,6 +74,7 @@ export async function createApp(input: NewAppInput): Promise<CreateResult> {
       ? { ok: false, error: `The slug “${clean.slug}” is taken.`, errors: { slug: 'Taken: pick another.' } }
       : { ok: false, error: error?.message ?? 'Could not create the project.' };
   }
+  funnel('app_created', { platforms: [clean.ios.enabled ? 'ios' : '', clean.android.enabled ? 'android' : ''].filter(Boolean).join(',') || 'none' });
   revalidatePath('/', 'layout');
   return { ok: true, slug: data.slug, name: data.name, publicKey: data.public_key };
 }

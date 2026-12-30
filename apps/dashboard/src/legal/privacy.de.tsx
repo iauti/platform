@@ -43,8 +43,18 @@ export async function PrivacyDe() {
           Dienst (Art. 6 Abs. 1 lit. f DSGVO).
         </li>
         <li>
-          <b>Cookies</b>: nur das Anmelde-Cookie der Sitzung, das das Dashboard zum Funktionieren braucht. Keine Tracking- oder Werbe-Cookies,
-          keine Analyse im Dashboard.
+          <b>Cookies</b>: nur das Anmelde-Cookie der Sitzung, das das Dashboard zum Funktionieren braucht. Keine Tracking- oder Werbe-Cookies.
+        </li>
+        <li>
+          <b>Seitenstatistik</b>: Vercel Web Analytics zählt Seitenaufrufe (Seite, Referrer, Kampagnen-Tags wie utm_source, Land, Browser und
+          Gerätetyp) ohne Cookies und ohne Profil über Sie; Besucher werden nur für einen Tag über einen Hash unterschieden, der nicht gespeichert
+          wird. Grundlage: unser berechtigtes Interesse zu wissen, welche Seiten und Kanäle genutzt werden (Art. 6 Abs. 1 lit. f DSGVO).
+        </li>
+        <li>
+          <b>Fehler- und Leistungsüberwachung</b>: Wenn das Dashboard oder unsere Serverfunktionen fehlschlagen oder langsam sind, erhält Sentry
+          den Fehler, die Seite oder Route, Zeiten und Browserangaben, ohne Ihre IP-Adresse, Cookies, E-Mail oder Nutzer-ID. Außerdem zählen
+          wir anonyme Schritte (eine App wurde angelegt, eine Regel veröffentlicht, ein Checkout gestartet). Aufbewahrung bis zu 90 Tage.
+          Grundlage: unser berechtigtes Interesse an einem funktionierenden, sicheren Dienst (Art. 6 Abs. 1 lit. f DSGVO).
         </li>
       </ul>
 
@@ -79,7 +89,10 @@ export async function PrivacyDe() {
           <b>Supabase</b> (Datenbank, Anmeldung, Dateispeicher, Serverfunktionen), in der EU: Frankfurt, Deutschland.
         </li>
         <li>
-          <b>Vercel</b> (Hosting des Dashboards), ausgeliefert aus Frankfurt, Deutschland (fra1).
+          <b>Vercel</b> (Hosting des Dashboards und seiner Seitenstatistik), ausgeliefert aus Frankfurt, Deutschland (fra1).
+        </li>
+        <li>
+          <b>Sentry</b> (Fehler- und Leistungsüberwachung von Dashboard und Serverfunktionen), in der EU: Frankfurt, Deutschland.
         </li>
         <li>
           <b>Stripe</b> (Zahlungen, Rechnungen, das Kundenportal). Für manche Zahlungsdaten ist Stripe selbst Verantwortlicher nach eigener

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale } from 'next-intl/server';
+import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -19,6 +20,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <NextIntlClientProvider locale={locale} messages={{}}>
           {children}
         </NextIntlClientProvider>
+        {/* Cookieless page-view counts (privacy §1); only reports on Vercel deployments. */}
+        <Analytics />
       </body>
     </html>
   );

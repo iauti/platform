@@ -22,7 +22,7 @@ export const COMPANY = {
 } as const;
 
 /** When the legal pages last changed; each page formats it in its language. */
-export const LEGAL_UPDATED = new Date('2026-12-28T12:00:00Z');
+export const LEGAL_UPDATED = new Date('2026-12-30T12:00:00Z');
 
 /** The legal pages, in footer order; labels come from the `Legal.links` messages. */
 export const LEGAL_PAGES = [

@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { supabaseServer } from '@/lib/supabase/server';
 import type { Json } from '@/lib/database.types';
+import { funnel } from '@/lib/observability';
 
 export type PublishResult =
   | { ok: true; revision: number }
@@ -40,6 +41,7 @@ export async function publishManifest(input: { project: string; slug: string; te
     }
     return { ok: false, error: error.message };
   }
+  funnel('rule_published', { revision: Number(data) || 0 });
   revalidatePath(`/p/${input.slug}`, 'layout');
   return { ok: true, revision: data };
 }

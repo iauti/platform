@@ -16,13 +16,17 @@
 // 503), JOBS_CRON_SECRET (shared with the jobs function). Never logs tokens, credentials or text.
 import { createPushHandler, rpcPushStore, secretsKey, type RpcClient } from '../_shared/push/index.ts';
 import { env, serviceClient } from '../_shared/server.ts';
+import { reportEvent } from '../_shared/observe.ts';
 
 const supabase = serviceClient();
 const api = supabase.schema('ops_api') as unknown as RpcClient;
 
 const log = {
   info: (event: string, fields?: Record<string, unknown>) => console.log(event, JSON.stringify(fields ?? {})),
-  error: (event: string, fields?: Record<string, unknown>) => console.error(event, JSON.stringify(fields ?? {})),
+  error: (event: string, fields?: Record<string, unknown>) => {
+    console.error(event, JSON.stringify(fields ?? {}));
+    reportEvent('push', event);
+  },
 };
 
 let key: CryptoKey | null = null;

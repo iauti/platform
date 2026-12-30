@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { callBilling } from '@/lib/billing';
 import { callWithdraw } from '@/lib/withdrawal';
 import { supabaseEnv } from '@/lib/supabase/env';
+import { funnel } from '@/lib/observability';
 import { supabaseServer } from '@/lib/supabase/server';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,62}$/;
@@ -17,6 +18,7 @@ async function go(route: 'checkout' | 'portal', form: FormData, extra: Record<st
   if (!data.session) redirect(`/login?next=${encodeURIComponent(back)}`);
   const { url: supabaseUrl, key } = supabaseEnv();
   const result = await callBilling(route, { ...extra, returnPath: back }, { supabaseUrl, anonKey: key, accessToken: data.session.access_token });
+  if (result.ok && route === 'checkout') funnel('checkout_started', { plan: String(extra.plan ?? ''), interval: String(extra.interval ?? '') });
   redirect(result.ok ? result.url : `${back}?error=${encodeURIComponent(result.error)}`);
 }
 
@@ -45,5 +47,6 @@ export async function withdraw(form: FormData) {
     { name: String(form.get('name') ?? '').slice(0, 300), email: String(form.get('email') ?? '').slice(0, 400) },
     { supabaseUrl, anonKey: key, accessToken: data.session.access_token },
   );
+  if (result.ok) funnel('withdrawal_confirmed');
   redirect(result.ok ? `${back}?withdrawn=1` : `${back}/withdraw?error=${encodeURIComponent(result.error)}`);
 }

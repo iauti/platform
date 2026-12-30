@@ -15,6 +15,7 @@ import { createMailer, brevoTransport } from '../_shared/mail/index.ts';
 import { rpcMailLedger } from '../_shared/notifications/index.ts';
 import { createTeamHandler, rpcTeamStore, type RpcClient } from '../_shared/team/index.ts';
 import { DASHBOARD_URL, env, serviceClient } from '../_shared/server.ts';
+import { reportEvent } from '../_shared/observe.ts';
 
 const supabase = serviceClient();
 const api = supabase.schema('ops_api') as unknown as RpcClient;
@@ -34,7 +35,10 @@ const handler = createTeamHandler({
   },
   log: {
     info: (event, fields) => console.log(event, JSON.stringify(fields ?? {})),
-    error: (event, fields) => console.error(event, JSON.stringify(fields ?? {})),
+    error: (event, fields) => {
+      console.error(event, JSON.stringify(fields ?? {}));
+      reportEvent('team', event);
+    },
   },
 });
 

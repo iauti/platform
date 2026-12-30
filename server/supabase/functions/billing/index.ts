@@ -20,6 +20,7 @@
 import { createBillingHandler, planOf, rpcBillingStore, stripeProvider, type RpcClient } from '../_shared/billing/index.ts';
 import { billingEvents } from '../_shared/notifications/index.ts';
 import { DASHBOARD_URL, env, notifierFor, serviceClient, waitUntil, withdrawalMailsFor } from '../_shared/server.ts';
+import { reportEvent } from '../_shared/observe.ts';
 
 const supabase = serviceClient();
 const api = supabase.schema('ops_api') as unknown as RpcClient;
@@ -57,7 +58,10 @@ const handler = createBillingHandler({
   waitUntil,
   log: {
     info: (event, fields) => console.log(event, JSON.stringify(fields ?? {})),
-    error: (event, fields) => console.error(event, JSON.stringify(fields ?? {})),
+    error: (event, fields) => {
+      console.error(event, JSON.stringify(fields ?? {}));
+      reportEvent('billing', event);
+    },
   },
 });
 

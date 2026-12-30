@@ -36,8 +36,18 @@ export async function PrivacyEn() {
           and keep it for a few days. Basis: our legitimate interest in a secure service (Art. 6(1)(f) GDPR).
         </li>
         <li>
-          <b>Cookies</b>: only the sign-in session cookie, which the dashboard needs to work. No tracking or advertising cookies, no analytics in
-          the dashboard.
+          <b>Cookies</b>: only the sign-in session cookie, which the dashboard needs to work. No tracking or advertising cookies.
+        </li>
+        <li>
+          <b>Page statistics</b>: Vercel Web Analytics counts page views (page, referrer, campaign tags such as utm_source, country, browser
+          and device type) without cookies and without a profile of you; visitors are told apart for one day only by a hash that is not kept.
+          Basis: our legitimate interest in knowing which pages and channels are used (Art. 6(1)(f) GDPR).
+        </li>
+        <li>
+          <b>Error and performance monitoring</b>: when the dashboard or our server functions fail or are slow, Sentry receives the error, the
+          page or route, timings and browser details, without your IP address, cookies, email or user id. We also count anonymous steps (an
+          app was created, a rule was published, a checkout was started). Kept for up to 90 days. Basis: our legitimate interest in a working,
+          secure service (Art. 6(1)(f) GDPR).
         </li>
       </ul>
 
@@ -71,7 +81,10 @@ export async function PrivacyEn() {
           <b>Supabase</b> (database, sign-in, file storage, server functions), in the EU: Frankfurt, Germany.
         </li>
         <li>
-          <b>Vercel</b> (hosting of the dashboard), served from Frankfurt, Germany (fra1).
+          <b>Vercel</b> (hosting of the dashboard and its page statistics), served from Frankfurt, Germany (fra1).
+        </li>
+        <li>
+          <b>Sentry</b> (error and performance monitoring of the dashboard and server functions), in the EU: Frankfurt, Germany.
         </li>
         <li>
           <b>Stripe</b> (payments, invoices, the customer portal). Stripe is a controller for some payment data under its own privacy policy.
