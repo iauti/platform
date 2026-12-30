@@ -101,6 +101,12 @@ describe('platform-api rate limits', () => {
     expect(clientIp(new Headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }))).toBe('203.0.113.7');
     expect(clientIp(new Headers({ 'cf-connecting-ip': '198.51.100.2', 'x-forwarded-for': '10.0.0.1' }))).toBe('198.51.100.2');
     expect(clientIp(new Headers())).toBeNull();
+    // Behind the api.iautilabs.com proxy: the forwarded IP counts only with the right secret.
+    const proxied = { 'cf-connecting-ip': '76.76.21.1', 'x-iauti-client-ip': '203.0.113.9', 'x-iauti-proxy-secret': 's3cret' };
+    expect(clientIp(new Headers(proxied), 's3cret')).toBe('203.0.113.9');
+    expect(clientIp(new Headers({ ...proxied, 'x-iauti-proxy-secret': 'guess' }), 's3cret')).toBe('76.76.21.1');
+    expect(clientIp(new Headers(proxied), null)).toBe('76.76.21.1');
+    expect(clientIp(new Headers({ 'cf-connecting-ip': '76.76.21.1', 'x-iauti-proxy-secret': 's3cret' }), 's3cret')).toBe('76.76.21.1');
     const tag = await hashIp('203.0.113.7', 'salt');
     expect(tag).toMatch(/^[0-9a-f]{24}$/);
     expect(tag).not.toContain('203');

@@ -1,0 +1,69 @@
+# Deploys the api.iautilabs.com proxy (apps/api-proxy) to Vercel, only when run by hand:
+# Actions → Deploy API proxy → Run workflow, or `gh workflow run deploy-api-proxy.yml`.
+# The project holds API_UPSTREAM and API_PROXY_SECRET (the same value as the Supabase secret).
+#
+# Needs one repository secret, VERCEL_TOKEN (a Vercel token with access to the team).
+# The team and project ids below are not secret.
+name: Deploy API proxy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [production, preview]
+        default: production
+
+concurrency:
+  group: deploy-api-proxy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      VERCEL_ORG_ID: team_eniWX9yFy3di8ajWFRL0rVP3
+      VERCEL_PROJECT_ID: prj_i9TPgdfMBwdxy516skz9Iooc4NF6
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          # Nothing is installed here (Vercel builds remotely), so no pnpm cache.
+          package-manager-cache: false
+
+      - name: Check the token is set
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Add the VERCEL_TOKEN repository secret first (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      # Vercel builds from the uploaded source with the project's settings (root directory
+      # apps/api-proxy), exactly like a deploy from a laptop.
+      - name: Deploy
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          flag=""
+          if [ "${{ inputs.environment }}" = "production" ]; then flag="--prod"; fi
+          url=$(npx --yes vercel@latest deploy $flag --yes --archive=tgz --token "$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      # Deployment URLs sit behind Vercel's sign-in; the production domain is public.
+      - name: Check production answers
+        if: inputs.environment == 'production'
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" https://platform.iautilabs.com/login)
+          echo "GET https://platform.iautilabs.com/login → $code"
+          [ "$code" = "200" ]

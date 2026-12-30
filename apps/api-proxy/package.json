@@ -1,0 +1,18 @@
+{
+  "name": "@iauti/platform-api-proxy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "api.iautilabs.com: forwards the app API to the Supabase function, so the SDKs never name the backend.",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@vercel/functions": "4.0.9"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

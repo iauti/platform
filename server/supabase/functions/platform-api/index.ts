@@ -13,8 +13,8 @@
 // answer 429 with `retry-after` when one is full.
 //
 // Plans (packages/billing): on Free a report is stored without its screenshots (201 with
-// `attachmentsDropped: n`); on Pro they are stored. Over the monthly-install limit nothing is
-// refused (a soft limit the dashboard shows).
+// `attachmentsDropped: n`); on paid plans they are stored. Over the monthly-install limit nothing
+// is refused; once the install cap applies (7 days over, or above 120%), screenshots are dropped.
 // Notifications (packages/notifications): a new report and a user's reply notify the project's
 // members after the write succeeded, in the background (EdgeRuntime.waitUntil); a mail failure
 // never changes the response.
@@ -25,6 +25,7 @@
 import { entitlements, feedbackAttachments, type RpcClient } from '../_shared/billing/index.ts';
 import { dispatch } from '../_shared/notifications/index.ts';
 import { notifierFor, serviceClient, waitUntil } from '../_shared/server.ts';
+import { reportError } from '../_shared/observe.ts';
 import { manifestHeaders, notModified } from './manifest-cache.ts';
 import {
   LimitError,
@@ -55,6 +56,8 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+/** Shared with apps/api-proxy, which forwards the caller's IP under api.iautilabs.com. */
+const PROXY_SECRET = Deno.env.get('API_PROXY_SECRET') ?? null;
 const IP_SALT = Deno.env.get('RATE_LIMIT_SALT') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -101,7 +104,7 @@ function fromDb(err: unknown): never {
  * must not take feedback down with it.
  */
 async function rateLimit(req: Request, route: Route, key: string, who: { install?: string | null; token?: string | null }) {
-  const ip = clientIp(req.headers);
+  const ip = clientIp(req.headers, PROXY_SECRET);
   const checks = checksFor(route, key, { ...who, ip: ip ? await hashIp(ip, IP_SALT) : null });
   const { data, error } = await api.rpc('rate_limit', { p_key: key, p_checks: checks });
   if (error) {
@@ -245,6 +248,7 @@ Deno.serve(async (req) => {
     if (err instanceof HttpError) return json(err.status, { error: err.message }, err.headers);
     if (err instanceof LimitError) return fail(err.status, err.message);
     console.error('platform-api', (err as { code?: string }).code ?? (err as Error).name);
+    await reportError('platform-api', err, { route: new URL(req.url).pathname.replace(/\/[^/]{20,}(?=\/|$)/g, '/:id') });
     return fail(500, 'internal error');
   }
 });

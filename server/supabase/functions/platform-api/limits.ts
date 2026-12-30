@@ -55,12 +55,31 @@ export function checksFor(route: Route, key: string, who: { install?: string | n
   return out;
 }
 
-/** The caller's IP as the Supabase gateway passes it on, or null. */
-export function clientIp(headers: Headers): string | null {
+/** Headers the api.iautilabs.com proxy (apps/api-proxy) sets: the caller's IP and the shared secret. */
+export const PROXY_IP_HEADER = 'x-iauti-client-ip';
+export const PROXY_SECRET_HEADER = 'x-iauti-proxy-secret';
+
+/**
+ * The caller's IP, or null. Behind our proxy the gateway sees the proxy's address, so the IP the
+ * proxy forwards is used, but only with the right secret: a direct caller cannot pick its own IP.
+ */
+export function clientIp(headers: Headers, proxySecret?: string | null): string | null {
+  if (proxySecret && equal(headers.get(PROXY_SECRET_HEADER) ?? '', proxySecret)) {
+    const viaProxy = headers.get(PROXY_IP_HEADER)?.trim();
+    if (viaProxy) return viaProxy.slice(0, 64);
+  }
   const direct = headers.get('cf-connecting-ip') ?? headers.get('x-real-ip');
   const forwarded = headers.get('x-forwarded-for')?.split(',')[0];
   const ip = (direct ?? forwarded ?? '').trim();
   return ip ? ip.slice(0, 64) : null;
+}
+
+/** Compares without stopping at the first different character. */
+function equal(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
 }
 
 /** A short, one-way tag for an IP, so rate-limit rows never hold the address itself. */
