@@ -236,12 +236,12 @@ public struct PlatformFeedbackForm: View {
     }
   }
 
-  static func isSent(_ result: SubmitResult) -> Bool {
+  nonisolated static func isSent(_ result: SubmitResult) -> Bool {
     if case .sent = result { return true }
     return false
   }
 
-  static func appLine(_ app: FeedbackReport.App) -> String {
+  nonisolated static func appLine(_ app: FeedbackReport.App) -> String {
     var line = "\(app.id) \(app.version)"
     if let build = app.build { line += " (\(build))" }
     line += ", \(app.platform)"
