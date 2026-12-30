@@ -11,7 +11,7 @@ Validate it against [`spec/manifest.schema.json`](../spec/manifest.schema.json) 
 | Supabase | `supabase(client)` | Row in `platform.manifests`; edit in the Table editor. |
 | Firebase | `firebaseRemoteConfig(remoteConfig())` | One string parameter `platform_manifest` holding the JSON. |
 | Inside the app | `bundledConfig(json)` | Offline default; add a remote source after it to override. |
-| IAUTI Platform cloud | (coming) | Dashboard with a rule editor, simulator, publish and rollback. |
+| IAUTI Platform cloud | `platformCloud({ key })` | Dashboard with a rule editor, simulator, publish and rollback. |
 
 ## Rollout and rollback
 

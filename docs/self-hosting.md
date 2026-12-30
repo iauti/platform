@@ -28,8 +28,12 @@ touching its tables:
   `submit_report`, `thread`, `thread_reply`). Executable by `service_role` only.
 - **Plans**: `ops.accounts` (one billing account per owner, Free by default) and the limits in
   [architecture](architecture.md#what-is-enforced-where). Running your own instance without billing:
-  `alter table ops.accounts alter column plan set default 'pro'; update ops.accounts set plan = 'pro';`
-  and skip deploying `billing`.
+  `alter table ops.accounts alter column plan set default 'studio'; update ops.accounts set plan = 'studio';`
+  and skip deploying `billing`. The install cap still applies to that plan: above 100,000 monthly
+  active installs per account (after a 7-day grace, or at once above 120%) feedback screenshots
+  and cloud push pause, while check-ins, update rules and feedback text keep working. For more,
+  raise the numbers in `ops.plan_install_limit` (and `PLANS` in `packages/billing`, which the
+  dashboard shows).
 - Storage bucket **`appops-attachments`** (private): screenshots under `<project id>/<report id>/`.
   The name predates the rename to IAUTI Platform; buckets cannot be renamed, so it stays.
 

@@ -27,7 +27,7 @@ import Foundation
 /// check-ins and reports, nothing else.
 public final class PlatformCloud: ConfigSource, FeedbackSink, PresenceSink, PlatformPlugin, @unchecked Sendable {
   /// The hosted IAUTI Platform Cloud API. Self-hosters pass their own `host`.
-  public static let defaultHost = URL(string: "https://vrikczqbetcgztgczzlt.supabase.co/functions/v1/platform-api")!
+  public static let defaultHost = URL(string: "https://api.iautilabs.com/functions/v1/platform-api")!
 
   public let name = "platform-cloud"
   public let acceptsAttachments = true

@@ -6,12 +6,15 @@
  */
 import { Linking } from 'react-native';
 import { openUpdateFromNotification } from '@iauti/platform';
+import { deviceStoreLinks } from './platform';
 
 /**
- * Opens the store for an update reminder the user tapped. `fallbackUrl` (your store page) is used
- * when the payload has no store link. Returns false when the notification is not an update
- * reminder, so your own handler can take it.
+ * Opens the store for an update reminder the user tapped. Without a store link in the payload it
+ * opens `fallbackUrl`, else this app's own store page: the Play page from the package name, the
+ * App Store page from `ios.appStoreUrl` in app.json. Returns false when the notification is not an
+ * update reminder, so your own handler can take it.
  */
 export function openStoreFromNotification(payload: unknown, fallbackUrl?: string): Promise<boolean> {
-  return openUpdateFromNotification(payload, (url) => Linking.openURL(url), fallbackUrl);
+  return openUpdateFromNotification(payload, (url) => Linking.openURL(url), fallbackUrl ?? deviceStoreLinks());
 }
+

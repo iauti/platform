@@ -1,5 +1,6 @@
-# TypeScript packages: typecheck, tests, and the packed npm tarballs (pack:check) on every PR and
-# on main, so a manifest that would publish broken never reaches the release workflow.
+# On every PR and on main: the TypeScript packages (typecheck, tests, and the packed npm tarballs
+# with pack:check, so a manifest that would publish broken never reaches the release workflow),
+# the Swift package and the Kotlin SDK.
 name: Check
 on:
   push:
@@ -25,3 +26,27 @@ jobs:
       - run: pnpm build
       - run: pnpm check
       - run: pnpm pack:check
+
+  # The native SDKs: the same conformance fixtures as js-core, so a spec change that only the
+  # TypeScript side follows fails here.
+  swift:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test
+
+  kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: sdks/android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - run: ./gradlew test --no-daemon

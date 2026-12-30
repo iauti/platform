@@ -7,6 +7,7 @@ import {
   AttachmentFactory,
   definePlugin,
   memoryStorage,
+  storeLinksFor,
   type AppInfo,
   type Attachment,
   type KeyValueStorage,
@@ -100,6 +101,16 @@ function loadMmkv(): unknown {
     return undefined;
   }
 }
+/** The native module names @react-native-async-storage/async-storage registers (v1 / v2 / v3). */
+const ASYNC_STORAGE_NATIVE = ['RNCAsyncStorage', 'RNC_AsyncSQLiteDBStorage', 'PlatformLocalStorage', 'RNAsyncStorage'];
+function loadAsyncStorage(): unknown {
+  if (!ASYNC_STORAGE_NATIVE.some(nativeLinked)) return undefined;
+  try {
+    return require('@react-native-async-storage/async-storage');
+  } catch {
+    return undefined;
+  }
+}
 function loadStoreReview(): unknown {
   if (!expoLinked('ExpoStoreReview')) return undefined;
   try {
@@ -138,7 +149,8 @@ export interface ExpoApplicationModule {
 export interface ExpoConstantsModule {
   expoConfig?: {
     version?: string;
-    ios?: { version?: string; buildNumber?: string; bundleIdentifier?: string };
+    /** `appStoreUrl` (app.json `ios.appStoreUrl`) gives the App Store id for the Update fallback link. */
+    ios?: { version?: string; buildNumber?: string; bundleIdentifier?: string; appStoreUrl?: string };
     android?: { version?: string; versionCode?: number; package?: string };
   } | null;
 }
@@ -174,10 +186,31 @@ export interface ReactNativeModules {
   sensors?: ExpoSensorsModule | null;
   /** System screenshots for the `screenshot` feedback trigger (expo-screen-capture). */
   screenCapture?: ExpoScreenCaptureModule | null;
+  /** react-native-mmkv (`import * as MMKV from 'react-native-mmkv'`), the default storage. */
+  mmkv?: MmkvModule | null;
+  /** @react-native-async-storage/async-storage, the storage when MMKV is not there (Expo Go). */
+  asyncStorage?: AsyncStorageModule | { default: AsyncStorageModule } | null;
+}
+
+type MmkvInstance = Parameters<typeof mmkvStorage>[0];
+export interface MmkvModule {
+  /** react-native-mmkv 4. */
+  createMMKV?: (o: { id: string }) => MmkvInstance;
+  /** react-native-mmkv 3. */
+  MMKV?: new (o: { id: string }) => MmkvInstance;
+}
+export interface AsyncStorageModule {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+  removeItem(key: string): Promise<void>;
 }
 
 export interface ReactNativePlatformOptions {
-  /** Where IAUTI Platform keeps its state. Default: MMKV when installed, else memory (lost on restart). */
+  /**
+   * Where IAUTI Platform keeps its state (cached manifest, install id, dismissals). Default:
+   * react-native-mmkv when linked, else @react-native-async-storage/async-storage (Expo Go ships
+   * it), else memory, which loses everything on restart (warned once, release builds too).
+   */
   storage?: KeyValueStorage;
   /**
    * Override what the native modules report, e.g. `{ version: '1.4.2', build: 41 }` in an app
@@ -213,21 +246,28 @@ export function asyncStorage(storage: {
   return { get: (k) => storage.getItem(k), set: (k, v) => storage.setItem(k, v), remove: (k) => storage.removeItem(k) };
 }
 
-function defaultStorage(): KeyValueStorage {
-  const mmkv = loadMmkv() as
-    | {
-        createMMKV?: (o: { id: string }) => Parameters<typeof mmkvStorage>[0];
-        MMKV?: new (o: { id: string }) => Parameters<typeof mmkvStorage>[0];
-      }
-    | undefined;
+let warnedMemory = false;
+
+/** MMKV, else AsyncStorage, else memory (with one console.warn, in release builds too). */
+function defaultStorage(modules: ReactNativeModules = {}): KeyValueStorage {
+  const mmkv = unwrap<MmkvModule>(pick(modules.mmkv, loadMmkv), 'createMMKV');
   try {
     if (mmkv?.createMMKV) return mmkvStorage(mmkv.createMMKV({ id: 'iauti-platform' }));
     if (mmkv?.MMKV) return mmkvStorage(new mmkv.MMKV({ id: 'iauti-platform' }));
   } catch {
     /* MMKV not linked in this binary (Expo Go): fall through */
   }
-  if (typeof __DEV__ !== 'undefined' && __DEV__)
-    console.warn('[platform] No storage passed and react-native-mmkv is unavailable: state is kept in memory only.');
+  const async = unwrap<AsyncStorageModule>(pick(modules.asyncStorage, loadAsyncStorage), 'getItem');
+  if (async && typeof async.getItem === 'function') return asyncStorage(async);
+  if (!warnedMemory) {
+    warnedMemory = true;
+    // Not only in __DEV__: a release build without storage gets a new install id and no cached
+    // manifest on every launch (rollout buckets move, monthly active installs count it again).
+    console.warn(
+      '[platform] No storage passed and neither react-native-mmkv nor @react-native-async-storage/async-storage is available: ' +
+        'state is kept in memory only and lost on every launch. Install react-native-mmkv (or AsyncStorage in Expo Go).',
+    );
+  }
   return memoryStorage();
 }
 
@@ -268,6 +308,7 @@ function deviceInfo(modules: ReactNativeModules = {}): Omit<AppInfo, 'app'> {
   const build = buildText !== undefined && /^\d+$/.test(buildText) ? Number(buildText) : undefined;
   const bundleId = text(application?.applicationId) ?? text(ios ? config?.ios?.bundleIdentifier : config?.android?.package);
   const os = osVersion();
+  const appStoreId = ios ? /\/id(\d+)/.exec(config?.ios?.appStoreUrl ?? '')?.[1] : undefined;
   return {
     platform: Platform.OS,
     version:
@@ -280,7 +321,17 @@ function deviceInfo(modules: ReactNativeModules = {}): Omit<AppInfo, 'app'> {
     locale,
     ...(region ? { region: region.toUpperCase() } : {}),
     ...(bundleId ? { bundleId } : {}),
+    ...(appStoreId ? { appStoreId } : {}),
   };
+}
+
+/** This app's own store links, best first (empty when the app info cannot address the page). */
+export function deviceStoreLinks(modules?: ReactNativeModules): string[] {
+  try {
+    return storeLinksFor(deviceInfo(modules));
+  } catch {
+    return [];
+  }
 }
 
 const INSTALL_SOURCE_TIMEOUT_MS = 1000;
@@ -388,8 +439,8 @@ function screenshotListener(modules: ReactNativeModules) {
  * system screenshots (expo-screen-capture, for the `screenshot` feedback trigger).
  */
 export function reactNativePlatform(options: ReactNativePlatformOptions = {}): Plugin {
-  const storage = options.storage ?? defaultStorage();
   const modules = options.modules ?? {};
+  const storage = options.storage ?? defaultStorage(modules);
   const source = installSource(modules);
   return definePlugin({
     name: 'react-native',

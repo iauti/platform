@@ -17,6 +17,11 @@ export interface AppInfo {
   installSource?: string;
   /** iOS bundle id / Android package name, for store lookups. */
   bundleId?: string;
+  /**
+   * The App Store's numeric app id (`6836793095` in `apps.apple.com/app/id6836793095`). Lets
+   * Update open the store page when the manifest has no `storeUrl`.
+   */
+  appStoreId?: string;
 }
 
 export interface KeyValueStorage {

@@ -53,7 +53,11 @@ public struct PlatformState: Sendable, Hashable {
 /// ```
 @MainActor
 public final class IautiPlatform {
+  /// How long `start()` and `refresh()` wait for the config before going on with the cache.
   public static let configTimeout: Double = 1.5
+  /// How long a config fetch that missed `configTimeout` may keep running in the background. When
+  /// it arrives in time it is cached and applied (`onConfig` fires again with `.network`).
+  public static let lateConfigTimeout: Double = 30
   public static let factsTimeout: Double = 0.3
   public static let storeTimeout: Double = 1.5
   public static let sinkTimeout: Double = 30
@@ -79,6 +83,11 @@ public final class IautiPlatform {
   public private(set) var refusedPlugins: [String] = []
   /// The store version from the last lookup, if any.
   public private(set) var storeVersion: String?
+  /// The store page from the last lookup by a `StoreListingSource`, if any.
+  public private(set) var storeListing: StoreListing?
+  /// Used for the store link when the manifest has no `storeUrl` and the installed store source
+  /// reports no page; nil means `ITunesLookup` for the install's region. Tests replace it.
+  var fallbackListingSource: (any StoreListingSource)?
   /// What `identify` stored; sent with every check-in.
   public private(set) var identity: Identity?
   /// Spec §12: an unchanged check-in is sent again after this long.
@@ -183,7 +192,9 @@ public final class IautiPlatform {
 
   /// Loads the cache, collects facts, fetches the config and evaluates everything. Never throws.
   /// Worst case it waits for the config budget (1.5 s), the facts budget (300 ms, in parallel)
-  /// and, when an update is due and a store source is installed, the store lookup (1.5 s).
+  /// and, when an update is due and a store source is installed, the store lookup (1.5 s), so
+  /// about 3 s in all. A config that misses its budget is not cancelled: it is applied when it
+  /// arrives (within `lateConfigTimeout`), unless a newer load finished first.
   /// Calling it again waits for the first run.
   public func start() async {
     if let startTask {
@@ -221,13 +232,26 @@ public final class IautiPlatform {
     await checkIn()
   }
 
+  /// Increases on every load, so a late config never overwrites a newer one.
+  private var configSeq = 0
+
   private func load() async {
     let info = self.info
     let source = configSource
     let providers = factProviders
+    configSeq += 1
+    let seq = configSeq
     async let fetched = Self.fetchConfig(source, info: info)
     async let collected = Self.collectFacts(providers)
-    let (configResult, factsResult) = await (fetched, collected)
+    let ((configResult, late), factsResult) = await (fetched, collected)
+    if let late {
+      // Too slow for this start, but not lost: apply it when it arrives (the next refresh would
+      // otherwise get a 304 for it and keep the stale cache).
+      Task { [weak self] in
+        let result = await late.value
+        await self?.applyLateConfig(result, seq: seq)
+      }
+    }
 
     var merged: Facts = [:]
     for (facts, error) in factsResult {
@@ -254,6 +278,10 @@ public final class IautiPlatform {
     let event = ConfigEvent(origin: state.configOrigin, manifestVersion: manifest?.manifestVersion)
     hooks.forEach { $0.onConfig?(event) }
 
+    await evaluateAndCheckStore()
+  }
+
+  private func evaluateAndCheckStore() async {
     evaluate()
     if state.update.outcome == .recommended || state.update.outcome == .required, storeSource != nil {
       await lookUpStoreVersion()
@@ -261,9 +289,32 @@ public final class IautiPlatform {
     }
   }
 
-  private nonisolated static func fetchConfig(_ source: (any ConfigSource)?, info: AppInfo) async -> Result<Data?, Error> {
-    guard let source else { return .success(nil) }
-    return await withTimeout(configTimeout) { try await source.load(info: info) }
+  /// A config that missed `configTimeout`: cached and applied like an on-time one, unless a newer
+  /// load started since. Failures and invalid manifests are dropped quietly (the on-time path
+  /// already reported the timeout).
+  private func applyLateConfig(_ result: Result<Data?, Error>, seq: Int) async {
+    guard seq == configSeq, case .success(let data?) = result, let parsed = Manifest.parse(data) else { return }
+    manifest = parsed
+    state.configOrigin = .network
+    state.manifestVersion = parsed.manifestVersion
+    storage.set(key("manifest"), String(decoding: data, as: UTF8.self))
+    let event = ConfigEvent(origin: .network, manifestVersion: parsed.manifestVersion)
+    hooks.forEach { $0.onConfig?(event) }
+    await evaluateAndCheckStore()
+  }
+
+  /// The config within `configTimeout`; on a timeout also the fetch, still running (up to
+  /// `lateConfigTimeout` from its start).
+  private nonisolated static func fetchConfig(
+    _ source: (any ConfigSource)?, info: AppInfo
+  ) async -> (Result<Data?, Error>, Task<Result<Data?, Error>, Never>?) {
+    guard let source else { return (.success(nil), nil) }
+    let work = Task { await withTimeout(lateConfigTimeout) { try await source.load(info: info) } }
+    // Waiting on `work.value` and giving up does not cancel `work`.
+    switch await withTimeout(configTimeout, { await work.value }) {
+    case .success(let result): return (result, nil)
+    case .failure(let error): return (.failure(error), work)
+    }
   }
 
   private nonisolated static func collectFacts(_ providers: [FactsProvider]) async -> [(Facts, String?)] {
@@ -285,6 +336,17 @@ public final class IautiPlatform {
   private func lookUpStoreVersion() async {
     guard let source = storeSource else { return }
     let info = self.info
+    if let listingSource = source as? any StoreListingSource {
+      switch await withTimeout(Self.storeTimeout, { try await listingSource.listing(info: info) }) {
+      case .success(let listing):
+        storeVersion = listing?.version
+        if let listing { storeListing = listing }
+      case .failure(let error):
+        storeVersion = nil
+        emitError("store", describe(error))
+      }
+      return
+    }
     switch await withTimeout(Self.storeTimeout, { try await source.latestVersion(info: info) }) {
     case .success(let version): storeVersion = version
     case .failure(let error):
@@ -543,7 +605,30 @@ public final class IautiPlatform {
     /// `.recommended`, not dismissed, and this launch's config load has finished (`started`), so
     /// the text is the freshest this launch has.
     public var shouldShowBanner: Bool { current.outcome == .recommended && !isDismissed && ops.state.started }
-    public var storeURL: URL? { current.storeUrl.flatMap(URL.init(string:)) }
+    /// The store page: the manifest's `storeUrl` first, else the page the last store lookup
+    /// reported (`itms-apps://apps.apple.com/app/id<id>` when the App Store id is known).
+    public var storeURL: URL? { current.storeUrl.flatMap(URL.init(string:)) ?? ops.storeListing?.storeURL }
+
+    /// `storeURL`, looking the app up by bundle id when nothing is known yet: with the installed
+    /// store source when it reports pages (`ITunesLookup`), else with `ITunesLookup` for the
+    /// install's region. Waits at most the store budget (1.5 s); nil when the store does not
+    /// know the app.
+    public func resolveStoreURL() async -> URL? {
+      if let url = storeURL { return url }
+      let source: any StoreListingSource =
+        ops.storeSource as? any StoreListingSource ?? ops.fallbackListingSource
+        ?? ITunesLookup(country: ops.info.region)
+      let info = ops.info
+      switch await withTimeout(IautiPlatform.storeTimeout, { try await source.listing(info: info) }) {
+      case .success(let listing?):
+        ops.storeListing = listing
+        return listing.storeURL
+      case .success(nil): return nil
+      case .failure(let error):
+        ops.emitError("store", ops.describe(error))
+        return nil
+      }
+    }
     /// The message in the device locale.
     public var text: TextEntry? { pickText(current.message, locale: ops.info.locale) }
 

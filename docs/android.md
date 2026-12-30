@@ -20,16 +20,22 @@ Google Play Services. Min SDK 24.
 
 ## Install
 
-The artifacts are **not published yet**. Use a composite build or `mavenLocal` for now.
+The artifacts are **not on Maven Central (or JitPack) yet**, so `implementation(…)` alone will not
+resolve. Get the source first, next to your app:
 
-Composite build, in your app's `settings.gradle.kts`:
+```sh
+git clone https://github.com/iauti/platform.git
+```
+
+Then either use a composite build, in your app's `settings.gradle.kts` (Gradle builds the modules
+from source and swaps them in for the coordinates below):
 
 ```kotlin
 includeBuild("../platform/sdks/android")
 ```
 
-Or publish locally once (`cd sdks/android && ./gradlew publishToMavenLocal`) and add `mavenLocal()`
-to your repositories.
+or publish them to your local Maven repository once (`cd platform/sdks/android && ./gradlew
+publishToMavenLocal`, JDK 17 and an Android SDK) and add `mavenLocal()` to your repositories.
 
 Then:
 
@@ -64,6 +70,8 @@ setContent {
   format)` is the same composable for your own screens.
 - `required` and `block`, and notices that are not dismissible, show as full-screen dialogs that
   cannot be dismissed.
+- Update opens the rule's `url` or the platform's `storeUrl`. Without one it opens this app's page
+  in the Play app (`market://details?id=<package>`), or on the web if there is no Play app.
 - `FeedbackForm(platform, screenshot = shot, onDone = { close() })` is a ready-made feedback form:
   kind chips, message, email as the manifest asks for it, an "Attach screenshot" switch and
   everything else that will be sent. Take the screenshot before you show it:
@@ -99,7 +107,11 @@ part of these resources.
 ## Quick start
 
 Build one `IautiPlatform` in `Application.onCreate` and start it. `start()` never throws. It shows the
-cached manifest first, then fetches with a 1.5 s timeout. If the fetch fails, the cache stays.
+cached manifest first, then fetches. It returns after 1.5 s at most (`configTimeout(ms)`) with the
+cached manifest if the fetch is slower. The fetch is not cancelled: it goes on in the background
+(up to 30 s), and a manifest that lands then is cached and applied at once, so `manifest`,
+`updates.state`, `notices.state` and the feedback config update and a new rule or kill switch
+reaches installs on slow links. If the fetch fails, the cache stays.
 
 ```kotlin
 class App : Application() {
@@ -172,7 +184,9 @@ override fun onCreate(savedInstanceState: Bundle?) {
 ```
 
 Leave pieces out with `PlatformCloud(key, config = false)` (keep Firebase Remote Config for the
-manifest) or `presence = false`. Self-hosted: `PlatformCloud(key, host = "https://…/functions/v1/platform-api")`.
+manifest) or `presence = false`. The default host is IAUTI Platform Cloud,
+`https://api.iautilabs.com/functions/v1/platform-api` (`PlatformCloud.DEFAULT_HOST`). Self-hosted:
+`PlatformCloud(key, host = "https://…/functions/v1/platform-api")`.
 Replies to a report: `cloud.messages(threadToken)` and `cloud.reply(threadToken, body)`, with the
 token from `SubmitResult.Queued.threadToken`. Networking is `HttpURLConnection` without its cache;
 pass `transport = HttpTransport { … }` to use OkHttp.
@@ -361,7 +375,7 @@ whether the sheet really appears.
 | Plugin | Port | Notes |
 |---|---|---|
 | `PlatformCloud(key, host, config, feedback, presence, storage, transport)` | `ConfigSource`, `FeedbackSink`, `PresenceSink` | `com.iautilabs.platform:cloud`. IAUTI Platform Cloud or a self-hosted server. |
-| `StaticConfig(url, headers)` | `ConfigSource` | `HttpURLConnection`. Sends `If-None-Match`; a 304 keeps the cache. Sends nothing about the user. |
+| `StaticConfig(url, headers, timeoutMs)` | `ConfigSource` | `HttpURLConnection`. Sends `If-None-Match`; a 304 keeps the cache. Sends nothing about the user. Connect and read time out after 10 s each, so a fetch that outlives `start()`'s budget can still finish in the background. |
 | `BundledConfig(json)` | `ConfigSource` | A manifest in the app. For tests, previews, or offline-only apps. |
 | `WebhookSink(url, headers)` | `FeedbackSink` | POSTs the spec §11 JSON. `Idempotency-Key` = report id. 408/429/5xx/network retry; other 4xx are permanent. |
 | `MemoryStorage()` | `KeyValueStorage` | The default. Nothing survives a restart. |

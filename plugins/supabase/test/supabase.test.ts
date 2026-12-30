@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { board, createPlatform, feedback, memoryPlatform, updates } from '@iauti/platform';
+import { board, createPlatform, feedback, isRetryable, memoryPlatform, updates } from '@iauti/platform';
 import { supabase, type SupabaseLike } from '../src';
 
 function fakeClient(fail?: { status: number }) {
@@ -68,5 +68,53 @@ describe('supabase plugin', () => {
     const ops = make(client);
     await ops.start();
     expect((await ops.feedback.submit({ message: 'hi' })).status).toBe('failed');
+  });
+});
+
+describe('supabase plugin parts', () => {
+  const report = { id: 'report-0001', message: 'hi' } as never;
+  const shot = { filename: 's.jpg', contentType: 'image/jpeg', data: 'AQID' } as never;
+
+  it('leaves out what the options turn off', () => {
+    const { client } = fakeClient();
+    const p = supabase(client, { config: false, feedback: false, bucket: false, board: false }).provides ?? {};
+    expect(p.configSource).toBeUndefined();
+    expect(p.feedbackSink).toBeUndefined();
+    expect(p.attachmentStore).toBeUndefined();
+    expect(supabase({ rpc: client.rpc }).provides?.attachmentStore).toBeUndefined(); // no storage client
+  });
+
+  it('uploads the decoded bytes into the bucket, and a failed upload is retried later', async () => {
+    let body: Uint8Array | undefined;
+    let bucket = '';
+    const client: SupabaseLike = {
+      rpc: async () => ({ data: null, error: null }),
+      storage: { from: (b) => ((bucket = b), { upload: async (path, bytes) => ((body = bytes as Uint8Array), { data: { path }, error: null }) }) },
+    };
+    const store = supabase(client, { bucket: 'shots' }).provides!.attachmentStore!;
+    expect(await store.upload(shot, report)).toEqual({ url: 'supabase://shots/reports/report-0001/s.jpg' });
+    expect(bucket).toBe('shots');
+    expect(Array.from(body!)).toEqual([1, 2, 3]);
+
+    const failing: SupabaseLike = { rpc: client.rpc, storage: { from: () => ({ upload: async () => ({ data: null, error: { message: 'quota' } }) }) } };
+    expect(isRetryable(await supabase(failing).provides!.attachmentStore!.upload(shot, report).catch((e: unknown) => e))).toBe(true);
+  });
+
+  it('rate limits and network errors are retried later; a thrown rpc too', async () => {
+    const sinkOf = (client: SupabaseLike) => {
+      const s = supabase(client).provides!.feedbackSink!;
+      return Array.isArray(s) ? s[0]! : s;
+    };
+    expect(isRetryable(await sinkOf(fakeClient({ status: 429 }).client).submit(report).catch((e: unknown) => e))).toBe(true);
+    expect(isRetryable(await sinkOf(fakeClient({ status: 0 }).client).submit(report).catch((e: unknown) => e))).toBe(true);
+    const throwing: SupabaseLike = { rpc: async () => Promise.reject(new TypeError('fetch failed')) };
+    expect(isRetryable(await sinkOf(throwing).submit(report).catch((e: unknown) => e))).toBe(true);
+    expect(isRetryable(await sinkOf(fakeClient({ status: 403 }).client).submit(report).catch((e: unknown) => e))).toBe(false);
+  });
+
+  it('replies go to the thread by token', async () => {
+    const { client, calls } = fakeClient();
+    await supabase(client).provides!.threadSource!.reply('secret-token', 'Thanks!');
+    expect(calls.at(-1)).toEqual({ fn: 'platform_thread_reply', args: { p_token: 'secret-token', p_body: 'Thanks!' } });
   });
 });

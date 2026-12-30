@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -65,7 +66,8 @@ internal data class UpdateContent(
  * - `recommended`, formatted text: a bottom sheet with the rendered message.
  * - `required` and `block`: a full-screen dialog that cannot be dismissed, whatever the format.
  *
- * Later (or dismissing the dialog or sheet) calls `ops.updates.dismiss()`.
+ * Later (or dismissing the dialog or sheet) calls `ops.updates.dismiss()`. Update opens the
+ * manifest's link, or this app's Google Play page when the manifest has no `storeUrl`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +76,7 @@ public fun PlatformUpdatePrompt(ops: IautiPlatform, strings: UpdatePromptStrings
     val update by ops.updates.state.collectAsState()
     val settled by ops.updates.settled.collectAsState()
     val uri = LocalUriHandler.current
+    val packageName = LocalContext.current.packageName
     val scope = rememberCoroutineScope()
     // Update was tapped on this prompt (spec §6.1 key): not again until it changes or the next launch.
     var handledKey by remember { mutableStateOf<String?>(null) }
@@ -97,7 +100,8 @@ public fun PlatformUpdatePrompt(ops: IautiPlatform, strings: UpdatePromptStrings
     )
     val openStore = {
         if (recommended) handledKey = promptKey
-        (update.url ?: update.storeUrl)?.let { runCatching { uri.openUri(it) } }
+        // The first link something on the device can open: the manifest's, else this app's Play page.
+        storeLinks(update.url ?: update.storeUrl, packageName).firstOrNull { runCatching { uri.openUri(it) }.isSuccess }
         Unit
     }
     val later: () -> Unit = { scope.launch { ops.updates.dismiss() } }
@@ -123,6 +127,17 @@ public fun PlatformUpdatePrompt(ops: IautiPlatform, strings: UpdatePromptStrings
         }
     }
 }
+
+/**
+ * The links Update tries, in order. The manifest's link (the rule's `url` or the platform's
+ * `storeUrl`) when there is one; without it, this app's page in the Play app, then on the web.
+ */
+internal fun storeLinks(manifestUrl: String?, packageName: String): List<String> =
+    if (!manifestUrl.isNullOrBlank()) listOf(manifestUrl)
+    else listOf(
+        "market://details?id=$packageName",
+        "https://play.google.com/store/apps/details?id=$packageName",
+    )
 
 @Composable
 internal fun PromptBody(content: UpdateContent, onUpdate: () -> Unit, onLater: (() -> Unit)?, modifier: Modifier = Modifier) {

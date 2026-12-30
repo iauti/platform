@@ -15,7 +15,8 @@ export interface PlanLimits {
   apps: number | null;
   /**
    * Monthly active installs across the account's apps (installs seen in the last 30 days).
-   * A soft limit: the dashboard warns, the API keeps accepting data.
+   * Over it, update checks, check-ins and feedback keep working; after 7 days over, or above 120%,
+   * screenshots and IAUTI Cloud push pause (the install cap, terms §3).
    */
   monthlyActiveInstalls: number;
   /** Screenshots attached to feedback reports are stored. */

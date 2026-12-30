@@ -43,17 +43,26 @@ export function updateFromNotification(payload: unknown): UpdateNotification | n
 /**
  * Opens the store for an update reminder the user tapped. `open` is the platform's URL opener
  * (React Native's `Linking.openURL`, `window.open`). `fallbackUrl` is used when the payload has no
- * store link (your own store page). Returns whether the payload was an update reminder.
+ * store link: your own store page, or several links tried in order until one opens (see
+ * `storeLinksFor`). Returns whether the payload was an update reminder.
  */
 export async function openUpdateFromNotification(
   payload: unknown,
   open: (url: string) => unknown,
-  fallbackUrl?: string,
+  fallback?: string | readonly string[],
 ): Promise<boolean> {
   const update = updateFromNotification(payload);
   if (!update) return false;
-  const url = update.storeUrl ?? fallbackUrl;
-  if (url) await open(url);
+  const links = update.storeUrl ? [update.storeUrl] : typeof fallback === 'string' ? [fallback] : [...(fallback ?? [])];
+  for (const [i, link] of links.entries()) {
+    try {
+      await open(link);
+      break;
+    } catch (err) {
+      // No Play app / no handler for the scheme: try the next link.
+      if (i === links.length - 1) throw err;
+    }
+  }
   return true;
 }
 

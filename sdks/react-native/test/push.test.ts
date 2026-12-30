@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { opened } from './react-native.mock';
-import { openStoreFromNotification, updateFromNotification } from '../src';
+import { deviceStoreLinks, openStoreFromNotification, updateFromNotification } from '../src';
 
 describe('update reminders', () => {
   it('a tapped reminder opens its store link through Linking', async () => {
@@ -15,6 +15,15 @@ describe('update reminders', () => {
     expect(await openStoreFromNotification({ iauti: { type: 'update' } }, 'https://apps.apple.com/app/id1')).toBe(true);
     expect(await openStoreFromNotification({ screen: 'inbox' }, 'https://apps.apple.com/app/id1')).toBe(false);
     expect(opened).toEqual(['https://apps.apple.com/app/id1']);
+  });
+
+  it("without a link or fallback this app's own App Store page opens", async () => {
+    const constants = { expoConfig: { ios: { appStoreUrl: 'https://apps.apple.com/de/app/suitcase/id6836793095' } } };
+    expect(deviceStoreLinks({ application: null, constants })).toEqual([
+      'itms-apps://apps.apple.com/app/id6836793095',
+      'https://apps.apple.com/app/id6836793095',
+    ]);
+    expect(deviceStoreLinks({ application: null, constants: null })).toEqual([]);
   });
 
   it('re-exports the parser', () => {

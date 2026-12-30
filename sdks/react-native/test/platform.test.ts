@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { opened, Platform } from './react-native.mock';
 import {
   createPlatform,
@@ -9,6 +9,7 @@ import {
   mmkvStorage,
   reactNativePlatform,
   updates,
+  type ReactNativeModules,
 } from '../src';
 
 describe('react native platform', () => {
@@ -61,6 +62,11 @@ describe('app version without expo-application', () => {
       build: 57,
       bundleId: 'com.example.suitcase',
     });
+  });
+
+  it('reads the App Store id from expoConfig.ios.appStoreUrl, for the Update fallback link', async () => {
+    const constants = { expoConfig: { version: '0.3.0', ios: { appStoreUrl: 'https://apps.apple.com/de/app/suitcase/id6836793095' } } };
+    expect(await start({ modules: { application: null, constants } })).toMatchObject({ appStoreId: '6836793095' });
   });
 
   it('accepts the Constants object itself (import Constants from expo-constants)', async () => {
@@ -135,5 +141,59 @@ describe('install source', () => {
     expect(installSourceFromInstaller(null)).toBe('sideload');
     expect(installSourceFromInstaller('com.google.android.packageinstaller')).toBe('sideload');
     expect(installSourceFromInstaller('com.amazon.venezia')).toBe('unknown');
+  });
+});
+
+describe('default storage', () => {
+  const install = async (modules: ReactNativeModules) => {
+    const ops = createPlatform({ app: 'suitcase', onError: () => {} }).use(
+      reactNativePlatform({ info: { version: '1.0.0' }, modules: { application: null, constants: null, ...modules } }),
+    );
+    await ops.start();
+    return ops;
+  };
+  const asyncStore = () => {
+    const data = new Map<string, string>();
+    return {
+      data,
+      getItem: async (k: string) => data.get(k) ?? null,
+      setItem: async (k: string, v: string) => void data.set(k, v),
+      removeItem: async (k: string) => void data.delete(k),
+    };
+  };
+
+  it('uses MMKV (4, then 3) before AsyncStorage', async () => {
+    const data = new Map<string, string>();
+    const instance = { getString: (k: string) => data.get(k), set: (k: string, v: string) => void data.set(k, v), remove: (k: string) => void data.delete(k) };
+    const async = asyncStore();
+    await install({ mmkv: { createMMKV: () => instance }, asyncStorage: async });
+    expect(data.size).toBeGreaterThan(0);
+    expect(async.data.size).toBe(0);
+    data.clear();
+    await install({ mmkv: { MMKV: class { constructor() { return instance; } } as never }, asyncStorage: async });
+    expect(data.size).toBeGreaterThan(0);
+  });
+
+  it('falls back to AsyncStorage when MMKV is missing or not linked (Expo Go), and keeps the install id', async () => {
+    const async = asyncStore();
+    const notLinked = { createMMKV: () => { throw new Error('not linked'); } };
+    const first = await install({ mmkv: notLinked, asyncStorage: async });
+    expect(async.data.size).toBeGreaterThan(0);
+    const second = await install({ mmkv: null, asyncStorage: { default: async } });
+    expect(second.runtime.installId()).toBe(first.runtime.installId());
+  });
+
+  it('warns once, in release builds too, when only memory is left', async () => {
+    vi.resetModules();
+    const fresh = await import('../src');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      for (let i = 0; i < 2; i++)
+        fresh.reactNativePlatform({ info: { version: '1.0.0' }, modules: { mmkv: null, asyncStorage: null } });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).toMatch(/memory only.*react-native-mmkv/);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

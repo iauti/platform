@@ -18,6 +18,7 @@ const OPTIONAL_PEERS = [
   'expo-store-review',
   'react-native-view-shot',
   'react-native-mmkv',
+  '@react-native-async-storage/async-storage',
 ];
 
 describe('optional peers are safe for Metro', () => {
@@ -66,6 +67,7 @@ describe('optional peers are safe for Metro', () => {
     ['expo-sensors', "expoLinked('ExponentAccelerometer')"],
     ['expo-store-review', "expoLinked('ExpoStoreReview')"],
     ['react-native-view-shot', "nativeLinked('RNViewShot')"],
+    ['@react-native-async-storage/async-storage', 'ASYNC_STORAGE_NATIVE.some(nativeLinked)'],
   ])('%s is required only after %s', (peer, guard) => {
     const code = sources.map((s) => s.code).join('\n');
     const at = code.indexOf(`require('${peer}')`);

@@ -31,8 +31,17 @@ if [[ -n "$REF" ]]; then
   supabase link --project-ref "$REF"
   echo "→ applying migrations"
   supabase db push --yes
-  echo "→ deploying platform-api"
-  supabase functions deploy platform-api --use-api --no-verify-jwt
+  # Every function verifies its caller itself (key, user JWT, Stripe signature or cron secret).
+  for fn in platform-api billing team push jobs; do
+    echo "→ deploying $fn"
+    supabase functions deploy "$fn" --use-api --no-verify-jwt
+  done
+  if ! supabase secrets list --project-ref "$REF" 2>/dev/null | grep -q JOBS_CRON_SECRET; then
+    echo "→ setting JOBS_CRON_SECRET and PUSH_SECRETS_KEY (random; stored as Supabase secrets)"
+    CRON_SECRET="$(openssl rand -hex 32)"
+    supabase secrets set --project-ref "$REF" \
+      JOBS_CRON_SECRET="$CRON_SECRET" PUSH_SECRETS_KEY="$(openssl rand -base64 32)" >/dev/null
+  fi
   echo "→ exposing schemas ops, ops_api"
   supabase config push --yes >/dev/null
   API="https://$REF.supabase.co/functions/v1/platform-api"
@@ -44,7 +53,8 @@ elif [[ -n "$DB_URL" ]]; then
 Self-hosted Supabase needs two manual steps:
   1. In your docker/.env:   PGRST_DB_SCHEMAS=public,storage,graphql_public,ops,ops_api
      then: docker compose up -d rest
-  2. Copy server/supabase/functions/platform-api into volumes/functions/ and set in .env:
+  2. Copy server/supabase/functions/{platform-api,billing,team,push,jobs,_shared} into
+     volumes/functions/, set JOBS_CRON_SECRET and PUSH_SECRETS_KEY (server/README.md), and in .env:
      FUNCTIONS_VERIFY_JWT=false   (or keep it true and put platform-api behind your gateway without JWT)
      then: docker compose up -d functions
 MSG
@@ -55,5 +65,15 @@ else
 fi
 
 echo
+if [[ -n "${CRON_SECRET:-}" ]]; then
+  cat <<MSG
+Scheduled jobs (usage mail, retention, push reminders) also need these two Vault secrets.
+Run once in the SQL editor of your project (the value is shown only now):
+  select vault.create_secret('https://$REF.supabase.co/functions/v1', 'platform_functions_url');
+  select vault.create_secret('$CRON_SECRET', 'jobs_cron_secret');
+Optional: STRIPE_* for billing, BREVO_API_KEY for mail (server/README.md, "Edge function secrets").
+
+MSG
+fi
 echo "IAUTI Platform API: $API"
 echo "Next: server/scripts/create-project.sh --slug my-app --name 'My App' --owner you@example.com ${REF:+--project-ref $REF}${DB_URL:+--db-url <url>}"

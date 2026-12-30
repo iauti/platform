@@ -6,6 +6,11 @@ export const Linking = {
 };
 export const Text = 'Text';
 export const View = 'View';
+export const Modal = 'Modal';
+export const Pressable = 'Pressable';
+export const ScrollView = 'ScrollView';
+export const appearance = { scheme: 'light' as 'light' | 'dark' | null };
+export const useColorScheme = () => appearance.scheme;
 export const NativeModules: Record<string, unknown> = {};
 export const TurboModuleRegistry = { get: (_name: string): unknown => null };
 export const appStateListeners = new Set<(state: string) => void>();

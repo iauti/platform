@@ -11,6 +11,7 @@ import {
   notices,
   retryable,
   review,
+  storeLinksFor,
   updates,
   type FeedbackReport,
   type Manifest,
@@ -524,5 +525,60 @@ describe('presence', () => {
     await ops.start();
     await expect(ops.identify({ userId: 'x' })).resolves.toBeUndefined();
     expect(await ops.checkIn()).toBe(false);
+  });
+});
+
+describe('openStore', () => {
+  const NO_LINK: Manifest = { schemaVersion: 1, platforms: { ios: { latest: '9.0.0' }, android: { latest: '9.0.0' } } };
+  const opener = (fail: (url: string) => boolean = () => false) => {
+    const opened: string[] = [];
+    const openUrl = async (url: string) => {
+      opened.push(url);
+      if (fail(url)) throw new Error(`no handler for ${url}`);
+    };
+    return { opened, openUrl };
+  };
+  const make = async (info: Record<string, unknown>, manifest: Manifest, openUrl: (url: string) => Promise<void>) => {
+    const ops = createPlatform({ app: 'test', onError: () => {} })
+      .use(memoryPlatform({ version: '1.0.0', ...info } as typeof INFO, { openUrl }))
+      .use(bundledConfig(manifest))
+      .with(updates());
+    await ops.start();
+    return ops;
+  };
+
+  it('prefers the manifest storeUrl over the built link', async () => {
+    const o = opener();
+    const ops = await make({ platform: 'ios', appStoreId: '42' }, MANIFEST, o.openUrl);
+    await ops.updates.openStore();
+    expect(o.opened).toEqual(['https://apps.apple.com/app/id1']);
+  });
+
+  it('opens the App Store by its id when the manifest has no link', async () => {
+    const o = opener();
+    const ops = await make({ platform: 'ios', appStoreId: '6836793095', bundleId: 'com.x' }, NO_LINK, o.openUrl);
+    await ops.updates.openStore();
+    expect(o.opened).toEqual(['itms-apps://apps.apple.com/app/id6836793095']);
+  });
+
+  it('on Android tries the Play app, then the Play website', async () => {
+    const o = opener((url) => url.startsWith('market:'));
+    const ops = await make({ platform: 'android', bundleId: 'com.example.suitcase' }, NO_LINK, o.openUrl);
+    await ops.updates.openStore();
+    expect(o.opened).toEqual(['market://details?id=com.example.suitcase', 'https://play.google.com/store/apps/details?id=com.example.suitcase']);
+  });
+
+  it('does nothing without a link it can build (iOS by bundle id alone)', async () => {
+    const o = opener();
+    const ops = await make({ platform: 'ios', bundleId: 'com.x' }, NO_LINK, o.openUrl);
+    await ops.updates.openStore();
+    expect(o.opened).toEqual([]);
+  });
+
+  it('storeLinksFor builds only well-formed links', () => {
+    expect(storeLinksFor({ platform: 'ios', appStoreId: 'id123' })).toEqual(['itms-apps://apps.apple.com/app/id123', 'https://apps.apple.com/app/id123']);
+    expect(storeLinksFor({ platform: 'macos', appStoreId: 'abc' })).toEqual([]);
+    expect(storeLinksFor({ platform: 'android', bundleId: 'not a package' })).toEqual([]);
+    expect(storeLinksFor({ platform: 'web', bundleId: 'com.x.y' })).toEqual([]);
   });
 });

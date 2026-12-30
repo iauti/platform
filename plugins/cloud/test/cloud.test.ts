@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createPlatform, feedback, memoryPlatform, memoryStorage, updates } from '@iauti/platform';
-import { cloudAttachments, platformCloud } from '../src';
+import { cloudAttachments, PLATFORM_CLOUD_HOST, platformCloud } from '../src';
 
 const MANIFEST = {
   schemaVersion: 1,
@@ -116,6 +116,33 @@ describe('platformCloud', () => {
     };
     expect(sent.report.app).toMatchObject({ platform: 'ios', installSource: 'testflight' });
     expect(sent.report.attachments.map((a) => a.filename)).toEqual(['s.png']);
+  });
+});
+
+describe('host', () => {
+  const urlsFrom = async (host?: string) => {
+    const urls: string[] = [];
+    const fetch = (async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify(MANIFEST), { status: 200 });
+    }) as typeof globalThis.fetch;
+    const ops = createPlatform({ app: 'demo', onError: () => {} })
+      .use(memoryPlatform({ platform: 'ios', version: '1.5.0' }))
+      .use(platformCloud({ key: 'ipk_' + '0'.repeat(36), ...(host ? { host } : {}), fetch, presence: false }))
+      .with(updates());
+    await ops.start();
+    return urls;
+  };
+
+  it('defaults to IAUTI Platform Cloud on its own domain', async () => {
+    expect(PLATFORM_CLOUD_HOST).toBe('https://api.iautilabs.com/functions/v1/platform-api');
+    expect(await urlsFrom()).toContain('https://api.iautilabs.com/functions/v1/platform-api/v1/manifest');
+  });
+
+  it('takes a self-hosted host, without its trailing slash', async () => {
+    expect(await urlsFrom('https://abc.supabase.co/functions/v1/platform-api/')).toContain(
+      'https://abc.supabase.co/functions/v1/platform-api/v1/manifest',
+    );
   });
 });
 

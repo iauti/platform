@@ -57,8 +57,17 @@ struct UpdatePromptModifier: ViewModifier {
 
   private func openStore() {
     if update.outcome == .recommended { handledKey = ops.updates.promptKey }
-    let target = update.url ?? update.storeUrl
-    if let target, let url = URL(string: target) { openURL(url) }
+    // The rule's link, then the manifest's storeUrl, then the page a store lookup knows; with
+    // none of them, look the app up by bundle id now.
+    if let url = update.url.flatMap(URL.init(string:)) ?? ops.updates.storeURL {
+      openURL(url)
+      return
+    }
+    let ops = ops
+    let openURL = openURL
+    Task { @MainActor in
+      if let url = await ops.updates.resolveStoreURL() { openURL(url) }
+    }
   }
 
   func body(content view: Content) -> some View {

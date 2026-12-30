@@ -7,9 +7,10 @@ so it runs in Expo Go, dev clients and bare apps.
 | Capability | Uses, when installed | Without it |
 |---|---|---|
 | App version, build, bundle id | `expo-application`, else `expo-constants` (`expoConfig.version`, `ios.buildNumber` / `android.versionCode`, bundle id / package) | `info` option, else `0.0.0` |
+| App Store id (Update's fallback link) | `expo-constants` (`expoConfig.ios.appStoreUrl`) | `info.appStoreId` |
 | Install source | `expo-application` (iOS release type + StoreKit environment, Android Play referrer) | `info.installSource` |
 | Locale, region | `expo-localization` | `Intl` |
-| Storage | `react-native-mmkv` (3 or 4) | memory, with a dev warning — pass `storage` |
+| Storage | `react-native-mmkv` (3 or 4), else `@react-native-async-storage/async-storage` (Expo Go) | memory, lost on every launch, with a `console.warn` in release builds too — pass `storage` |
 | Screenshot | `react-native-view-shot` | `captureScreen()` returns `null` |
 | Shake | `expo-sensors` | no shake |
 | System screenshot (screenshot trigger) | `expo-screen-capture` | the trigger never fires |
@@ -76,6 +77,15 @@ npx expo install @iauti/platform-react-native expo-localization expo-store-revie
 # optional: expo-application react-native-view-shot expo-sensors
 ```
 
+**Storage matters.** The SDK keeps the cached manifest, the install id and dismissals in
+storage. Without any, every launch is a new install: no cached manifest at start, rollout
+buckets move, and monthly active installs count the same device again. Without a `storage`
+option it uses `react-native-mmkv` when the binary has it linked, else
+`@react-native-async-storage/async-storage`, else memory (and `console.warn`s once, in release
+builds too). Expo Go has no MMKV but ships AsyncStorage, so for Expo Go also run
+`npx expo install @react-native-async-storage/async-storage`; a development or release build
+uses MMKV.
+
 ## Set up
 
 ```ts
@@ -99,7 +109,7 @@ export const ops = createPlatform({ app: 'suitcase' })
 
 ```tsx
 // app/_layout.tsx
-import { PlatformProvider, startPlatform } from '@iauti/platform-react-native';
+import { PlatformProvider, startPlatform, UpdatePrompt } from '@iauti/platform-react-native';
 import { ops } from '@/platform';
 
 // Starts once (a fast refresh starts nothing twice). Back in the foreground it fetches the
@@ -110,9 +120,8 @@ startPlatform(ops, { push: oneSignalToken });
 export default function Layout() {
   return (
     <PlatformProvider ops={ops}>
-      <UpdateGate>
-        <Stack />
-      </UpdateGate>
+      <Stack />
+      <UpdatePrompt />
     </PlatformProvider>
   );
 }
@@ -123,6 +132,44 @@ when the manifest arrives (at most 1.5 s), and the cached manifest is used immed
 launches.
 
 ## Updates
+
+`<UpdatePrompt />` is the ready-made update UI, the same as SwiftUI's `.platformUpdatePrompt(ops)`
+and Compose's `PlatformUpdatePrompt(ops)`. Put it once inside `<PlatformProvider>` (above). It
+uses only React Native views (Modal, View, Text, Pressable), so it works in Expo Go.
+
+| Outcome | Shows |
+|---|---|
+| `recommended` | a dialog with Update and Later. Later (and Android's back button) calls `dismiss()` |
+| `required`, `block` | a full-screen modal with Update only; back does nothing |
+| `none` | nothing |
+
+Update calls `openStore()` and, on a recommended update, hides the dialog until its `promptKey`
+changes or the next launch. The manifest's title, body (plain or formatted) and action win; the
+rest is the SDK's own text in the device language (en, de, ro, ru, the same words as the native
+SDKs), and `strings` replaces any of it:
+
+```tsx
+<UpdatePrompt
+  strings={{ later: 'Not now' }}
+  theme={{ accent: '#ff5a1f', onAccent: '#fff', radius: 8 }}   // default: light / dark after the system
+  styles={{ title: { fontFamily: 'Inter-Bold' } }}             // container, card, title, body, link, button, buttonText, later, laterText
+  onUpdate={(state) => track('update_tapped', { target: state.target })}
+/>
+```
+
+Buttons have the `button` role and their label, the title is a header, and the modal content is
+`accessibilityViewIsModal`. testIDs: `update-prompt`, `-title`, `-body`, `-update`, `-later`
+(`testID` sets the prefix). For your own layout, `updatePromptContent(state, text, strings)`
+gives what to show and `UpdatePromptView` the layout without state.
+
+Update opens the rule's `url`, else the platform's `storeUrl` from the manifest, else the app's
+own store page: on Android `market://details?id=<package>` (the Play app), then the Play website;
+on iOS `itms-apps://apps.apple.com/app/id<appStoreId>` when the App Store id is known (from
+`ios.appStoreUrl` in app.json, or `info: { appStoreId: '6836793095' }`; a bundle id alone cannot
+address the page). Set `storeUrl` in the manifest (the dashboard does when you give it the store
+ids) and none of this is needed.
+
+To build your own UI instead, read the decision with `useUpdate()`:
 
 ```tsx
 import { useUpdate } from '@iauti/platform-react-native';

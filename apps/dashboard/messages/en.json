@@ -130,7 +130,7 @@
         {
           "title": "Versions in use",
           "problem": "You ship a fix and cannot tell who still runs the old build.",
-          "solution": "Monthly active installs by version, platform and OS, so you know when it is safe to drop support."
+          "solution": "Monthly active installs by version and platform, so you know when it is safe to drop support."
         }
       ]
     },
@@ -190,9 +190,21 @@
           "q": "Does it slow down my app start?",
           "a": "No. start() waits at most {seconds, number} s for the manifest, then goes on with the one cached on the device. Network errors never reach your users."
         },
+        "oneModule": {
+          "q": "Can I use only the forced update?",
+          "a": "Yes. Use only the update rules and leave everything else off. Free covers one app for as long as you want; notices, feedback, review moments and push reminders are there when you need them."
+        },
+        "haveFirebase": {
+          "q": "I already host a minimum version myself.",
+          "a": "Keep your hosting. The SDK reads its rules from a static JSON file on your own server, bucket or GitHub, and in React Native also from Firebase Remote Config. You add rollout rules, the kill switch and the offline cache without a new backend."
+        },
         "lockIn": {
           "q": "Am I locked in?",
           "a": "No. The SDKs are MIT-licensed, and every backend piece is a plugin: keep the manifest in a static file, your Supabase or Firebase, or self-host the server."
+        },
+        "goesAway": {
+          "q": "What if IAUTI Platform goes away?",
+          "a": "Installed apps keep running on the last rules cached on the device; the SDK never blocks on our servers. The SDKs and the server are open source, so your next release can read a static file or a server you host yourself."
         },
         "data": {
           "q": "Where is the data?",

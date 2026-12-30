@@ -15,7 +15,7 @@ export const ops = createPlatform({ app: 'suitcase' })
   .use(storeReview())
   .with(updates()).with(notices()).with(feedback()).with(review());
 
-await ops.start();               // never blocks longer than 1.5 s, never throws on network errors
+await ops.start();               // waits at most 1.5 s for the manifest, never throws on network errors
 ops.updates.get();               // { outcome: 'recommended', target: '0.3.0', visible: true, … }
 await ops.review.moment('export_done');
 ```

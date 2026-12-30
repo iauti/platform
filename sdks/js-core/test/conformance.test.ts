@@ -150,6 +150,14 @@ describe('push notifications', () => {
     expect(await openUpdateFromNotification({ iauti: { type: 'update' } }, open, 'https://s/fallback')).toBe(true);
     expect(await openUpdateFromNotification({ iauti: { type: 'update' } }, open)).toBe(true);
     expect(await openUpdateFromNotification({ other: 1 }, open, 'https://s/fallback')).toBe(false);
+    // A list of fallbacks: the first that opens wins (no Play app → the web page).
+    const tried: string[] = [];
+    const picky = (url: string) => {
+      tried.push(url);
+      if (url.startsWith('market:')) throw new Error('no handler');
+    };
+    expect(await openUpdateFromNotification({ iauti: { type: 'update' } }, picky, ['market://details?id=a.b', 'https://play.google.com/store/apps/details?id=a.b'])).toBe(true);
+    expect(tried).toEqual(['market://details?id=a.b', 'https://play.google.com/store/apps/details?id=a.b']);
     expect(opened).toEqual(['https://s/1', 'https://s/fallback']);
   });
 });

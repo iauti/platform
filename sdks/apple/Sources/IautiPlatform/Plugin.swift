@@ -55,6 +55,47 @@ public protocol StoreVersionSource: Sendable {
   func latestVersion(info: AppInfo) async throws -> String?
 }
 
+/// What the store knows about the app: the version it serves and where its page is.
+public struct StoreListing: Sendable, Hashable {
+  /// The version the store serves now.
+  public var version: String?
+  /// The numeric App Store id (`trackId`), when known.
+  public var appStoreId: String?
+  /// The store page (`trackViewUrl`), when known.
+  public var url: String?
+
+  public init(version: String? = nil, appStoreId: String? = nil, url: String? = nil) {
+    self.version = version
+    self.appStoreId = appStoreId
+    self.url = url
+  }
+
+  /// The link that opens the store page: `itms-apps://apps.apple.com/app/id<id>` when the id is
+  /// known (`https://apps.apple.com/app/id<id>` on macOS), else the page the store reported.
+  public var storeURL: URL? {
+    if let id = appStoreId, !id.isEmpty, id.allSatisfy(\.isNumber) {
+      #if os(macOS)
+        return URL(string: "https://apps.apple.com/app/id\(id)")
+      #else
+        return URL(string: "itms-apps://apps.apple.com/app/id\(id)")
+      #endif
+    }
+    return url.flatMap(URL.init(string:))
+  }
+}
+
+/// A store source that also reports the app's store page (`ITunesLookup`). The update prompt uses
+/// it when the manifest has no `storeUrl`.
+public protocol StoreListingSource: StoreVersionSource {
+  func listing(info: AppInfo) async throws -> StoreListing?
+}
+
+extension StoreListingSource {
+  public func latestVersion(info: AppInfo) async throws -> String? {
+    try await listing(info: info)?.version
+  }
+}
+
 /// Shows the platform's review prompt.
 public protocol ReviewPresenter: Sendable {
   func requestReview() async

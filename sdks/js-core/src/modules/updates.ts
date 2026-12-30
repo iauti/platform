@@ -1,4 +1,5 @@
 import { evaluateUpdate, pickText, updatePromptKey, UpdateResultFactory, type UpdateResult } from '../evaluate';
+import type { AppInfo } from '../plugin';
 import { derived, type Module, type Runtime } from '../runtime';
 import { createStore, type Store } from '../store';
 
@@ -32,10 +33,32 @@ export interface UpdatesApi {
   check(): Promise<UpdateState>;
   /** "Later" on a recommended update: hidden until its rule, target or text changes. */
   dismiss(): Promise<void>;
-  /** Open the store page (or the rule's url). */
+  /**
+   * Open the rule's `url`, else the manifest's `storeUrl`, else this app's own store page built
+   * from the app info (`storeLinksFor`), trying each link until one opens.
+   */
   openStore(): Promise<void>;
   /** Title / body / action in the device locale. */
   text(): { title?: string; body?: string; action?: string } | undefined;
+}
+
+/**
+ * This app's own store page when the manifest gives no link, best first: iOS / macOS
+ * `itms-apps://` then `https://apps.apple.com` (needs `appStoreId`; a bundle id alone cannot
+ * address the page), Android `market://` (the Play app) then the Play website (needs `bundleId`).
+ */
+export function storeLinksFor(info: Pick<AppInfo, 'platform' | 'bundleId' | 'appStoreId'>): string[] {
+  if (info.platform === 'ios' || info.platform === 'macos') {
+    const id = info.appStoreId?.trim().replace(/^id/i, '');
+    return id && /^\d+$/.test(id) ? [`itms-apps://apps.apple.com/app/id${id}`, `https://apps.apple.com/app/id${id}`] : [];
+  }
+  if (info.platform === 'android') {
+    const pkg = info.bundleId?.trim();
+    return pkg && /^[A-Za-z]\w*(\.[A-Za-z]\w*)+$/.test(pkg)
+      ? [`market://details?id=${pkg}`, `https://play.google.com/store/apps/details?id=${pkg}`]
+      : [];
+  }
+  return [];
 }
 
 const NOT_STARTED: UpdateResult = UpdateResultFactory.noManifest();
@@ -112,9 +135,19 @@ export function updates(): Module<'updates', UpdatesApi> {
         },
         async openStore() {
           const s = state$.get();
-          const url = s.url ?? s.storeUrl;
           const open = rt.port('platform')?.openUrl;
-          if (url && open) await open(url);
+          if (!open) return;
+          const known = s.url ?? s.storeUrl;
+          if (known) return open(known);
+          const links = rt.started$.get() ? storeLinksFor(rt.info()) : [];
+          for (const [i, link] of links.entries()) {
+            try {
+              return await open(link);
+            } catch (err) {
+              // No Play app / no handler for the scheme: try the web page next.
+              if (i === links.length - 1) throw err;
+            }
+          }
         },
         text: () => pickText(state$.get().message, rt.started$.get() ? rt.info().locale : undefined),
         // internal, used by start

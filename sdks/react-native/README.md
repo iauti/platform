@@ -8,17 +8,22 @@ dev clients and bare apps. Includes and re-exports [`@iauti/platform`](https://w
 ## Install
 
 ```bash
-npm install @iauti/platform-react-native
+npm install @iauti/platform-react-native react-native-mmkv
+# Expo Go has no MMKV: there state goes to AsyncStorage instead
+npx expo install @react-native-async-storage/async-storage
 # optional, each turns a feature on when installed:
 npx expo install expo-application expo-constants expo-localization expo-store-review expo-sensors \
-  react-native-mmkv react-native-view-shot
+  react-native-view-shot
 ```
+
+Without MMKV or AsyncStorage, state (cached manifest, install id) is kept in memory only and every
+launch counts as a new install; the SDK warns about it once, in release builds too.
 
 ## Quick start
 
 ```tsx
 import { createPlatform, reactNativePlatform, staticConfig, mailSink, storeReview,
-         updates, notices, feedback, review, PlatformProvider, useUpdate } from '@iauti/platform-react-native';
+         updates, notices, feedback, review, PlatformProvider, UpdatePrompt } from '@iauti/platform-react-native';
 
 export const ops = createPlatform({ app: 'my-app' })
   .use(reactNativePlatform())
@@ -30,13 +35,16 @@ export const ops = createPlatform({ app: 'my-app' })
 void ops.start(); // don't await before the first render
 
 export default function Layout() {
-  return <PlatformProvider ops={ops}><App /></PlatformProvider>;
+  return (
+    <PlatformProvider ops={ops}>
+      <App />
+      {/* recommended: dialog with Update / Later; required, block: full screen */}
+      <UpdatePrompt />
+    </PlatformProvider>
+  );
 }
 
-function UpdateBanner() {
-  const update = useUpdate(); // outcome, text, dismiss(), openStore()
-  return update.visible ? <Banner {...update.text} onPress={update.openStore} /> : null;
-}
+// Or your own UI: const update = useUpdate(); // outcome, text, dismiss(), openStore()
 
 await ops.review.moment('export_done');
 ```
@@ -75,12 +83,15 @@ await ops.identify({ pushToken, pushTokenType: 'expo' }); // or 'apns' / 'fcm'
 
 // expo-notifications
 Notifications.addNotificationResponseReceivedListener((r) =>
-  openStoreFromNotification(r.notification.request.content.data, myStorePage));
+  openStoreFromNotification(r.notification.request.content.data));
 // React Native Firebase
-messaging().onNotificationOpenedApp((m) => openStoreFromNotification(m, myStorePage));
+messaging().onNotificationOpenedApp((m) => openStoreFromNotification(m));
 ```
 
-It returns `false` for any other notification, so your own handler can take it.
+Without a store link in the reminder it opens this app's own store page: the Play page from the
+package name, the App Store page from `ios.appStoreUrl` in app.json. Pass a URL as the second
+argument to open another page. It returns `false` for any other notification, so your own handler
+can take it.
 
 ## Docs
 

@@ -79,6 +79,12 @@ class PlatformCloudTest {
     }
 
     @Test
+    fun defaultHostIsTheCustomDomain() {
+        assertEquals("https://api.iautilabs.com/functions/v1/platform-api", PlatformCloud.DEFAULT_HOST)
+        assertEquals(PlatformCloud.DEFAULT_HOST, PlatformCloud(KEY).host)
+    }
+
+    @Test
     fun manifestSendsTheKeyAndRevalidatesWithTheETag() = runBlocking {
         val t = FakeTransport()
         t.on("GET /v1/manifest", FakeTransport.Reply(200, MANIFEST, mapOf("ETag" to "\"r3\"")), FakeTransport.Reply(304))

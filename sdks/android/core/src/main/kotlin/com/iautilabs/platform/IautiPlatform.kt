@@ -2,6 +2,7 @@ package com.iautilabs.platform
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -31,6 +33,7 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The IAUTI Platform runtime: reads the manifest, evaluates it on the device and exposes the results.
@@ -100,6 +103,10 @@ public class IautiPlatform private constructor(
      * Cached manifest → facts → fetch → validate → cache → evaluate. Never throws: every failure
      * goes to `onError` and the SDK keeps (or falls back to) the cached manifest, or none.
      * Safe to call again (on resume, say); sessions are counted once per instance.
+     *
+     * Returns within the config timeout (1.5 s by default) with the cached manifest when the
+     * fetch is slower. The fetch keeps going in the background (up to 30 s); a manifest that
+     * lands then is cached and applied, and [manifest], [Updates.state] and the other flows update.
      */
     public suspend fun start() {
         try {
@@ -233,20 +240,78 @@ public class IautiPlatform private constructor(
         }
     }
 
+    /** Bumped by every config load; a late manifest applies only if no newer load started since. */
+    private val configSeq = AtomicLong(0)
+
+    @Volatile private var lateConfig: Job? = null
+
+    /** Waits for a manifest fetch that outlived the config timeout to land (or give up). For tests. */
+    public suspend fun awaitLateConfig() {
+        lateConfig?.join()
+    }
+
     private suspend fun loadConfig() {
         val source = configSource ?: return
-        val text = bounded("config", configTimeoutMs) { source.load(info) }
-        if (text != null) {
-            val fresh = Manifest.parse(text)
-            if (fresh == null) {
-                error("config", IllegalArgumentException("manifest rejected: not JSON or schemaVersion != 1"))
-            } else {
-                guard("cache") { storage.set(key + "manifest", text) }
-                _manifest.value = fresh
-                emit { it.onConfig?.invoke(ConfigEvent(fresh.manifestVersion, ConfigOrigin.NETWORK)) }
+        val seq = configSeq.incrementAndGet()
+        // Detached from the caller so a source that ignores cancellation cannot hold start() up,
+        // and not cancelled at the budget: a slow link still gets a new rule or kill switch, applied
+        // when it arrives (the next launch would otherwise get a 304 for it and keep the stale cache).
+        val fetch = scope.async {
+            withTimeout(maxOf(configTimeoutMs, LATE_CONFIG_TIMEOUT_MS)) { source.load(info) }
+        }
+        val text = try {
+            withTimeoutOrNull(configTimeoutMs) { fetch.await() }
+                ?: if (fetch.isCompleted) fetch.await() else null.also { lateConfig(fetch, seq) }
+        } catch (e: CancellationException) {
+            if (!currentCoroutineContext().isActive) {
+                fetch.cancel()
+                throw e
+            }
+            error("config", e)
+            null
+        } catch (e: Throwable) {
+            error("config", e)
+            null
+        }
+        if (text != null) applyFresh(text)
+        evaluate(lookupStore = true)
+    }
+
+    private fun lateConfig(fetch: Deferred<String?>, seq: Long) {
+        error("config", IllegalStateException("timed out after $configTimeoutMs ms; still loading in the background"))
+        lateConfig = scope.launch {
+            val text = try {
+                fetch.await()
+            } catch (e: CancellationException) {
+                if (!isActive) throw e
+                error("config", e) // the background fetch hit its own upper timeout
+                null
+            } catch (e: Throwable) {
+                error("config", e)
+                null
+            } ?: return@launch
+            startMutex.withLock {
+                // A newer start() fetched since: its answer is fresher than this one.
+                if (seq != configSeq.get()) return@withLock
+                if (guard("config") { applyFresh(text) } == true) {
+                    guard("evaluate") { evaluate(lookupStore = true) }
+                    feedback.syncErrorSource()
+                }
             }
         }
-        evaluate(lookupStore = true)
+    }
+
+    /** Validates, caches and publishes a fetched manifest. False when it was rejected. */
+    private suspend fun applyFresh(text: String): Boolean {
+        val fresh = Manifest.parse(text)
+        if (fresh == null) {
+            error("config", IllegalArgumentException("manifest rejected: not JSON or schemaVersion != 1"))
+            return false
+        }
+        guard("cache") { storage.set(key + "manifest", text) }
+        _manifest.value = fresh
+        emit { it.onConfig?.invoke(ConfigEvent(fresh.manifestVersion, ConfigOrigin.NETWORK)) }
+        return true
     }
 
     /** The lowercase hex SHA-256 of this install's id, for `installAllowlist` (show it on a debug screen). */
@@ -997,6 +1062,10 @@ public class IautiPlatform private constructor(
         /** Facts the app knows up front (`plan`, `trial`). Providers override them. */
         public fun facts(values: Facts): Builder = apply { facts = values }
 
+        /**
+         * How long `start()` waits for the manifest (default 1.5 s). A slower fetch is not
+         * cancelled: it finishes in the background and its manifest is applied when it arrives.
+         */
         public fun configTimeout(ms: Long): Builder = apply { configTimeoutMs = ms }
         public fun factsTimeout(ms: Long): Builder = apply { factsTimeoutMs = ms }
         public fun clock(clock: () -> Long): Builder = apply { this.clock = clock }
@@ -1038,6 +1107,9 @@ public class IautiPlatform private constructor(
 }
 
 private const val PRESENCE_TIMEOUT_MS = 10_000L
+
+/** How long a manifest fetch may run on after the config timeout before it is given up. */
+private const val LATE_CONFIG_TIMEOUT_MS = 30_000L
 
 /** Tries per sink before the report is given up for that sink. */
 public const val MAX_ATTEMPTS: Int = 8

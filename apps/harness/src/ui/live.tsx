@@ -3,7 +3,7 @@
  * Harness"), so what the dashboard publishes shows up here, and feedback sent here arrives in the
  * dashboard. The live e2e suite drives this screen against a manifest it publishes first.
  */
-import { PlatformProvider, PlatformText, reactNativePlatform, useNotices, useStore, useUpdate, type KeyValueStorage, type ThreadMessage } from '@iauti/platform-react-native';
+import { PlatformProvider, PlatformText, reactNativePlatform, UpdatePrompt, useNotices, useStore, useUpdate, type KeyValueStorage, type ThreadMessage } from '@iauti/platform-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import * as ViewShot from 'react-native-view-shot';
@@ -17,6 +17,7 @@ const platform = (storage: KeyValueStorage) =>
 export function LiveScreen({ onBack, liveKey = LIVE_KEY }: { onBack(): void; liveKey?: string }) {
   const ops = useMemo(() => buildLiveClient((storage) => platform(storage), liveKey), [liveKey]);
   const [started, setStarted] = useState<string>('starting');
+  const [sdkPrompt, setSdkPrompt] = useState(false);
   useEffect(() => {
     ops.start().then(
       (r) => setStarted(`${r.source} · manifest ${r.manifest?.manifestVersion ?? '—'}`),
@@ -32,9 +33,17 @@ export function LiveScreen({ onBack, liveKey = LIVE_KEY }: { onBack(): void; liv
         <Label testID="live-start" muted>{started}</Label>
         <Refresh ops={ops} onDone={setStarted} />
         <LiveUpdate />
+        <Button
+          testID="live-sdk-prompt"
+          kind="secondary"
+          label={sdkPrompt ? 'Hide the SDK update prompt' : 'Show the SDK update prompt (<UpdatePrompt />)'}
+          onPress={() => setSdkPrompt((on) => !on)}
+        />
         <LiveNotices />
         <LiveFeedback ops={ops} />
       </ScrollView>
+      {/* Off by default: the live e2e suite reads this screen, and the prompt is modal. */}
+      {sdkPrompt ? <UpdatePrompt testID="live-update-prompt" /> : null}
     </PlatformProvider>
   );
 }

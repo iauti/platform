@@ -173,16 +173,37 @@ struct RootView: View {
 Not on IAUTI Platform Cloud? Use `StaticConfig(url:)` for the manifest and `WebhookSink(url:)`
 for feedback instead of `PlatformCloud`; everything else stays the same.
 
+`ops.updates.storeURL` is the manifest's `storeUrl`. Without one, it is the page the last store
+lookup reported: `itms-apps://apps.apple.com/app/id<id>` when the App Store id is known
+(`https://apps.apple.com/app/id<id>` on macOS), else the lookup's `trackViewUrl`. With nothing
+known yet, `await ops.updates.resolveStoreURL()` looks the app up by bundle id (with the
+installed `ITunesLookup`, else an `ITunesLookup` for the install's region; at most 1.5 s).
+`platformUpdatePrompt` does this when Update is tapped, so set `storeUrl` in the dashboard and
+the prompt never needs a lookup.
+
 `shouldShowBanner` waits for `start()` to finish, so a recommended prompt shows the freshest text
 of this launch; required and block show at once from the cached manifest. "Later" hides that
 prompt until its rule, target or text changes (spec §6.1): show a one-time alert once per
 `ops.updates.promptKey`.
 
 `start()` never throws. It loads the cached manifest, collects facts, fetches the config and
-evaluates. It waits at most 1.5 s for the config, 300 ms for each facts provider (in
-parallel), and, only when an update is due and a store source is installed, 1.5 s for the
-store lookup. If the network fails, the cached manifest is used. With no manifest at all,
-nothing is shown (`reason: .noManifest`).
+evaluates. The 1.5 s budget covers the config fetch only; the facts providers run alongside it
+with 300 ms each. Then, only when an update is due and a store source (`ITunesLookup`) is
+installed, it waits up to another 1.5 s for the store lookup. So `start()` takes about 1.5 s
+at most without a store source and about 3 s at most with one, plus the local work (reading
+storage, evaluating), which is not timed. The check-in after `start()` runs in the background;
+`refresh()` does the same load and then also waits for its check-in (up to 10 s), so call it
+from a `Task`. If the network fails, the cached
+manifest is used. With no manifest at all, nothing is shown (`reason: .noManifest`).
+
+A config fetch that misses the 1.5 s budget is not cancelled. `start()` goes on with the cached
+manifest, and the fetch keeps running in the background for up to 30 s
+(`IautiPlatform.lateConfigTimeout`). When it arrives, the manifest is cached and applied like
+one that came in time: `state` changes (observers and `ObservableObject` see it),
+`configOrigin` becomes `.network`, `onConfig` fires again and the update decision is
+re-evaluated (with the store lookup when an update is due). A late manifest is dropped when a
+newer `refresh()` has loaded since, and a late failure or invalid manifest is ignored. So an
+install on a link that is always slower than 1.5 s still gets new rules and kill switches.
 
 `IautiPlatform` is a `@MainActor` class. `ops.state` is readable synchronously. Observe it with
 `ObservableObject` (SwiftUI), `ops.states()` (an `AsyncStream`) or `ops.onChange { … }`.
@@ -216,12 +237,13 @@ with every check-in. `ops.presenceSnapshot()` returns what the next check-in wou
 
 With a push token the dashboard can remind outdated installs to update (Push reminders). Pass
 `pushTokenType` (`.apns`, `.fcm` for Firebase Messaging, `.expo`) or let the server infer it. On a
-tap, `UpdateNotification.open(userInfo:fallback:)` opens the store link the reminder carries and
-returns `false` for your own notifications:
+tap, `UpdateNotification.open(userInfo:platform:)` opens the store link the reminder carries (else
+`fallback:`, else this app's App Store page looked up by bundle id) and returns `false` for your
+own notifications:
 
 ```swift
 func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-  if await UpdateNotification.open(userInfo: response.notification.request.content.userInfo) { return }
+  if await UpdateNotification.open(userInfo: response.notification.request.content.userInfo, platform: ops) { return }
   // your own notifications
 }
 ```
@@ -364,7 +386,7 @@ ops.use(Plugin(name: "plan", facts: [{ ["plan": await Store.currentPlan()] }])) 
 | `StaticConfig(url:session:)` | config | GETs the manifest from any URL. Sends `If-None-Match` with the last ETag seen in this process; `304` keeps the cache. |
 | `BundledConfig(data:)`, `BundledConfig(resource:bundle:)` | config | A manifest inside the app. For offline apps, previews and tests. |
 | `WebhookSink(url:headers:name:acceptsAttachments:session:)` | feedback sink | POSTs each report as spec §11 JSON with `Idempotency-Key: <report id>`. 2xx is success (a `{"threadToken": "…"}` body is read). 408, 429 and 5xx are retried; other statuses give up. |
-| `ITunesLookup(bundleId:country:session:)` | store version | Reads `https://itunes.apple.com/lookup?bundleId=…`, so the SDK never asks for an update the store does not serve yet. Sends only the bundle id and country. |
+| `ITunesLookup(bundleId:country:session:)` | store version | Reads `https://itunes.apple.com/lookup?bundleId=…`, so the SDK never asks for an update the store does not serve yet, and remembers the App Store id for `ops.updates.storeURL` when the manifest has no `storeUrl`. Sends only the bundle id and country. |
 | `StoreKitReview()` (IautiPlatformReview) | review presenter | `AppStore.requestReview(in:)` on iOS 16+ / macOS 13+, `SKStoreReviewController` before that, nothing on tvOS. |
 | `UserDefaultsStorage(suiteName:)` | storage | The default. Pass an app group suite to share state with extensions. |
 | `MemoryStorage()` | storage | In memory only. For tests and previews. |
@@ -496,7 +518,8 @@ ignored, and the prompt is raised after `beforeSend` returns. Leave `captureFeed
 ## Privacy
 
 - Reading the manifest sends nothing about the user. `ITunesLookup` sends the bundle id and
-  country only.
+  country only. Without `ITunesLookup` installed, the SDK makes the same lookup only when the
+  user taps Update in `platformUpdatePrompt` and the manifest has no `storeUrl`.
 - The install id is a random UUID created once and kept in storage. Only its SHA-256
   (`installHash`) is ever compared with the manifest (`installAllowlist`); the id itself never
   leaves the device. Rollouts hash the id locally.

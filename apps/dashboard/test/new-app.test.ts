@@ -77,6 +77,19 @@ describe('setup snippets', () => {
     expect(kotlin!.code).toContain(`host = "${host}"`);
     expect(apiHostFor(undefined)).toBe(DEFAULT_API_HOST);
   });
+  it('the cloud project maps to the SDK default on its own domain, so no host is passed', () => {
+    expect(DEFAULT_API_HOST).toBe('https://api.iautilabs.com/functions/v1/platform-api');
+    const host = apiHostFor('https://vrikczqbetcgztgczzlt.supabase.co/');
+    expect(host).toBe(DEFAULT_API_HOST);
+    const [rn, swift, kotlin] = setupSnippets({ slug: 'a1', publicKey: key, apiHost: host });
+    for (const s of [rn!, swift!, kotlin!]) expect(s.code).not.toMatch(/host|supabase\.co/);
+  });
+  it('installs react-native-mmkv with the React Native SDK', () => {
+    const [rn] = setupSnippets({ slug: 'a1', publicKey: key, apiHost: DEFAULT_API_HOST });
+    expect(rn!.install.split(' ')).toContain('react-native-mmkv');
+    expect(rn!.install).not.toContain('#');
+    expect(rn!.code).toContain('Expo Go');
+  });
 });
 
 // ── the server action, with Supabase faked ────────────────────────────────────────────

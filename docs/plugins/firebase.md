@@ -17,7 +17,7 @@ ops
 
 | Plugin | Provides | Notes |
 |---|---|---|
-| `firebaseRemoteConfig(rc, { param?, fetch? })` | configSource | One **string** parameter holding the manifest JSON. `fetchAndActivate()` runs inside the 1.5 s budget. |
+| `firebaseRemoteConfig(rc, { param?, fetch? })` | configSource | One **string** parameter holding the manifest JSON. `fetchAndActivate()` runs inside the 1.5 s budget. React Native / JS only; Swift and Kotlin have no Remote Config source yet. |
 | `firestoreSink(db, { collection?, acceptsAttachments? })` | feedbackSink | One document per report id (`doc(id).set`), so retries never duplicate. `unavailable` / `deadline-exceeded` / network errors are retried. |
 | `firebaseStorageAttachments(storage, { prefix? })` | attachmentStore | `platform/reports/<id>/<file>`; the report gets the download URL. |
 
@@ -51,3 +51,16 @@ ops
   .use(firebaseRemoteConfig({ fetchAndActivate: () => fetchAndActivate(rc), getValue: (k) => getValue(rc, k) }))
   .use(firestoreSink({ collection: (c) => ({ doc: (id) => ({ set: (data) => setDoc(doc(db, c, id), data) }) }) }));
 ```
+
+## Fetch interval
+
+Remote Config caches fetched values for `minimumFetchIntervalMillis`, **12 hours by default**. Until
+that passes, `fetchAndActivate()` returns the cached manifest, so a new rule or a kill switch can take
+up to 12 hours to reach an app. Lower it for the manifest, for example to 5 minutes:
+
+```ts
+await remoteConfig().setConfigSettings({ minimumFetchIntervalMillis: 5 * 60 * 1000 });
+```
+
+Firebase throttles very short intervals in production; a few minutes is a safe floor.
+

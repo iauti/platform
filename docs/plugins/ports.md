@@ -18,7 +18,7 @@ Types are from `@iauti/platform` (`src/plugin.ts`). Swift and Kotlin use the sam
 ## `platform: PlatformPort`
 
 ```ts
-info(): AppInfo-without-app        // platform, version, build, osVersion, locale, region, installSource, bundleId
+info(): AppInfo-without-app        // platform, version, build, osVersion, locale, region, installSource, bundleId, appStoreId
 storage: KeyValueStorage           // get / set / remove strings; sync or async
 randomId?(): string                // default: crypto.getRandomValues UUID v4
 openUrl?(url): Promise<void>

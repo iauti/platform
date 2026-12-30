@@ -10,7 +10,7 @@ import Foundation
 ///
 /// ```swift
 /// func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
-///   if await UpdateNotification.open(userInfo: r.notification.request.content.userInfo) { return }
+///   if await UpdateNotification.open(userInfo: r.notification.request.content.userInfo, platform: platform) { return }
 ///   // … your own notifications
 /// }
 /// ```
@@ -60,13 +60,29 @@ public struct UpdateNotification: Sendable, Hashable {
     @discardableResult
     public static func open(userInfo: [AnyHashable: Any], fallback: URL? = nil) -> Bool {
       guard let update = parse(userInfo: userInfo) else { return false }
-      guard let url = update.storeUrl.flatMap(URL.init(string:)) ?? fallback else { return true }
+      if let url = update.storeUrl.flatMap(URL.init(string:)) ?? fallback { openURL(url) }
+      return true
+    }
+
+    /// Like `open(userInfo:fallback:)`; without a link in the payload or a `fallback` it opens this
+    /// app's own store page, looked up by bundle id (`platform.updates.resolveStoreURL()`).
+    @MainActor
+    @discardableResult
+    public static func open(userInfo: [AnyHashable: Any], fallback: URL? = nil, platform: IautiPlatform) async -> Bool {
+      guard let update = parse(userInfo: userInfo) else { return false }
+      var url = update.storeUrl.flatMap(URL.init(string:)) ?? fallback
+      if url == nil { url = await platform.updates.resolveStoreURL() }
+      if let url { openURL(url) }
+      return true
+    }
+
+    @MainActor
+    private static func openURL(_ url: URL) {
       #if canImport(UIKit) && !os(watchOS)
         UIApplication.shared.open(url)
       #else
         NSWorkspace.shared.open(url)
       #endif
-      return true
     }
   #endif
 }

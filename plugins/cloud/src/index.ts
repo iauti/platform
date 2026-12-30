@@ -34,7 +34,7 @@ export class ReportUploadFactory {
 }
 
 /** The hosted IAUTI Platform Cloud API. Self-hosters pass their own `host`. */
-export const PLATFORM_CLOUD_HOST = 'https://vrikczqbetcgztgczzlt.supabase.co/functions/v1/platform-api';
+export const PLATFORM_CLOUD_HOST = 'https://api.iautilabs.com/functions/v1/platform-api';
 
 type Fetch = typeof fetch;
 

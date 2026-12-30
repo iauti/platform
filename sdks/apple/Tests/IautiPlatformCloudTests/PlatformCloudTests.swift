@@ -88,7 +88,7 @@ struct ManifestTests {
 
     let requests = t.sent("GET /v1/manifest")
     #expect(requests.count == 2)
-    #expect(requests[0].url?.absoluteString == "https://vrikczqbetcgztgczzlt.supabase.co/functions/v1/platform-api/v1/manifest")
+    #expect(requests[0].url?.absoluteString == "https://api.iautilabs.com/functions/v1/platform-api/v1/manifest")
     #expect(requests[0].value(forHTTPHeaderField: "x-platform-key") == key)
     #expect(requests[0].value(forHTTPHeaderField: "Accept") == "application/json")
     #expect(requests[0].value(forHTTPHeaderField: "If-None-Match") == nil)

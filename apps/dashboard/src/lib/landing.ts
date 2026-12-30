@@ -40,6 +40,8 @@ import { reactNativePlatform, storeReview }
 import { platformCloud } from '@iauti/platform-cloud'
 
 export const ops = createPlatform({ app: 'my-app' })
+  // state in react-native-mmkv
+  // (Expo Go: AsyncStorage)
   .use(reactNativePlatform())
   .use(platformCloud({ key: 'ipk_…' }))
   .use(storeReview())

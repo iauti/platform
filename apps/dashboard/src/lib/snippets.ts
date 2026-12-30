@@ -22,11 +22,19 @@ export interface Snippet {
   code: string;
 }
 
-export const DEFAULT_API_HOST = 'https://vrikczqbetcgztgczzlt.supabase.co/functions/v1/platform-api';
+/** IAUTI Platform Cloud's API on its custom domain: the SDKs' default (`PLATFORM_CLOUD_HOST`). */
+export const DEFAULT_API_HOST = 'https://api.iautilabs.com/functions/v1/platform-api';
 
-/** The hosted API base for a Supabase project URL; the cloud default when it is not set. */
+/** IAUTI Platform Cloud's own Supabase project, whose API the custom domain serves. */
+const CLOUD_SUPABASE_URL = 'https://vrikczqbetcgztgczzlt.supabase.co';
+
+/**
+ * The hosted API base for a Supabase project URL; the cloud default when it is not set or is the
+ * cloud's own project (so the snippets leave `host` out and apps follow the SDK default).
+ */
 export function apiHostFor(supabaseUrl: string | undefined): string {
   const base = (supabaseUrl ?? '').trim().replace(/\/+$/, '');
+  if (base.toLowerCase() === CLOUD_SUPABASE_URL) return DEFAULT_API_HOST;
   return /^https?:\/\//.test(base) ? `${base}/functions/v1/platform-api` : DEFAULT_API_HOST;
 }
 
@@ -50,11 +58,13 @@ export function setupSnippets({ slug, publicKey, apiHost, iosBundleId }: Snippet
     {
       id: 'react-native',
       label: 'React Native',
-      install: 'npm install @iauti/platform @iauti/platform-react-native @iauti/platform-cloud',
+      install: 'npm install @iauti/platform @iauti/platform-react-native @iauti/platform-cloud react-native-mmkv',
       code: `import { createPlatform, updates, notices, feedback, review } from '@iauti/platform'
 import { reactNativePlatform, storeReview } from '@iauti/platform-react-native'
 import { platformCloud } from '@iauti/platform-cloud'
 
+// State (cached manifest, install id) lives in react-native-mmkv. Expo Go has no MMKV:
+// there it uses @react-native-async-storage/async-storage (npx expo install it).
 export const ops = createPlatform({ app: '${slug}' })
   .use(reactNativePlatform())
   .use(platformCloud({ key: '${publicKey}'${custom ? `, host: '${host}'` : ''} }))
@@ -62,7 +72,9 @@ export const ops = createPlatform({ app: '${slug}' })
   .with(updates()).with(notices()).with(feedback()).with(review())
 
 // at startup
-await ops.start()`,
+await ops.start()
+
+// In your root component: <PlatformProvider ops={ops}><UpdatePrompt />…</PlatformProvider>`,
     },
     {
       id: 'swift',

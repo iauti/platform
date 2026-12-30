@@ -65,7 +65,7 @@ public class PlatformCloud(
 ) : PluginProvider {
     public companion object {
         /** The hosted IAUTI Platform Cloud API. Self-hosters pass their own `host`. */
-        public const val DEFAULT_HOST: String = "https://vrikczqbetcgztgczzlt.supabase.co/functions/v1/platform-api"
+        public const val DEFAULT_HOST: String = "https://api.iautilabs.com/functions/v1/platform-api"
     }
 
     public val host: String = host.trimEnd('/')

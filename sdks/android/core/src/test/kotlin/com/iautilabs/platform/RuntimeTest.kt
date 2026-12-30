@@ -129,6 +129,70 @@ class RuntimeTest {
         assertContains(rec.errors, "config")
     }
 
+    private fun killSwitch(version: Long) =
+        """{"schemaVersion":1,"manifestVersion":$version,"rules":[{"id":"kill-$version","when":{"version":{"eq":"1.2.0"}},"outcome":"block"}]}"""
+
+    @Test
+    fun aManifestThatArrivesAfterTheBudgetIsAppliedInTheBackground() = runBlocking {
+        val storage = MemoryStorage()
+        builder(storage = storage).use(BundledConfig(MANIFEST)).build().start()
+        val rec = Recorder()
+        val ops = builder(storage = storage).configTimeout(100).use(object : ConfigSource {
+            override suspend fun load(info: AppInfo): String {
+                delay(400)
+                return killSwitch(8)
+            }
+        }).use(rec.hooks).build()
+        val started = System.nanoTime()
+        ops.start()
+        val ms = (System.nanoTime() - started) / 1_000_000
+        assertTrue(ms < 400, "start took $ms ms")
+        // start() returned at the budget with the cached manifest.
+        assertEquals(7L, ops.manifest.value?.manifestVersion)
+        assertEquals(Outcome.RECOMMENDED, ops.updates.state.value.outcome)
+        assertTrue(ops.updates.settled.value)
+        assertContains(rec.errors, "config")
+
+        ops.awaitLateConfig()
+        assertEquals(8L, ops.manifest.value?.manifestVersion)
+        assertEquals(Outcome.BLOCK, ops.updates.state.value.outcome)
+        assertEquals("kill-8", ops.updates.state.value.ruleId)
+        assertContains(rec.events, "config:NETWORK:8")
+        assertEquals(8L, Manifest.parse(storage.get("platform.suitcase.manifest")!!)?.manifestVersion)
+    }
+
+    @Test
+    fun aLateManifestLosesToANewerLoad() = runBlocking {
+        val calls = AtomicInteger(0)
+        val ops = builder().configTimeout(100).use(object : ConfigSource {
+            override suspend fun load(info: AppInfo): String =
+                if (calls.incrementAndGet() == 1) killSwitch(8).also { delay(400) } else killSwitch(9)
+        }).build()
+        ops.start()
+        assertNull(ops.manifest.value)
+        ops.start() // on resume: the second fetch answers in time
+        assertEquals(9L, ops.manifest.value?.manifestVersion)
+        ops.awaitLateConfig()
+        assertEquals(9L, ops.manifest.value?.manifestVersion, "the first, older fetch must not overwrite it")
+    }
+
+    @Test
+    fun aLateFetchThatFailsKeepsTheCache() = runBlocking {
+        val storage = MemoryStorage()
+        builder(storage = storage).use(BundledConfig(MANIFEST)).build().start()
+        val rec = Recorder()
+        val ops = builder(storage = storage).configTimeout(50).use(object : ConfigSource {
+            override suspend fun load(info: AppInfo): String {
+                delay(200)
+                throw java.io.IOException("reset")
+            }
+        }).use(rec.hooks).build()
+        ops.start()
+        ops.awaitLateConfig()
+        assertEquals(7L, ops.manifest.value?.manifestVersion)
+        assertEquals(2, rec.errors.count { it == "config" }, "the timeout and the late failure")
+    }
+
     @Test
     fun startFailsOpenWithABlockingSource() = runBlocking {
         val ops = builder().configTimeout(100).use(object : ConfigSource {

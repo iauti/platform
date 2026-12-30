@@ -11,11 +11,15 @@ import java.util.concurrent.ConcurrentHashMap
  * Reads the manifest from a static URL (the IAUTI Platform CDN, S3, a Supabase bucket, GitHub Pages).
  * Sends `If-None-Match` with the last ETag; a 304 returns null so the cached manifest stays.
  * Sends nothing about the user.
+ *
+ * [timeoutMs] bounds the connect and the read each. It is longer than the runtime's config
+ * timeout on purpose: `start()` returns at its budget with the cached manifest, and a fetch still
+ * running then finishes in the background and is applied when it lands.
  */
 public class StaticConfig(
     private val url: String,
     private val headers: Map<String, String> = emptyMap(),
-    private val timeoutMs: Int = 1_500,
+    private val timeoutMs: Int = 10_000,
 ) : ConfigSource {
     @Volatile private var etag: String? = null
 

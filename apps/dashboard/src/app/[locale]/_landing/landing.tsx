@@ -13,7 +13,7 @@ const SIGN_UP = '/login';
 export const DASHBOARD = '/dashboard';
 
 type Feature = { title: string; problem: string; solution: string };
-const FAQ = ['startup', 'lockIn', 'data', 'platforms'] as const;
+const FAQ = ['startup', 'oneModule', 'haveFirebase', 'lockIn', 'goesAway', 'data', 'platforms'] as const;
 
 const Eyebrow = ({ children }: { children: React.ReactNode }) => (
   <span className="text-meta font-bold tracking-[0.12em] text-accent-text uppercase">{children}</span>

@@ -5,9 +5,14 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
 }
 
-// Maven Central-ready publishing for every module. Nothing is published from here yet:
-// `./gradlew publishToMavenLocal` works; Central needs credentials and a signing key
-// (signingInMemoryKey / signingInMemoryKeyPassword Gradle properties).
+// Maven Central-ready publishing for every module. Nothing is published from here: see PUBLISHING.md.
+// - `./gradlew publishToMavenLocal`: unsigned, for local use.
+// - `./gradlew centralBundle`: signs every module (signingInMemoryKey / signingInMemoryKeyPassword
+//   Gradle properties, or ORG_GRADLE_PROJECT_signingInMemoryKey / …Password env vars) and zips them as a
+//   Central Portal bundle in build/central/. Uploading it is a manual step at central.sonatype.com.
+val centralStaging = layout.buildDirectory.dir("central-staging")
+val releaseVersion = property("VERSION_NAME") as String
+
 subprojects {
     group = property("GROUP") as String
     version = property("VERSION_NAME") as String
@@ -40,6 +45,26 @@ subprojects {
                     }
                 }
             }
+            extensions.configure<PublishingExtension> {
+                repositories {
+                    maven {
+                        name = "centralStaging"
+                        url = uri(centralStaging)
+                    }
+                }
+            }
+            tasks.withType<PublishToMavenRepository>()
+                .matching { it.name.endsWith("ToCentralStagingRepository") }
+                .configureEach {
+                    doFirst {
+                        if (project.findProperty("signingInMemoryKey") == null) {
+                            throw GradleException(
+                                "Maven Central needs signed artifacts: set signingInMemoryKey and " +
+                                    "signingInMemoryKeyPassword (see sdks/android/PUBLISHING.md).",
+                            )
+                        }
+                    }
+                }
             extensions.configure<SigningExtension> {
                 val key = findProperty("signingInMemoryKey") as String?
                 if (key != null) {
@@ -49,4 +74,18 @@ subprojects {
             }
         }
     }
+}
+
+// A Central Portal bundle: every module's jars/AARs, sources, javadoc, POM, .asc signatures and
+// checksums in the Maven repository layout. Upload it by hand (PUBLISHING.md); no credentials here.
+tasks.register<Zip>("centralBundle") {
+    group = "publishing"
+    description = "Signs every module and zips them for upload to the Maven Central Portal."
+    dependsOn(subprojects.map { "${it.path}:publishAllPublicationsToCentralStagingRepository" })
+    from(centralStaging) {
+        include("**/$releaseVersion/**")
+        exclude("**/maven-metadata*")
+    }
+    archiveFileName.set("iauti-platform-android-$releaseVersion-bundle.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("central"))
 }
