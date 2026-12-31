@@ -30,10 +30,13 @@ jobs:
   # The native SDKs: the same conformance fixtures as js-core, so a spec change that only the
   # TypeScript side follows fails here.
   swift:
-    runs-on: macos-15
+    # macos-26 (Xcode 26): older default toolchains copy Localizable.xcstrings instead of compiling
+    # it under `swift test`, so the UI strings tests would see raw keys.
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - run: swift --version
       - run: swift test
 
   kotlin:
