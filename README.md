@@ -43,6 +43,8 @@ await ops.review.moment('export_done');
 
 ## Docs
 
+- **Start here:** [Only update rules, in 10 minutes](docs/quickstart-updates.md) ·
+  [Keep Firebase Remote Config](docs/keep-firebase.md)
 - [Concepts](docs/concepts.md): manifest, modules, plugins, outcomes, privacy
 - Integrate: [React Native / Expo](docs/react-native.md) · [iOS](docs/ios.md) · [Android](docs/android.md)
 - [Host the manifest](docs/hosting.md) · [IAUTI Platform Cloud and `identify`](docs/cloud.md) ·
