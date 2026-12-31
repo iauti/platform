@@ -7,7 +7,7 @@ export interface DailyRow { day: string; platform: string; app_version: string; 
 export interface StackedSeries {
   days: string[];
   series: { key: string; label: string; color: string; values: number[] }[];
-  /** Day index where a version first has installs inside the window (not on day 0). */
+  /** Day index where a version first has installs, after the window's first day with any check-ins. */
   markers: { index: number; label: string; color: string }[];
 }
 
@@ -54,9 +54,15 @@ export function stackByVersion(rows: DailyRow[], from: string, to: string, withP
       values: days.map((_, i) => rest.reduce((sum, [, s]) => sum + (s.values[i] ?? 0), 0)),
     });
   }
+  // A version that shows up on the first day the app has any check-ins in the window is not a new
+  // release, only the start of the data (a new app, or a range that starts before its first check-in).
+  const firstOf = (v: number[]) => v.findIndex((n) => n > 0);
+  const starts = series.map((s) => firstOf(s.values)).filter((i) => i >= 0);
+  const dataStart = starts.length ? Math.min(...starts) : 0;
   const markers = series
     .filter((s) => s.key !== 'other')
-    .map((s) => ({ index: s.values.findIndex((v) => v > 0), label: s.label, color: s.color }))
-    .filter((m) => m.index > 0);
+    .map((s) => ({ index: firstOf(s.values), label: s.label, color: s.color }))
+    .filter((m) => m.index > dataStart)
+    .sort((a, b) => a.index - b.index);
   return { days, series, markers };
 }

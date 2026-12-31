@@ -34,6 +34,17 @@ export function StackedArea({ data }: { data: StackedSeries }) {
     const down = bottom.map((v, i) => `${x(i)},${y(v)}`).reverse().join(' L');
     return { d: `M${up} L${down} Z`, line: `M${up}`, color: s.color, key: s.key };
   });
+  // Markers on the same day share one line and stack their labels; a day close to the previous
+  // labelled day starts its labels below that day's, so neighbouring labels never overlap.
+  const groups: { index: number; row: number; items: typeof markers }[] = [];
+  for (const m of markers) {
+    const last = groups[groups.length - 1];
+    if (last && last.index === m.index) last.items.push(m);
+    else {
+      const near = last && (x(m.index) - x(last.index)) / W < 0.14;
+      groups.push({ index: m.index, row: near ? last.row + last.items.length : 0, items: [m] });
+    }
+  }
   const ticks = [0, 0.5, 1].map((f) => Math.round(niceMax * f));
   const labelEvery = Math.max(1, Math.ceil(days.length / 6));
 
@@ -65,16 +76,23 @@ export function StackedArea({ data }: { data: StackedSeries }) {
                 <path d={p.line} fill="none" stroke={p.color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
               </g>
             ))}
-            {markers.map((m) => (
-              <line key={m.label} x1={x(m.index)} x2={x(m.index)} y1={0} y2={H} stroke={chart.cursor} strokeOpacity={0.35} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+            {groups.map((g) => (
+              <line key={g.index} x1={x(g.index)} x2={x(g.index)} y1={0} y2={H} stroke={chart.cursor} strokeOpacity={0.35} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
             ))}
             {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={0} y2={H} stroke={chart.cursor} strokeOpacity={0.35} vectorEffect="non-scaling-stroke" /> : null}
           </svg>
-          {markers.map((m) => (
-            <div key={m.label} className="pointer-events-none absolute -top-1 -translate-x-1/2 rounded-control bg-surface px-1.5 text-meta font-semibold whitespace-nowrap" style={{ left: `${(x(m.index) / W) * 100}%`, color: m.color }}>
-              {m.label}
-            </div>
-          ))}
+          {groups.map((g) => {
+            const f = x(g.index) / W;
+            // Near an edge the labels hang inwards from the line instead of centring on it.
+            const align = f > 0.85 ? '-translate-x-full items-end' : f < 0.15 ? 'items-start' : '-translate-x-1/2 items-center';
+            return (
+              <div key={g.index} className={`pointer-events-none absolute flex flex-col gap-0.5 ${align}`} style={{ left: `${f * 100}%`, top: `calc(${g.row} * 1.25rem - 0.25rem)` }}>
+                {g.items.map((m) => (
+                  <span key={m.label} className="rounded-control bg-surface px-1.5 text-meta font-semibold whitespace-nowrap" style={{ color: m.color }}>{m.label}</span>
+                ))}
+              </div>
+            );
+          })}
           {hover !== null ? (
             <div
               className="pointer-events-none absolute top-2 z-10 min-w-40 rounded-field border border-line bg-surface px-3 py-2 text-label shadow-menu"

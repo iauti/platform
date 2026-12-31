@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Button, ButtonLink, Card, CardBody, CardFoot, Notice, PageHeader, Pill, Table, hintClass, toneDot } from '@/components/ui';
 import { accountFor, latestWithdrawal } from '@/lib/account';
 import { needsAttention, statusLine, usageRows } from '@/lib/billing';
+import { PRICES } from '@/lib/landing';
 import { num } from '@/lib/format';
 import { projectBySlug } from '@/lib/projects';
 import { WITHDRAWAL_COPY, withdrawalState } from '@/lib/withdrawal';
@@ -47,14 +48,26 @@ export default async function Billing({ params, searchParams }: { params: Promis
                     <Button type="submit">Fix the payment</Button>
                   </form>
                 ) : (
-                  upgrades(entitlements.plan, account?.has_billing && entitlements.plan !== 'free').map((u) => (
-                    <form key={`${u.plan}-${u.interval}`} action={upgrade}>
-                      <input type="hidden" name="slug" value={slug} />
-                      <input type="hidden" name="plan" value={u.plan} />
-                      <input type="hidden" name="interval" value={u.interval} />
-                      <Button type="submit" variant={u.primary ? 'primary' : 'secondary'}>{u.label}</Button>
-                    </form>
-                  ))
+                  <div className="w-full divide-y divide-line">
+                    {upgrades(entitlements.plan, account?.has_billing && entitlements.plan !== 'free').map((row) => (
+                      <div key={row.plan} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
+                        <div>
+                          <p className="font-semibold text-ink">Upgrade to {row.name}</p>
+                          <p className={hintClass}>{row.tagline}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {row.options.map((u) => (
+                            <form key={u.interval} action={upgrade}>
+                              <input type="hidden" name="slug" value={slug} />
+                              <input type="hidden" name="plan" value={row.plan} />
+                              <input type="hidden" name="interval" value={u.interval} />
+                              <Button type="submit" variant="secondary">{u.label}</Button>
+                            </form>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
                 {account?.has_billing && !attention ? (
                   <form action={manageBilling}>
@@ -117,19 +130,26 @@ export default async function Billing({ params, searchParams }: { params: Promis
 }
 
 /**
- * The upgrade buttons: each plan above the account's. On Free, monthly and yearly (Checkout); on a
- * paid plan one button per plan, which opens the portal's plan change (interval kept by Stripe).
+ * The upgrade offers: one row per plan above the account's, none drawn as selected (the current
+ * plan is the pill in the card's header). On Free, a monthly and a yearly button with their prices
+ * (Checkout); on a paid plan one button per plan, which opens the portal's plan change (interval
+ * kept by Stripe, prorated).
  */
 function upgrades(plan: PlanId, paying: boolean | undefined) {
-  const above = plansAbove(plan);
-  return above.flatMap((id, i) =>
-    paying
-      ? [{ plan: id, interval: 'month' as const, label: `Change to ${PLANS[id].name}`, primary: i === 0 }]
-      : [
-          { plan: id, interval: 'month' as const, label: `${PLANS[id].name}, monthly`, primary: i === 0 },
-          { plan: id, interval: 'year' as const, label: `${PLANS[id].name}, yearly`, primary: false },
-        ],
-  );
+  return plansAbove(plan).map((id) => {
+    const price = PRICES[id as keyof typeof PRICES];
+    return {
+      plan: id,
+      name: PLANS[id].name,
+      tagline: PLANS[id].tagline,
+      options: paying
+        ? [{ interval: 'month' as const, label: `Change to ${PLANS[id].name}` }]
+        : [
+            { interval: 'month' as const, label: `€${price.month} / month` },
+            { interval: 'year' as const, label: `€${price.year} / year` },
+          ],
+    };
+  });
 }
 
 const yes = (b: boolean) => (b ? 'Yes' : '–');

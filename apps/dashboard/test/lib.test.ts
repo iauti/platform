@@ -52,6 +52,16 @@ describe('stackByVersion', () => {
     ]);
     expect(s.markers.map((m) => [m.label, m.index])).toEqual([['0.2.0', 1]]);
   });
+  it('marks nothing on the first day the app has check-ins, which is the start of the data', () => {
+    const late = [
+      { day: '2026-12-02', platform: 'ios', app_version: '0.1.0', installs: 3 },
+      { day: '2026-12-02', platform: 'android', app_version: '0.3.0', installs: 2 },
+      { day: '2026-12-03', platform: 'android', app_version: '0.4.0', installs: 1 },
+      { day: '2026-12-03', platform: 'ios', app_version: '0.2.0', installs: 1 },
+    ];
+    const s = stackByVersion(late, '2026-12-01', '2026-12-03', true);
+    expect(s.markers.map((m) => [m.label, m.index])).toEqual([['Android 0.4.0', 2], ['iOS 0.2.0', 2]]);
+  });
   it('folds the smallest versions into "other"', () => {
     const s = stackByVersion(rows, '2026-12-01', '2026-12-03', true, 1);
     expect(s.series.map((x) => x.key)).toEqual(['other', 'ios:0.1.0']);
