@@ -4,7 +4,7 @@ Nothing in this repository publishes by itself. The build creates a **signed bun
 to the Maven Central Portal by hand. No credentials or keys are stored in the repository.
 
 The modules are published under group `com.iautilabs.platform` (`GROUP` in `gradle.properties`), with
-version `VERSION_NAME` (now `0.5.0`): `core`, `cloud`, `android`, `review`, `sentry`, `ui`. Each one
+version `VERSION_NAME` (it follows the npm version): `core`, `cloud`, `android`, `review`, `sentry`, `ui`. Each one
 has a POM (name, description, URL, MIT licence, developer, SCM), a sources jar, a javadoc jar and an
 `.asc` signature for every file.
 

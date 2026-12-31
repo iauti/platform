@@ -20,24 +20,8 @@ Google Play Services. Min SDK 24.
 
 ## Install
 
-The artifacts are **not on Maven Central (or JitPack) yet**, so `implementation(…)` alone will not
-resolve. Get the source first, next to your app:
-
-```sh
-git clone https://github.com/iauti/platform.git
-```
-
-Then either use a composite build, in your app's `settings.gradle.kts` (Gradle builds the modules
-from source and swaps them in for the coordinates below):
-
-```kotlin
-includeBuild("../platform/sdks/android")
-```
-
-or publish them to your local Maven repository once (`cd platform/sdks/android && ./gradlew
-publishToMavenLocal`, JDK 17 and an Android SDK) and add `mavenLocal()` to your repositories.
-
-Then:
+The artifacts are on Maven Central. With `mavenCentral()` in your repositories (the default in new
+Android projects):
 
 ```kotlin
 dependencies {
