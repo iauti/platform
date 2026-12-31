@@ -5,7 +5,7 @@ import { LegalLinks } from '@/components/legal-links';
 import { SdkSnippets } from '@/components/sdk-snippets';
 import { ButtonLink, Card, CardBody, Logo } from '@/components/ui';
 import { Link } from '@/i18n/navigation';
-import { DOCS_URL, REPO_URL, RETENTION_MONTHS, HERO_SNIPPETS, START_TIMEOUT_SECONDS } from '@/lib/landing';
+import { DOCS_URL, FIREBASE_GUIDE_URL, QUICKSTART_URL, REPO_URL, RETENTION_MONTHS, HERO_SNIPPETS, START_TIMEOUT_SECONDS } from '@/lib/landing';
 import { foundingLockDate, planPrices } from '@/legal/parts';
 import { Examples } from './examples';
 
@@ -102,6 +102,11 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
                 <ButtonLink href={REPO_URL} variant="secondary" size="lg">{t('cta.sdk')}</ButtonLink>
               </div>
               <p className="text-label text-muted">{t('hero.note')}</p>
+              <p className="text-label text-muted">
+                {t.rich('hero.guide', {
+                  guide: (chunks) => <a href={QUICKSTART_URL} className="font-semibold text-ink underline underline-offset-2">{chunks}</a>,
+                })}
+              </p>
             </div>
             <SdkSnippets
               variant="hero"
@@ -178,7 +183,13 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
             {FAQ.map((id) => (
               <div key={id} className="flex flex-col gap-2">
                 <dt className="text-heading font-bold text-ink">{t(`faq.items.${id}.q`)}</dt>
-                <dd className="text-body text-body-2">{t(`faq.items.${id}.a`, { seconds: START_TIMEOUT_SECONDS, months: RETENTION_MONTHS })}</dd>
+                <dd className="text-body text-body-2">
+                  {t.rich(`faq.items.${id}.a`, {
+                    seconds: START_TIMEOUT_SECONDS,
+                    months: RETENTION_MONTHS,
+                    firebase: (chunks) => <a href={FIREBASE_GUIDE_URL} className="underline underline-offset-2 hover:text-ink">{chunks}</a>,
+                  })}
+                </dd>
               </div>
             ))}
           </dl>

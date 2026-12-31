@@ -24,6 +24,7 @@
       "titleAccent": "Decide which ones may run.",
       "subtitle": "Update rules, in-app notices, feedback with screenshots and push reminders for users on old builds — one SDK for React Native, iOS and Android, one dashboard for every app you ship.",
       "note": "Free for one app. No card needed. MIT-licensed SDKs, data in the EU.",
+      "guide": "Only need the forced update? <guide>Set it up in 10 minutes</guide>.",
       "snippetLabel": "Setup in a {sdk} app",
       "sdkTabs": "Choose your SDK"
     },
@@ -196,7 +197,7 @@
         },
         "haveFirebase": {
           "q": "I already host a minimum version myself.",
-          "a": "Keep your hosting. The SDK reads its rules from a static JSON file on your own server, bucket or GitHub, and in React Native also from Firebase Remote Config. You add rollout rules, the kill switch and the offline cache without a new backend."
+          "a": "Keep your hosting. The SDK reads its rules from a static JSON file on your own server, bucket or GitHub, and in React Native also from <firebase>Firebase Remote Config</firebase>. You add rollout rules, the kill switch and the offline cache without a new backend."
         },
         "lockIn": {
           "q": "Am I locked in?",

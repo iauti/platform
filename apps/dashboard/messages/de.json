@@ -24,6 +24,7 @@
       "titleAccent": "Entscheiden Sie, welche laufen dürfen.",
       "subtitle": "Update-Regeln, In-App-Hinweise, Feedback mit Screenshots und Push-Erinnerungen für Nutzer alter Builds — ein SDK für React Native, iOS und Android, ein Dashboard für alle Ihre Apps.",
       "note": "Kostenlos für eine App. Keine Kreditkarte nötig. SDKs unter MIT-Lizenz, Daten in der EU.",
+      "guide": "Nur das Pflicht-Update? <guide>In 10 Minuten eingerichtet</guide>.",
       "snippetLabel": "Einrichtung in einer {sdk}-App",
       "sdkTabs": "SDK wählen"
     },
@@ -196,7 +197,7 @@
         },
         "haveFirebase": {
           "q": "Ich hoste die Mindestversion schon selbst.",
-          "a": "Behalten Sie Ihr Hosting. Das SDK liest seine Regeln aus einer statischen JSON-Datei auf Ihrem Server, Bucket oder GitHub, in React Native auch aus Firebase Remote Config. Rollout-Regeln, Kill-Switch und Offline-Cache kommen dazu, ohne neues Backend."
+          "a": "Behalten Sie Ihr Hosting. Das SDK liest seine Regeln aus einer statischen JSON-Datei auf Ihrem Server, Bucket oder GitHub, in React Native auch aus <firebase>Firebase Remote Config</firebase>. Rollout-Regeln, Kill-Switch und Offline-Cache kommen dazu, ohne neues Backend."
         },
         "lockIn": {
           "q": "Bin ich gebunden?",

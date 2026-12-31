@@ -5,6 +5,10 @@
  */
 export const REPO_URL = 'https://github.com/iauti/platform';
 export const DOCS_URL = `${REPO_URL}#docs`;
+/** The 10-minute guide for teams that only want update rules. */
+export const QUICKSTART_URL = `${REPO_URL}/blob/main/docs/quickstart-updates.md`;
+/** Using the SDK with an existing Firebase Remote Config setup. */
+export const FIREBASE_GUIDE_URL = `${REPO_URL}/blob/main/docs/keep-firebase.md`;
 
 /** Euro amounts per paid plan, VAT included where it applies (terms §3). */
 export const PRICES = {
