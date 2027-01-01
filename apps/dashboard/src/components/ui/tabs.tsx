@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 
 /** Underlined tabs across the top of a card, as links (feedback by status). */
 export function TabLinks({ label, items }: { label: string; items: { href: string; label: React.ReactNode; count?: number; active: boolean }[] }) {

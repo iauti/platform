@@ -18,5 +18,6 @@ export default defineConfig({
       '@iauti/platform-editor': fileURLToPath(new URL('../../packages/editor/src/index.ts', import.meta.url)),
     },
   },
-  test: { include: ['test/**/*.test.{ts,tsx}'] },
+  // next-intl imports 'next/navigation' without an extension; inlined, Vite resolves it.
+  test: { include: ['test/**/*.test.{ts,tsx}'], server: { deps: { inline: ['next-intl'] } } },
 });

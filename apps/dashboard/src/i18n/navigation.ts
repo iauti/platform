@@ -1,7 +1,13 @@
 import { createNavigation } from 'next-intl/navigation';
 import { routing, SITE_ORIGIN, type Locale, type PublicPage } from './routing';
 
-export const { Link, getPathname, usePathname } = createNavigation(routing);
+const nav = createNavigation(routing);
+export const { Link, getPathname, usePathname, useRouter } = nav;
+
+/** next-intl's redirect, declared as a function so TypeScript knows nothing runs after it. */
+export function redirect(...args: Parameters<typeof nav.redirect>): never {
+  return nav.redirect(...args);
+}
 
 /** Absolute URL of a public page in a language. */
 export const pageUrl = (locale: Locale, href: PublicPage) => `${SITE_ORIGIN}${getPathname({ locale, href })}`;

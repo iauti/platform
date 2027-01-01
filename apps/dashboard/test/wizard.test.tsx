@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToString as render } from 'react-dom/server';
+import { withIntl } from './support/intl';
 import type { StoreApp } from '../src/lib/stores';
 
 /** Server rendering separates adjacent text with <!-- -->; drop it so assertions read naturally. */
-const renderToString = (node: React.ReactNode) => render(node).replaceAll('<!-- -->', '');
+const renderToString = (node: React.ReactNode) => render(withIntl(node)).replaceAll('<!-- -->', '');
 
-vi.mock('../src/app/new/actions', () => ({ findApps: vi.fn(), findOnPlay: vi.fn(), checkSlug: vi.fn(), createApp: vi.fn() }));
+vi.mock('../src/app/[locale]/(app)/new/actions', () => ({ findApps: vi.fn(), findOnPlay: vi.fn(), checkSlug: vi.fn(), createApp: vi.fn() }));
 
-const { AddAppWizard, inputFrom } = await import('../src/app/new/wizard');
-const { FindStep } = await import('../src/app/new/find-step');
-const { DefaultsStep } = await import('../src/app/new/defaults-step');
+const { AddAppWizard, inputFrom } = await import('../src/app/[locale]/(app)/new/wizard');
+const { FindStep } = await import('../src/app/[locale]/(app)/new/find-step');
+const { DefaultsStep } = await import('../src/app/[locale]/(app)/new/defaults-step');
 const noop = () => {};
 
 const iosApp: StoreApp = {

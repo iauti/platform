@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import { segmented } from './styles';
 
 type Look = keyof Omit<typeof segmented, 'option'>;

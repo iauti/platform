@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import { textLink } from './styles';
 
 /** The page's h1, what the page is for, and its actions on the right (they wrap under on phones). */

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 
-vi.mock('../src/app/p/[slug]/push/actions', () => ({ saveProvider: vi.fn() }));
+vi.mock('../src/app/[locale]/(app)/p/[slug]/push/actions', () => ({ saveProvider: vi.fn() }));
 
 const { readTextFile, MAX_TEXT_FILE_BYTES } = await import('../src/components/ui');
 const { keyIdFromP8Name, PROVIDER_INFO } = await import('../src/lib/push');
-const { ProviderForm } = await import('../src/app/p/[slug]/push/provider-form');
+const { ProviderForm } = await import('../src/app/[locale]/(app)/p/[slug]/push/provider-form');
 
 const file = (name: string, text: string, size = text.length) => ({ name, size, text: async () => text });
 

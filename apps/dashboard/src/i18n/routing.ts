@@ -1,8 +1,8 @@
 import { defineRouting } from 'next-intl/routing';
 
 /**
- * Languages of the public pages (landing and legal): English at the root, German under /de.
- * The dashboard itself is English and lives outside the `[locale]` segment.
+ * Languages of every page, public and dashboard: English at the root, German under /de.
+ * The dashboard's own language preference is in dashboard.ts.
  */
 export const routing = defineRouting({
   locales: ['en', 'de'],
@@ -10,6 +10,8 @@ export const routing = defineRouting({
   localePrefix: 'as-needed',
   // A visitor's browser language does not redirect them; the switch in the header does.
   localeDetection: false,
+  // The dashboard's switch remembers the choice itself (dashboard.ts), next-intl does not.
+  localeCookie: false,
 });
 
 export type Locale = (typeof routing.locales)[number];

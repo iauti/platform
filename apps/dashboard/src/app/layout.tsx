@@ -11,12 +11,12 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // The page's language for public pages (app/[locale]); English for the dashboard.
+  // The page's language, from the URL (app/[locale]); the default for routes outside it.
   const locale = await getLocale();
   return (
     <html lang={locale}>
       <body className="bg-ground font-sans text-body text-ink">
-        {/* Shared links (legal footer) are next-intl Links, also on dashboard pages; no messages ship. */}
+        {/* No messages here: the dashboard's layout (app/[locale]/(app)) sends its own. */}
         <NextIntlClientProvider locale={locale} messages={{}}>
           {children}
         </NextIntlClientProvider>

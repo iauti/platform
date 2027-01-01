@@ -1,17 +1,25 @@
 import { createServerClient } from '@supabase/ssr';
 import createIntlMiddleware from 'next-intl/middleware';
 import { NextResponse, type NextRequest } from 'next/server';
+import { preferredLocale, LOCALE_COOKIE } from '@/i18n/dashboard';
 import { publicPageOf, routing } from '@/i18n/routing';
 
 const intl = createIntlMiddleware(routing);
 
-/** Signed-out visitors may open these besides the public pages. */
-const isOpen = (path: string) => path === '/login' || path === '/robots.txt' || path === '/sitemap.xml' || path.startsWith('/auth/');
+/** Routes outside app/[locale]: auth callbacks and files. They skip next-intl. */
+const isPlain = (path: string) => path === '/robots.txt' || path === '/sitemap.xml' || path.startsWith('/auth/');
+
+/** `/de/p/x` → { locale: 'de', bare: '/p/x' }; no prefix → English (the default). */
+function splitLocale(path: string): { locale: string | null; bare: string } {
+  const m = /^\/(en|de)(?=\/|$)/.exec(path);
+  return m ? { locale: m[1]!, bare: path.slice(m[0].length) || '/' } : { locale: null, bare: path };
+}
 
 /**
- * Refreshes the Supabase session cookie on every request. Public pages (landing and legal, in
- * every language) go through next-intl, which maps `/terms` to `[locale]=en`; every other page
- * needs a session and sends signed-out visitors to /login.
+ * Refreshes the Supabase session cookie on every request. Every page (landing, legal and the
+ * dashboard, in each language) goes through next-intl, which maps `/p/x` to `[locale]=en`.
+ * Dashboard pages need a session and send signed-out visitors to /login in their language; one
+ * opened without a prefix goes to the language the person prefers (dashboard.ts).
  */
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -30,15 +38,24 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
 
   let response: NextResponse;
-  if (publicPageOf(path)) {
+  const { locale, bare } = splitLocale(path);
+  const prefix = (l: string | null) => (l && l !== routing.defaultLocale ? `/${l}` : '');
+  const preferred = () => preferredLocale(request.cookies.get(LOCALE_COOKIE)?.value, request.headers.get('accept-language'));
+  if (isPlain(path)) {
+    response = NextResponse.next({ request });
+  } else if (publicPageOf(path)) {
     response = intl(request);
-  } else if (!data?.claims && !isOpen(path)) {
+  } else if (!data?.claims && bare !== '/login') {
     const url = request.nextUrl.clone();
-    url.pathname = '/login';
+    url.pathname = `${prefix(locale ?? preferred())}/login`;
     url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     response = NextResponse.redirect(url);
+  } else if (!locale && preferred() !== routing.defaultLocale) {
+    const url = request.nextUrl.clone();
+    url.pathname = `${prefix(preferred())}${path}`;
+    response = NextResponse.redirect(url);
   } else {
-    response = NextResponse.next({ request });
+    response = intl(request);
   }
   for (const { name, value, options } of refreshed) response.cookies.set(name, value, options);
   return response;

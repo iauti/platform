@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToString as render } from 'react-dom/server';
+import { withIntl } from './support/intl';
 
 /** Server rendering separates adjacent text with <!-- -->; drop it so assertions read naturally. */
-const renderToString = (node: React.ReactNode) => render(node).replaceAll('<!-- -->', '');
+const renderToString = (node: React.ReactNode) => render(withIntl(node)).replaceAll('<!-- -->', '');
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {} }) }));
-vi.mock('../src/app/p/[slug]/rules/actions', () => ({ publishManifest: vi.fn(), lookupAppStore: vi.fn() }));
+vi.mock('../src/i18n/navigation', () => ({ useRouter: () => ({ refresh() {} }), Link: (p: { href: string; children: React.ReactNode }) => <a href={p.href}>{p.children}</a> }));
+vi.mock('../src/app/[locale]/(app)/p/[slug]/rules/actions', () => ({ publishManifest: vi.fn(), lookupAppStore: vi.fn() }));
 
-const { ManifestEditor } = await import('../src/app/p/[slug]/rules/manifest-editor');
-const { PlatformsSection } = await import('../src/app/p/[slug]/rules/form/platforms');
-const { RulesSection, NoticesSection } = await import('../src/app/p/[slug]/rules/form/rules');
-const { FeedbackSection, ReviewSection } = await import('../src/app/p/[slug]/rules/form/settings');
-const { ConditionEditor } = await import('../src/app/p/[slug]/rules/form/condition-editor');
+const { ManifestEditor } = await import('../src/app/[locale]/(app)/p/[slug]/rules/manifest-editor');
+const { PlatformsSection } = await import('../src/app/[locale]/(app)/p/[slug]/rules/form/platforms');
+const { RulesSection, NoticesSection } = await import('../src/app/[locale]/(app)/p/[slug]/rules/form/rules');
+const { FeedbackSection, ReviewSection } = await import('../src/app/[locale]/(app)/p/[slug]/rules/form/settings');
+const { ConditionEditor } = await import('../src/app/[locale]/(app)/p/[slug]/rules/form/condition-editor');
 
 const manifest = {
   schemaVersion: 1,

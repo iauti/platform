@@ -99,7 +99,7 @@ const getUser = vi.fn();
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../src/lib/supabase/server', () => ({ supabaseServer: async () => ({ rpc, auth: { getUser } }) }));
-const actions = await import('../src/app/new/actions');
+const actions = await import('../src/app/[locale]/(app)/new/actions');
 
 describe('createApp action', () => {
   beforeEach(() => {

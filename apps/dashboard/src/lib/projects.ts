@@ -1,6 +1,8 @@
 import 'server-only';
 import { cache } from 'react';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
+import { getLocale } from 'next-intl/server';
+import { redirect as localRedirect } from '@/i18n/navigation';
 import { supabaseServer } from './supabase/server';
 
 /** The signed-in user, whether they are a platform admin, and the projects they can open (RLS decides). */
@@ -13,7 +15,7 @@ export const session = cache(async () => {
     supabase.rpc('is_admin'),
   ]);
   const claims = auth?.claims;
-  if (!claims?.sub) redirect('/login');
+  if (!claims?.sub) localRedirect({ locale: await getLocale(), href: '/login' });
   if (projectsRes.error) throw new Error(`Could not load projects: ${projectsRes.error.message}`);
   const user = { id: claims.sub, email: typeof claims.email === 'string' ? claims.email : undefined };
   // Platform admins count as members of every project, so `projects` above is all of them.
