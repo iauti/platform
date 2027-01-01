@@ -9,6 +9,12 @@ export const View = 'View';
 export const Modal = 'Modal';
 export const Pressable = 'Pressable';
 export const ScrollView = 'ScrollView';
+export const prefetched: string[] = [];
+export const Image = Object.assign(() => null, {
+  prefetch: async (uri: string) => void prefetched.push(uri),
+  getSize: () => {},
+  resolveAssetSource: () => ({ width: 200, height: 100 }),
+});
 export const appearance = { scheme: 'light' as 'light' | 'dark' | null };
 export const useColorScheme = () => appearance.scheme;
 export const NativeModules: Record<string, unknown> = {};

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement, ReactNode } from 'react';
 import { bundledConfig, createPlatform, memoryPlatform, updates, type Manifest } from '@iauti/platform';
-import { appearance } from './react-native.mock';
+import { appearance, prefetched } from './react-native.mock';
 
 // Components run outside a renderer: context is the client under test, state is kept per test.
 const h = vi.hoisted(() => ({ ops: null as unknown, state: [] as unknown[], cursor: 0 }));
@@ -11,6 +11,7 @@ vi.mock('react', async (original) => {
     ...react,
     useContext: () => h.ops,
     useSyncExternalStore: <T,>(_subscribe: unknown, get: () => T) => get(),
+    useEffect: (effect: () => void) => void effect(),
     useState: <T,>(initial: T) => {
       const i = h.cursor++;
       if (!(i in h.state)) h.state[i] = initial;
@@ -145,6 +146,15 @@ describe('UpdatePrompt', () => {
   it('needs the updates module', () => {
     h.ops = createPlatform({ app: 'rn' }).use(memoryPlatform({ platform: 'ios', version: '1.0.0' }));
     expect(() => render()).toThrow(/updates\(\)/);
+  });
+});
+
+describe('UpdatePrompt image', () => {
+  it("prefetches the manifest's image as soon as it is known", async () => {
+    prefetched.length = 0;
+    await start(manifest({ minimum: '2.0.0', image: 'https://cdn.example.com/u.png' }));
+    render();
+    expect(prefetched).toEqual(['https://cdn.example.com/u.png']);
   });
 });
 

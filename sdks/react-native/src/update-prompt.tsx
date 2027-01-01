@@ -328,6 +328,10 @@ export function UpdatePrompt({ strings, image, theme, styles, onLink, onUpdate, 
   if (!updates) throw new Error('IAUTI Platform: add .with(updates()) to use <UpdatePrompt />.');
   const state = useStore(updates.state$);
   const scheme = useColorScheme();
+  // Fetch the manifest's image as soon as it is known, so it is usually ready when the prompt opens.
+  useEffect(() => {
+    if (state.image) void Image.prefetch?.(state.image)?.catch(() => {});
+  }, [state.image]);
   // Update was tapped on this prompt (spec §6.1 key): not again until it changes or the next launch.
   const [handledKey, setHandledKey] = useState<string | undefined>(undefined);
   if (state.outcome === 'recommended' && handledKey !== undefined && handledKey === state.promptKey) return null;
