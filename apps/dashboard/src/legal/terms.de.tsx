@@ -101,7 +101,7 @@ export async function TermsDe() {
         Sind Sie Verbraucher, können Sie binnen 14 Tagen ab dem Tag des Abschlusses ohne Angabe von Gründen von einem bezahlten Abonnement
         zurücktreten. Teilen Sie uns das per E-Mail an <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> mit (zum Beispiel: „Ich trete
         von meinem IAUTI Platform-Abonnement zurück“), mit der E-Mail-Adresse, mit der Sie sich anmelden, oder nutzen Sie die
-        Schaltfläche „Withdraw from contract here“ auf der Billing-Seite im Dashboard. Sie können das Muster-Widerrufsformular (Anhang I Teil B des Fern- und
+        Schaltfläche „Hier vom Vertrag zurücktreten“ (in der englischen Ansicht „Withdraw from contract here“) auf der Abrechnungsseite im Dashboard. Sie können das Muster-Widerrufsformular (Anhang I Teil B des Fern- und
         Auswärtsgeschäfte-Gesetzes, FAGG) verwenden, müssen es aber nicht.
       </p>
       <p>
