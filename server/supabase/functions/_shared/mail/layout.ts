@@ -1,6 +1,7 @@
 // Generated from packages/mail/src/layout.ts by scripts/vendor-server-modules.mjs. Do not edit: change the package and re-run it.
 /** The frame every mail shares: a light card with the product name, the body and a footer. */
 import { brand } from './brand.ts';
+import type { Locale } from './locale.ts';
 
 const c = brand.colors;
 
@@ -23,7 +24,8 @@ export interface Block {
   footerLink?: { label: string; url: string };
 }
 
-export function renderHtml(title: string, b: Block): string {
+/** `locale` sets `<html lang>`; the text itself comes in that language from the template. */
+export function renderHtml(title: string, b: Block, locale: Locale = 'en'): string {
   const p = (t: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:${c['body-2']}">${escapeHtml(t)}</p>`;
   const action = b.action
     ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 24px"><tr><td style="border-radius:999px;background:${c.accent}"><a href="${escapeHtml(safeUrl(b.action.url))}" style="display:inline-block;padding:12px 24px;font-size:15px;font-weight:700;color:${c['on-accent']};text-decoration:none;border-radius:999px">${escapeHtml(b.action.label)}</a></td></tr></table>`
@@ -35,7 +37,7 @@ export function renderHtml(title: string, b: Block): string {
   const footerLink = b.footerLink ? ` <a href="${escapeHtml(safeUrl(b.footerLink.url))}" style="color:${c['accent-text']}">${escapeHtml(b.footerLink.label)}</a>` : '';
   const footer = b.footer ? `<p style="margin:24px 0 0;font-size:12px;line-height:18px;color:${c.muted}">${escapeHtml(b.footer)}${footerLink}</p>` : '';
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(title)}</title></head>
+<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(title)}</title></head>
 <body style="margin:0;padding:0;background:${c.ground};font-family:${brand.font}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${c.ground}"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px">

@@ -82,6 +82,22 @@ describe('team handler', () => {
     expect(sent[0]!.text).toContain('owner@example.com invited you');
   });
 
+  it('the invite goes out in the inviter’s language: the page they invited from, else the stored one', async () => {
+    const de = setup();
+    await de.handler(post('/invite', { projectId: PROJECT, email: 'cat@example.com', locale: 'de' }));
+    expect(de.sent[0]!.subject).toBe('Sie sind zu Suitcase auf IAUTI Platform eingeladen');
+    expect(de.sent[0]!.html).toContain('<html lang="de">');
+    const stored = setup();
+    const { store } = stored;
+    const orig = store.inviteMail.bind(store);
+    store.inviteMail = async (id) => ({ ...(await orig(id))!, inviterLocale: 'de' });
+    await stored.handler(post('/invite', { projectId: PROJECT, email: 'cat@example.com' }));
+    expect(stored.sent[0]!.subject).toBe('Sie sind zu Suitcase auf IAUTI Platform eingeladen');
+    const en = setup();
+    await en.handler(post('/invite', { projectId: PROJECT, email: 'cat@example.com', locale: 'fr' }));
+    expect(en.sent[0]!.subject).toBe('You are invited to Suitcase on IAUTI Platform');
+  });
+
   it('refusals map to statuses: plan 402, not an owner 403, member 409, bad input 400, signed out 401', async () => {
     expect((await setup().handler(post('/invite', { projectId: FREE_PROJECT, email: 'cat@example.com' }))).status).toBe(402);
     expect((await setup({ caller: 'bob' }).handler(post('/invite', { projectId: PROJECT, email: 'cat@example.com' }))).status).toBe(403);
@@ -124,11 +140,11 @@ describe('rpc team store', () => {
       rpc: async (fn, args) => {
         calls.push([fn, args]);
         if (fn === 'team_create_invite') return { data: [{ invite_id: 'i1', token: 't'.repeat(48), expires_at: '2026-12-30T00:00:00Z' }], error: null };
-        return { data: [{ email: 'cat@example.com', project_name: 'Suitcase', project_slug: 'suitcase', inviter_email: null, expires_at: '2026-12-30T00:00:00Z' }], error: null };
+        return { data: [{ email: 'cat@example.com', project_name: 'Suitcase', project_slug: 'suitcase', inviter_email: null, inviter_locale: 'de', expires_at: '2026-12-30T00:00:00Z' }], error: null };
       },
     });
     expect(await store.createInvite('u1', 'p1', 'cat@example.com')).toEqual({ inviteId: 'i1', token: 't'.repeat(48), expiresAt: '2026-12-30T00:00:00Z' });
-    expect(await store.inviteMail('i1')).toMatchObject({ email: 'cat@example.com', inviterEmail: null });
+    expect(await store.inviteMail('i1')).toMatchObject({ email: 'cat@example.com', inviterEmail: null, inviterLocale: 'de' });
     expect(calls).toEqual([
       ['team_create_invite', { p_user: 'u1', p_project: 'p1', p_email: 'cat@example.com' }],
       ['invite_mail', { p_invite: 'i1' }],

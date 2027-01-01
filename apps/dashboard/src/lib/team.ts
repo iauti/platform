@@ -31,7 +31,8 @@ export type InviteCall =
 
 /** POST /functions/v1/team/invite as the signed-in user. */
 export async function callInvite(
-  input: { projectId: string; email: string },
+  /** `locale`: the inviter's dashboard language, which the mail goes out in (the invitee has no account yet). */
+  input: { projectId: string; email: string; locale?: string },
   { supabaseUrl, anonKey, accessToken, fetch: doFetch = fetch }: { supabaseUrl: string; anonKey: string; accessToken: string; fetch?: typeof fetch },
 ): Promise<InviteCall> {
   const email = normalizeEmail(input.email);
@@ -41,7 +42,7 @@ export async function callInvite(
     res = await doFetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/team/invite`, {
       method: 'POST',
       headers: { authorization: `Bearer ${accessToken}`, apikey: anonKey, 'content-type': 'application/json' },
-      body: JSON.stringify({ projectId: input.projectId, email }),
+      body: JSON.stringify({ projectId: input.projectId, email, ...(input.locale ? { locale: input.locale } : {}) }),
       cache: 'no-store',
     });
   } catch {

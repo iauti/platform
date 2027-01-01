@@ -1,6 +1,6 @@
 import { colors } from '@iauti/platform-theme';
 import { describe, expect, it } from 'vitest';
-import { MailError, brand, brevoPayload, brevoTransport, createMailer, escapeHtml, formatDate, formatDateTime, formatMoney, memoryMailer, renderTemplate, templates, type TemplateId } from '../src';
+import { MAIL_LOCALES, MailError, brand, mailLocale, brevoPayload, brevoTransport, createMailer, escapeHtml, formatDate, formatDateTime, formatMoney, memoryMailer, renderTemplate, templates, type TemplateId } from '../src';
 
 const SAMPLE: { [T in TemplateId]: Parameters<(typeof templates)[T]>[0] } = {
   'feedback-received': { projectName: 'Suitcase', kind: 'bug', reportUrl: 'https://platform.iautilabs.com/p/suitcase/feedback/r1', settingsUrl: 'https://platform.iautilabs.com/p/suitcase/settings' },
@@ -72,6 +72,61 @@ describe('templates', () => {
   });
 });
 
+/** Sentences of the English mails; none may be left in the German ones. */
+const ENGLISH = /\b(the|you|your|and|with|from|this|is|are|was|were|has|have|for|to|of|on|it|we|our|keep|open|see|new)\b/i;
+/** Words German mails keep: names, URLs, the brand and product words the dashboard keeps too. */
+const KEEP = /https?:\/\/\S+|[\w.+-]+@[\w.-]+|IAUTI(-| )(Platform|Cloud)|IG Next e\.U\.|Vorgartenstraße 120B\/18|Check-ins|Update(-Prüfungen|-Regeln)|Feedback|Push|Free|Pro|Stripe|Suitcase|Ana Popescu|acct-1|re_1/g;
+
+describe('languages', () => {
+  it.each(MAIL_LOCALES.flatMap((l) => (Object.keys(SAMPLE) as TemplateId[]).map((id) => [id, l] as const)))('%s renders in %s', (id, locale) => {
+    const r = renderTemplate(id, SAMPLE[id] as never, locale);
+    expect(r.html).toContain(`<html lang="${locale}">`);
+    expect(r.subject.length).toBeGreaterThan(5);
+    expect(r.text.endsWith('\n')).toBe(true);
+    if (locale === 'de') {
+      const en = renderTemplate(id, SAMPLE[id] as never, 'en');
+      expect(r.subject).not.toBe(en.subject);
+      for (const line of r.text.split('\n').filter(Boolean)) {
+        expect([line, ENGLISH.test(line.replace(KEEP, ''))]).toEqual([line, false]);
+      }
+    }
+  });
+
+  it('English is the default', () => {
+    expect(renderTemplate('payment-failed', SAMPLE['payment-failed'])).toEqual(renderTemplate('payment-failed', SAMPLE['payment-failed'], 'en'));
+  });
+
+  it('German dates, amounts and the withdrawal button as the German dashboard words them', () => {
+    const r = renderTemplate('pro-welcome', SAMPLE['pro-welcome'], 'de');
+    expect(r.subject).toBe('Willkommen bei IAUTI Platform Pro');
+    expect(r.text).toContain('Tarif: IAUTI Platform Pro, monatlich, 19,00\u00a0€ pro Monat, inkl. USt. Beginn: 20. Dezember 2026.');
+    expect(r.text).toContain('bis 3. Januar 2027, 10:00 MEZ,');
+    expect(r.text).toContain('„Hier vom Vertrag zurücktreten“');
+    expect(r.text).toContain('Verkäufer: IG Next e.U., Vorgartenstraße 120B/18, 1020 Wien, Österreich, hello@iautilabs.com.');
+    expect(r.text).not.toMatch(/Widerruf/);
+    const w = renderTemplate('withdrawal-confirmation', SAMPLE['withdrawal-confirmation'], 'de');
+    expect(w.subject).toBe('Wir haben Ihren Rücktritt erhalten');
+    expect(w.text).toContain('Rücktritt erhalten: 23. Dezember 2026, 10:00 MEZ.');
+    expect(w.text).toContain('Erstattung: 16,55\u00a0€');
+    expect(w.text).not.toMatch(/Widerruf/);
+    const u = renderTemplate('usage-near-limit', { ...SAMPLE['usage-near-limit'], used: 1200, level: 'over' }, 'de');
+    expect(u.text).toContain('1.200 monatlich aktive Installationen');
+    expect(renderTemplate('feedback-received', { ...SAMPLE['feedback-received'], kind: 'praise' }, 'de').subject).toBe('Neues Lob für Suitcase');
+    expect(renderTemplate('team-invite', { ...SAMPLE['team-invite'], expiresInDays: 1 }, 'de').text).toContain('läuft in 1 Tag ab');
+  });
+
+  it('the mailer sends in the recipient’s language', async () => {
+    const { mailer, sent } = memoryMailer();
+    await mailer.send({ to: { email: 'dev@example.com' }, template: 'payment-failed', params: SAMPLE['payment-failed'], locale: 'de' });
+    expect(sent[0]!.subject).toBe('Ihre Zahlung für IAUTI Platform ist nicht durchgegangen');
+    expect(sent[0]!.html).toContain('<html lang="de">');
+  });
+
+  it('reads stored preferences leniently, English otherwise', () => {
+    expect([mailLocale('de'), mailLocale('de-AT'), mailLocale('DE'), mailLocale('en'), mailLocale('fr'), mailLocale(null), mailLocale(3)]).toEqual(['de', 'de', 'de', 'en', 'en', 'en', 'en']);
+  });
+});
+
 describe('contract and withdrawal mails', () => {
   it('welcome to Pro confirms the contract: seller, plan and price, renewal, terms and the withdrawal right', () => {
     const r = renderTemplate('pro-welcome', SAMPLE['pro-welcome']);
@@ -115,6 +170,8 @@ describe('contract and withdrawal mails', () => {
     expect(formatMoney(1234, 'usd')).toBe('US$12.34');
     expect(formatDateTime('2026-07-01T12:00:00Z')).toBe('1 July 2026, 14:00 CEST');
     expect(formatDate(null)).toBe('unknown date');
+    expect(formatMoney(1900, 'eur', 'de')).toBe('19,00\u00a0€');
+    expect(formatDateTime('2026-07-01T12:00:00Z', 'de')).toBe('1. Juli 2026, 14:00 MESZ');
   });
 });
 

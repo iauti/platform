@@ -7,14 +7,19 @@ import { routing } from '@/i18n/routing';
 
 /**
  * EN · DE in the dashboard: the same page in the other language (/p/x ↔ /de/p/x), remembered
- * for the next visit without a prefix. A full load, so `<html lang>` follows.
+ * for the next visit without a prefix. A full load, so `<html lang>` follows. Signed in, the
+ * choice is also saved with the account (/auth/locale), so mail goes out in it.
  */
 export function DashboardLanguage({ className = '' }: { className?: string }) {
   const locale = useLocale();
   const t = useTranslations('Language');
   const pathname = usePathname();
   const query = useSearchParams().toString();
-  const remember = (l: string) => { document.cookie = `${LOCALE_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax; secure`; };
+  const remember = (l: string) => {
+    document.cookie = `${LOCALE_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax; secure`;
+    // keepalive: it finishes while the page loads in the other language.
+    void fetch('/auth/locale', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ locale: l }) }).catch(() => undefined);
+  };
   return (
     <nav aria-label={t('label')} className={`flex items-center gap-1 text-label font-semibold ${className}`}>
       {routing.locales.map((l) =>

@@ -1,11 +1,14 @@
 // Generated from packages/notifications/src/directory.ts by scripts/vendor-server-modules.mjs. Do not edit: change the package and re-run it.
 /** Who an event concerns: the Directory port, and an adapter over the ops_api SQL functions. */
+import { mailLocale, type Locale } from '../mail/index.ts';
 import { preferencesOf, type Preferences } from './events.ts';
 
 export interface Recipient {
   userId: string;
   email: string;
   preferences: Preferences;
+  /** The language their mail goes out in (the dashboard language they chose); English when unknown. */
+  locale?: Locale;
 }
 
 export interface ProjectAudience {
@@ -34,8 +37,9 @@ const rows = (data: unknown): Row[] => (Array.isArray(data) ? (data as Row[]) : 
 
 /**
  * `ops_api.notification_project(p_project)` → one row per member with an email:
- *   project_name, project_slug, user_id, email, feedback, replies (nullable: no saved row)
- * `ops_api.notification_account(p_account)` → owner_id, email, project_slug, usage (null: no row says off)
+ *   project_name, project_slug, user_id, email, feedback, replies (nullable: no saved row), locale
+ * `ops_api.notification_account(p_account)` → owner_id, email, project_slug, usage (null: no row says off), locale
+ * (`locale` is 'en' or 'de'; older databases without the column read as English.)
  */
 export function rpcDirectory(client: RpcClient): Directory {
   async function call(fn: string, args: Record<string, unknown>) {
@@ -53,14 +57,14 @@ export function rpcDirectory(client: RpcClient): Directory {
         slug: String(first.project_slug),
         members: list
           .filter((r) => typeof r.email === 'string' && r.user_id)
-          .map((r) => ({ userId: String(r.user_id), email: String(r.email), preferences: preferencesOf({ feedback: r.feedback, replies: r.replies }) })),
+          .map((r) => ({ userId: String(r.user_id), email: String(r.email), preferences: preferencesOf({ feedback: r.feedback, replies: r.replies }), locale: mailLocale(r.locale) })),
       };
     },
     async account(accountId) {
       const r = (await call('notification_account', { p_account: accountId }))[0];
       if (!r) return null;
       return {
-        owner: typeof r.email === 'string' && r.owner_id ? { userId: String(r.owner_id), email: r.email, preferences: preferencesOf({ usage: r.usage }) } : null,
+        owner: typeof r.email === 'string' && r.owner_id ? { userId: String(r.owner_id), email: r.email, preferences: preferencesOf({ usage: r.usage }), locale: mailLocale(r.locale) } : null,
         projectSlug: typeof r.project_slug === 'string' ? r.project_slug : null,
       };
     },

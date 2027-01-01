@@ -1,5 +1,6 @@
 // Generated from packages/team/src/rpc-store.ts by scripts/vendor-server-modules.mjs. Do not edit: change the package and re-run it.
 /** TeamStore over the ops_api SQL functions (service role). Errors carry the SQLSTATE only. */
+import { mailLocale } from '../mail/index.ts';
 import { TeamError, type TeamStore } from './store.ts';
 
 export interface RpcClient {
@@ -32,6 +33,7 @@ export function rpcTeamStore(client: RpcClient): TeamStore {
         projectName: String(row.project_name),
         projectSlug: String(row.project_slug),
         inviterEmail: typeof row.inviter_email === 'string' ? row.inviter_email : null,
+        inviterLocale: mailLocale(row.inviter_locale),
         expiresAt: String(row.expires_at),
       };
     },

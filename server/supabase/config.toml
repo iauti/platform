@@ -249,11 +249,11 @@ sender_name = "IAUTI Platform"
 
 # Branded auth mail, generated from packages/mail (src/auth.ts): `pnpm --filter @iauti/platform-mail generate`.
 [auth.email.template.magic_link]
-subject = "{{ .Token }} is your IAUTI Platform sign-in code"
+subject = "{{ if and .Data.locale (eq .Data.locale `de`) }}{{ .Token }} ist Ihr Anmeldecode für IAUTI Platform{{ else }}{{ .Token }} is your IAUTI Platform sign-in code{{ end }}"
 content_path = "./supabase/templates/magic-link.html"
 
 [auth.email.template.invite]
-subject = "You are invited to IAUTI Platform"
+subject = "{{ if and .Data.locale (eq .Data.locale `de`) }}Sie sind zu IAUTI Platform eingeladen{{ else }}You are invited to IAUTI Platform{{ end }}"
 content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template

@@ -51,7 +51,7 @@ export async function inviteMember(_: InviteState, form: FormData): Promise<Invi
   const { data } = await supabase.auth.getSession();
   if (!data.session) return { error: t('team.errors.signIn'), sent: null };
   const { url: supabaseUrl, key } = supabaseEnv();
-  const result = await callInvite({ projectId: project, email: String(form.get('email') ?? '') }, { supabaseUrl, anonKey: key, accessToken: data.session.access_token });
+  const result = await callInvite({ projectId: project, email: String(form.get('email') ?? ''), locale: await getLocale() }, { supabaseUrl, anonKey: key, accessToken: data.session.access_token });
   if (!result.ok) return { error: t(`team.errors.${result.error}`), sent: null };
   revalidateLocalized(`/p/${slug}/settings`);
   return { error: null, sent: { email: result.email, mailed: result.mailed, acceptUrl: result.acceptUrl } };

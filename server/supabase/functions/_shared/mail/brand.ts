@@ -11,7 +11,8 @@ export const brand = {
   /** Who sells Pro: named in the contract confirmation and the withdrawal mails. */
   seller: {
     name: 'IG Next e.U.',
-    address: 'Vorgartenstraße 120B/18, 1020 Wien, Austria',
+    address: 'Vorgartenstraße 120B/18, 1020 Wien',
+    country: { en: 'Austria', de: 'Österreich' },
     email: 'hello@iautilabs.com',
   },
   font: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",

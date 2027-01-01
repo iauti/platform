@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { authTemplates } from '../src';
+import { ELSE, END, IF_DE, authTemplates } from '../src';
 
 const dir = new URL('../../../server/supabase/templates/', import.meta.url);
 const config = readFileSync(new URL('../../../server/supabase/config.toml', import.meta.url), 'utf8');
@@ -20,6 +20,20 @@ describe('Supabase Auth mail templates (server/supabase/templates)', () => {
     expect(t.html).toContain('>{{ .Token }}</p>');
     expect(t.html).toContain('href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email"');
     expect(t.html).not.toContain('ConfirmationURL');
+  });
+
+  it('each file holds the German and the English mail, picked by the user metadata locale', () => {
+    for (const t of authTemplates) {
+      expect(t.html.startsWith(IF_DE)).toBe(true);
+      expect(t.html.endsWith(END)).toBe(true);
+      const [de, en] = t.html.slice(IF_DE.length, -END.length).split(ELSE);
+      expect(de).toContain('<html lang="de">');
+      expect(en).toContain('<html lang="en">');
+      expect(t.subject).toMatch(/^\{\{ if .*\{\{ else \}\}.*\{\{ end \}\}$/);
+    }
+    const magic = authTemplates.find((x) => x.file === 'magic-link.html')!;
+    expect(magic.html).toContain('Bei IAUTI Platform anmelden');
+    expect(magic.subject).toContain('{{ .Token }} ist Ihr Anmeldecode');
   });
 
   it('config.toml points at them with the same subjects', () => {

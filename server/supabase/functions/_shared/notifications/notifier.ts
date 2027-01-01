@@ -18,12 +18,12 @@ export interface Channel {
   deliver(delivery: Delivery): Promise<void>;
 }
 
-/** Email through the Mailer port. */
+/** Email through the Mailer port, in the recipient's language. */
 export function emailChannel(mailer: Mailer): Channel {
   return {
     id: 'email',
     async deliver(d) {
-      await mailer.send({ to: { email: d.recipient.email }, template: d.message.template, params: d.message.params as never, tags: [d.topic] });
+      await mailer.send({ to: { email: d.recipient.email }, template: d.message.template, params: d.message.params as never, locale: d.recipient.locale ?? 'en', tags: [d.topic] });
     },
   };
 }

@@ -1,4 +1,5 @@
 /** An in-memory TeamStore with the database's rules, for tests and local runs. */
+import type { Locale } from '@iauti/platform-mail';
 import { TeamError, type CreatedInvite, type InviteMail, type TeamStore } from './store';
 
 export interface MemoryInvite extends InviteMail {
@@ -11,6 +12,8 @@ export interface MemoryInvite extends InviteMail {
 export function memoryTeamStore(seed: {
   projects: Record<string, { name: string; slug: string; owners: string[]; members?: string[]; teamMembers: boolean }>;
   emails?: Record<string, string>;
+  /** Users' stored dashboard language. */
+  locales?: Record<string, Locale>;
 }): TeamStore & { invites: MemoryInvite[] } {
   const invites: MemoryInvite[] = [];
   let n = 0;
@@ -33,6 +36,7 @@ export function memoryTeamStore(seed: {
         projectName: p.name,
         projectSlug: p.slug,
         inviterEmail: seed.emails?.[userId] ?? null,
+        inviterLocale: seed.locales?.[userId] ?? 'en',
         expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       };
       invites.push(inv);
@@ -40,7 +44,7 @@ export function memoryTeamStore(seed: {
     },
     async inviteMail(inviteId) {
       const i = invites.find((x) => x.id === inviteId && !x.revoked);
-      return i ? { email: i.email, projectName: i.projectName, projectSlug: i.projectSlug, inviterEmail: i.inviterEmail, expiresAt: i.expiresAt } : null;
+      return i ? { email: i.email, projectName: i.projectName, projectSlug: i.projectSlug, inviterEmail: i.inviterEmail, inviterLocale: i.inviterLocale, expiresAt: i.expiresAt } : null;
     },
   };
 }

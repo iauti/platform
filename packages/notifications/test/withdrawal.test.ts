@@ -110,6 +110,15 @@ describe('withdrawal mails', () => {
     expect(sent).toHaveLength(2);
   });
 
+  it('confirms in the owner’s language; the seller’s copy stays English', async () => {
+    const { mailer, sent } = memoryMailer();
+    const german = memoryDirectory({ accounts: { a1: { owner: { ...owner, locale: 'de' }, projectSlug: 'suitcase' } } });
+    const send = withdrawalMailer({ mailer, directory: german, dashboardUrl: DASH, sellerEmail: 'hello@iautilabs.com', planName: name, log: recordingLog().log });
+    await send(w);
+    expect(sent.map((m) => m.subject)).toEqual(['Wir haben Ihren Rücktritt erhalten', 'Withdrawal received: IAUTI Platform Pro, monthly']);
+    expect(sent[0]!.text).toContain('Erstattung: 16,55\u00a0€');
+  });
+
   it('a failed send is released for the next try; logs hold counts only', async () => {
     const { send, sent, transport, ledger, lines } = setup();
     transport.failWith(new MailError(502, 'brevo_error'));

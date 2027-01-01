@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
+import { localeOfPath, saveMailLanguage } from '@/lib/mail-language';
 import { supabaseServer } from '@/lib/supabase/server';
 
 const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard');
@@ -28,6 +29,8 @@ const finish = async (origin: string, params: { get(name: string): unknown }, st
     to.searchParams.set('error', /expired|invalid/i.test(error.message) ? 'expired' : error.message);
     return NextResponse.redirect(to, status);
   }
+  // Mail follows the language they signed in in (/de/… → German).
+  await saveMailLanguage(supabase, localeOfPath(next));
   return NextResponse.redirect(new URL(next, origin), status);
 };
 

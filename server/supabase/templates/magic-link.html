@@ -1,4 +1,17 @@
-<!doctype html>
+{{ if and .Data.locale (eq .Data.locale `de`) }}<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Bei IAUTI Platform anmelden</title></head>
+<body style="margin:0;padding:0;background:#F6F6FA;font-family:'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F6F6FA"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px">
+<tr><td style="padding:0 4px 16px;font-size:15px;font-weight:800;color:#0E0E14">IAUTI Platform</td></tr>
+<tr><td style="background:#FFFFFF;border:1px solid #E6E6EE;border-radius:20px;padding:32px">
+<h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:800;color:#0E0E14">Bei IAUTI Platform anmelden</h1>
+<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#3B3B48">Geben Sie diesen Code auf der Anmeldeseite ein oder nutzen Sie die Schaltfläche auf einem beliebigen Gerät. Beides funktioniert einmal und läuft nach einer Stunde ab.</p>
+<p style="margin:0 0 24px;padding:16px;border-radius:12px;background:#F6F6FA;border:1px solid #E6E6EE;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;line-height:40px;font-weight:800;letter-spacing:8px;color:#0E0E14">{{ .Token }}</p><table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 24px"><tr><td style="border-radius:999px;background:#6624FF"><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email" style="display:inline-block;padding:12px 24px;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:999px">Anmelden</a></td></tr></table><p style="margin:24px 0 0;font-size:12px;line-height:18px;color:#5A6478">Wenn Sie das nicht angefordert haben, ignorieren Sie diese E-Mail: Ohne den Code oder den Link passiert nichts. Fragen: support@iautilabs.com.</p>
+</td></tr>
+<tr><td style="padding:16px 4px 0;font-size:12px;color:#5A6478">IAUTI Platform · iautilabs.com</td></tr>
+</table></td></tr></table>
+</body></html>{{ else }}<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Sign in to IAUTI Platform</title></head>
 <body style="margin:0;padding:0;background:#F6F6FA;font-family:'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F6F6FA"><tr><td align="center" style="padding:32px 16px">
@@ -11,4 +24,4 @@
 </td></tr>
 <tr><td style="padding:16px 4px 0;font-size:12px;color:#5A6478">IAUTI Platform · iautilabs.com</td></tr>
 </table></td></tr></table>
-</body></html>
+</body></html>{{ end }}

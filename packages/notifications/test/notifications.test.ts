@@ -68,6 +68,16 @@ describe('notifier', () => {
     expect(lines.join('\n')).not.toMatch(/@|Suitcase/);
   });
 
+  it('each member gets the mail in their own language', async () => {
+    const { mailer, sent } = memoryMailer();
+    const both = { ...project, members: [{ ...member('ann'), locale: 'de' as const }, { ...member('bob'), locale: 'en' as const }, member('cy')] };
+    const notifier = createNotifier({ directory: memoryDirectory({ projects: { p1: both } }), channels: [emailChannel(mailer)], dashboardUrl: DASH, log: recordingLog().log });
+    await notifier.notify({ type: 'feedback.received', projectId: 'p1', reportId: 'r1', kind: 'idea' });
+    const byEmail = Object.fromEntries(sent.map((m) => [m.to[0]!.email, m.subject]));
+    expect(byEmail).toEqual({ 'ann@example.com': 'Neue Idee für Suitcase', 'bob@example.com': 'New idea for Suitcase', 'cy@example.com': 'New idea for Suitcase' });
+    expect(sent.find((m) => m.to[0]!.email === 'ann@example.com')!.html).toContain('<html lang="de">');
+  });
+
   it('a mail outage is counted and logged without content, never thrown', async () => {
     const { mailer, transport } = memoryMailer();
     transport.failWith(new MailError(503, 'unavailable'));
@@ -134,10 +144,10 @@ describe('preferences and the rpc directory', () => {
       rpc: async (fn) =>
         fn === 'notification_project'
           ? { data: [{ project_name: 'Suitcase', project_slug: 'suitcase', user_id: 'u1', email: 'a@x.io', feedback: null, replies: false }, { project_name: 'Suitcase', project_slug: 'suitcase', user_id: 'u2', email: null }], error: null }
-          : { data: [{ owner_id: 'u1', email: 'a@x.io', project_slug: 'suitcase', usage: false }], error: null },
+          : { data: [{ owner_id: 'u1', email: 'a@x.io', project_slug: 'suitcase', usage: false, locale: 'de' }], error: null },
     });
-    expect(await dir.project('p')).toEqual({ name: 'Suitcase', slug: 'suitcase', members: [{ userId: 'u1', email: 'a@x.io', preferences: { feedback: true, replies: false, usage: true } }] });
-    expect(await dir.account('a')).toMatchObject({ owner: { userId: 'u1', preferences: { usage: false } }, projectSlug: 'suitcase' });
+    expect(await dir.project('p')).toEqual({ name: 'Suitcase', slug: 'suitcase', members: [{ userId: 'u1', email: 'a@x.io', preferences: { feedback: true, replies: false, usage: true }, locale: 'en' }] });
+    expect(await dir.account('a')).toMatchObject({ owner: { userId: 'u1', preferences: { usage: false }, locale: 'de' }, projectSlug: 'suitcase' });
     const empty = rpcDirectory({ rpc: async () => ({ data: [], error: null }) });
     expect(await empty.project('p')).toBeNull();
     expect(await empty.account('a')).toBeNull();

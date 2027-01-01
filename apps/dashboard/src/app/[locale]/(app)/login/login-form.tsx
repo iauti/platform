@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { localeOfPath, saveMailLanguage } from '@/lib/mail-language';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { Button, ErrorNote, Field, Input, Notice } from '@/components/ui';
 
@@ -9,10 +10,13 @@ const CODE_LENGTH = 6;
 /**
  * Email sign-in. The mail carries a 6-digit code (typed here; phones offer it above the
  * keyboard) and a link to /auth/confirm that works in any browser. Neither depends on the PKCE
- * cookie of this browser, so opening the mail elsewhere is fine.
+ * cookie of this browser, so opening the mail elsewhere is fine. A new account gets the page's
+ * language as its mail language (the sign-in mail itself comes in it); signing in saves the
+ * language of where they are going (lib/mail-language.ts).
  */
 export function LoginForm({ next, error }: { next: string; error: string | null }) {
   const t = useTranslations('Login');
+  const locale = useLocale();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'verifying'>('idle');
@@ -28,7 +32,8 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
     redirect.searchParams.set('next', target);
     const { error } = await supabaseBrowser().auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: redirect.toString() },
+      // Only used when this creates the account; the sign-in mail reads it as {{ .Data.locale }}.
+      options: { emailRedirectTo: redirect.toString(), data: { locale } },
     });
     if (error) {
       setProblem(error.message);
@@ -42,12 +47,14 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
   async function verify(token: string) {
     setState('verifying');
     setProblem(null);
-    const { error } = await supabaseBrowser().auth.verifyOtp({ email, token, type: 'email' });
+    const supabase = supabaseBrowser();
+    const { data, error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
     if (error) {
       setProblem(/expired|invalid/i.test(error.message) ? t('wrongCode') : error.message);
       setState('sent');
       return;
     }
+    await saveMailLanguage(supabase, localeOfPath(target), data.user);
     // A full load so the server components read the new session cookies.
     window.location.assign(target);
   }

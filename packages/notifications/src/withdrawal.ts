@@ -4,7 +4,7 @@
  * first (`withdrawal:<id>:customer`, `withdrawal:<id>:seller`), so a repeated withdrawal request
  * mails once. Logs carry counts only: no name, address or amount.
  */
-import type { Mailer } from '@iauti/platform-mail';
+import type { Locale, Mailer } from '@iauti/platform-mail';
 import type { Directory } from './directory';
 import type { MailLedger } from './ledger';
 import type { NotifyLog } from './notifier';
@@ -53,8 +53,13 @@ export function withdrawalMailer({
   return async (w) => {
     const result: WithdrawalMailResult = { delivered: 0, failed: 0, skipped: 0 };
     let slug: string | null = null;
+    // The confirmation goes out in the account owner's language (the one who withdrew); the
+    // seller's copy in English.
+    let locale: Locale = 'en';
     try {
-      slug = (await directory?.account(w.accountId))?.projectSlug ?? null;
+      const account = await directory?.account(w.accountId);
+      slug = account?.projectSlug ?? null;
+      locale = account?.owner?.locale ?? 'en';
     } catch {
       slug = null;
     }
@@ -70,7 +75,7 @@ export function withdrawalMailer({
       billingUrl,
     };
     const sends = [
-      { key: `withdrawal:${w.id}:customer`, kind: 'withdrawal-confirmation', send: () => mailer.send({ to: { email: w.email, name: w.name }, template: 'withdrawal-confirmation', params: facts, tags: ['billing'] }) },
+      { key: `withdrawal:${w.id}:customer`, kind: 'withdrawal-confirmation', send: () => mailer.send({ to: { email: w.email, name: w.name }, template: 'withdrawal-confirmation', params: facts, locale, tags: ['billing'] }) },
       {
         key: `withdrawal:${w.id}:seller`,
         kind: 'withdrawal-received',

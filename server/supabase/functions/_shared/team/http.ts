@@ -2,7 +2,10 @@
 /**
  * The `team` edge function as a plain `(Request) => Response`:
  *
- *   POST /invite   { projectId, email }   signed-in owner → 201 { inviteId, expiresAt, acceptUrl, mailed }
+ *   POST /invite   { projectId, email, locale? }   signed-in owner → 201 { inviteId, expiresAt, acceptUrl, mailed }
+ *
+ * The invitee has no account yet, so the mail goes out in the inviter's language: `locale` (the
+ * dashboard page they invited from), else the one stored with their account, else English.
  *
  * The database decides who may invite (an owner, on a plan with team members) and answers with a
  * SQLSTATE that maps to the status here (402 plan, 403 not an owner, 409 already a member, 429 too
@@ -10,7 +13,7 @@
  * whether it was sent; `acceptUrl` lets them share the link another way (it works only for the
  * invited address). Each invite mails once (ledger key `team-invite:<id>`). Logs carry codes only.
  */
-import type { Mailer } from '../mail/index.ts';
+import { mailLocale, type Locale, type Mailer } from '../mail/index.ts';
 import { INVITE_TTL_DAYS, inviteLink, isEmail, normalizeEmail } from './invites.ts';
 import { TeamError, type TeamStore } from './store.ts';
 
@@ -61,7 +64,7 @@ export function createTeamHandler(deps: TeamHandlerDeps): (req: Request) => Prom
   const base = deps.basePath ?? /^.*?\/team(?=\/|$)/;
   const now = deps.now ?? (() => new Date());
 
-  async function mailInvite(inviteId: string, acceptUrl: string): Promise<boolean> {
+  async function mailInvite(inviteId: string, acceptUrl: string, locale: Locale | null): Promise<boolean> {
     if (!deps.mailer) return false;
     const key = `team-invite:${inviteId}`;
     if (deps.ledger && !(await deps.ledger.claim(key, 'team-invite').catch(() => true))) return true;
@@ -73,6 +76,7 @@ export function createTeamHandler(deps: TeamHandlerDeps): (req: Request) => Prom
         to: { email: m.email },
         template: 'team-invite',
         params: { projectName: m.projectName, inviterEmail: m.inviterEmail, acceptUrl, expiresInDays: days },
+        locale: locale ?? m.inviterLocale ?? 'en',
         tags: ['team'],
       });
       return true;
@@ -102,7 +106,8 @@ export function createTeamHandler(deps: TeamHandlerDeps): (req: Request) => Prom
       throw err;
     }
     const acceptUrl = inviteLink(deps.dashboardUrl, created.token);
-    const mailed = await mailInvite(created.inviteId, acceptUrl);
+    const locale = b.locale === undefined || b.locale === null ? null : mailLocale(b.locale);
+    const mailed = await mailInvite(created.inviteId, acceptUrl, locale);
     log.info('team.invite', { mailed });
     return json(201, { inviteId: created.inviteId, expiresAt: created.expiresAt, acceptUrl, mailed });
   }
