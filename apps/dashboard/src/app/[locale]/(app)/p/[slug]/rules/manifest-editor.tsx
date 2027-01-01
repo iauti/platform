@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { Button, Card, CardBody, ErrorNote, Notice, Pill, Textarea, CodeBlock, errorClass, hintClass, pillTab, quietAction, successClass, textLink } from '@/components/ui';
+import { JsonEditor } from '@/components/json-editor';
 import { Picker } from '@/components/picker';
 import { canonicalLocale, languageFlag, languageName, languageOptions } from '@/lib/locales';
 import { dateTime } from '@/lib/format';
@@ -184,16 +185,13 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
         {tab === 'json' && json ? (
           <Card title={t('jsonTitle')} actions={<span className={hintClass}>{t('jsonHint')}</span>}>
             <CardBody className="space-y-2">
-              <Textarea
-                mono
-                size="sm"
+              <JsonEditor
+                label={t('jsonTitle')}
                 invalid={Boolean(json.error)}
-                aria-label={t('jsonTitle')}
                 value={json.text}
-                spellCheck={false}
-                rows={30}
-                onChange={(e) => {
-                  const text = e.target.value;
+                minHeight="420px"
+                maxHeight="70vh"
+                onChange={(text) => {
                   try {
                     const v = JSON.parse(text) as unknown;
                     if (!isObj(v)) throw new Error(t('jsonNotObject'));
@@ -204,7 +202,6 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
                     setJson({ text, error: (err as Error).message });
                   }
                 }}
-                className="block bg-surface-2 text-meta leading-5 focus:bg-surface"
               />
               <div className="flex flex-wrap justify-between gap-2">
                 <span className={json.error ? errorClass : successClass}>{json.error ? t('jsonInvalid', { error: json.error }) : t('jsonValid')}</span>
@@ -237,7 +234,7 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
                     <button type="button" className={`${textLink} text-label`} onClick={() => { setDraft(asObj(h.manifest)); setJson(tab === 'json' ? { text: pretty(h.manifest), error: null } : null); setResult(null); }}>{th('load')}</button>
                   </div>
                 </div>
-                {viewing === h.revision ? <CodeBlock tone="light" className="mt-2 max-h-64 overflow-auto p-3!">{pretty(h.manifest)}</CodeBlock> : null}
+                {viewing === h.revision ? <JsonEditor readOnly value={pretty(h.manifest)} maxHeight="16rem" className="mt-2" /> : null}
               </li>
             ))}
           </ol>

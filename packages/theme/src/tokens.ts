@@ -91,6 +91,16 @@ export const syntax = {
   punctuation: '#B4B4C8',
 } as const;
 
+/** Syntax colours on light code blocks (ground): JSON previews. Each at least 4.5:1 against it. */
+export const syntaxLight = {
+  text: '#2A2D3A',
+  key: '#5B1FE0',
+  string: '#0B7A67',
+  number: '#A14E00',
+  literal: '#B8204B',
+  punctuation: '#5F6478',
+} as const;
+
 /** Tailwind `rounded-<name>`. Buttons, pills and segmented controls use `rounded-full`. */
 export const radii = {
   card: '16px',

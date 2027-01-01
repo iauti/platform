@@ -1,6 +1,7 @@
 'use client';
 import { useTranslations } from 'next-intl';
-import { CodeBlock, Field, Select, checkbox, eyebrow, hintClass, labelClass } from '@/components/ui';
+import { JsonEditor } from '@/components/json-editor';
+import { Field, Select, checkbox, eyebrow, hintClass, labelClass } from '@/components/ui';
 import { normalize, seedManifest, type FeedbackEmail, type NewAppInput } from '@/lib/new-app';
 
 export function DefaultsStep({ value, onChange }: { value: NewAppInput; onChange: (v: NewAppInput) => void }) {
@@ -45,7 +46,7 @@ export function DefaultsStep({ value, onChange }: { value: NewAppInput; onChange
 
       <div>
         <div className={`${labelClass} mb-1.5`}>{t('manifest')}</div>
-        <CodeBlock className="max-h-80 overflow-auto" aria-label={t('manifestLabel')} tabIndex={0}>{preview}</CodeBlock>
+        <JsonEditor readOnly tone="dark" value={preview} maxHeight="20rem" label={t('manifestLabel')} />
       </div>
     </div>
   );
