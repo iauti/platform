@@ -1,5 +1,16 @@
 # @iauti/platform-react-native
 
+## 0.7.0
+
+### Minor Changes
+
+- [`fdf0734`](https://github.com/iauti/platform/commit/fdf0734e75647952160ce785a512398e7ae35b2e) Thanks [@gugell](https://github.com/gugell)! - Update screens can show an image and always say why. Set `image` (an https URL) on a platform or a rule in the manifest and the update prompt shows it above the title; `<UpdatePrompt image={…} />` sets the app's own default. With no title and no body in the manifest, the prompt now shows the SDK's title and a short explanation (`recommendedBody`, `requiredBody`, `blockedBody` in en, de, ro and ru). Same behaviour in the Swift and Android SDKs.
+
+### Patch Changes
+
+- Updated dependencies [[`fdf0734`](https://github.com/iauti/platform/commit/fdf0734e75647952160ce785a512398e7ae35b2e)]:
+  - @iauti/platform@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes

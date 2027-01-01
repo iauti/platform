@@ -87,9 +87,9 @@ struct MyApp: App {
 ### Android (Compose)
 
 ```kotlin
-implementation("com.iautilabs.platform:core:0.6.0")
-implementation("com.iautilabs.platform:android:0.6.0")
-implementation("com.iautilabs.platform:ui:0.6.0")
+implementation("com.iautilabs.platform:core:0.7.0")
+implementation("com.iautilabs.platform:android:0.7.0")
+implementation("com.iautilabs.platform:ui:0.7.0")
 ```
 
 ```kotlin
