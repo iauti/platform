@@ -1,5 +1,5 @@
 import { Link } from '@/i18n/navigation';
-import { textLink } from './styles';
+import { textLink } from '@iauti/platform-ui';
 
 /** The page's h1, what the page is for, and its actions on the right (they wrap under on phones). */
 export function PageHeader({ title, description, back, children }: { title: React.ReactNode; description?: React.ReactNode; back?: { href: string; label: string }; children?: React.ReactNode }) {

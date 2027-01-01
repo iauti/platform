@@ -1,7 +1,7 @@
 import { createHighlighterCore, type HighlighterCore, type ThemeRegistration } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import { colors, syntax as c } from '@iauti/platform-theme';
-import type { CodeTokens } from '@/components/ui/code';
+import type { CodeTokens } from './code';
 
 // Syntax colours for the code people copy (setup snippets, the landing hero), worked out on the
 // server with Shiki (VS Code's grammars), so the browser gets coloured spans and no highlighter.

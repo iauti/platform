@@ -1,15 +1,11 @@
 import { chart } from '@iauti/platform-theme';
 import { compareVersions } from './versions';
 import { platformLabel } from './format';
+import type { StackedSeries } from '@iauti/platform-ui';
 
 export interface DailyRow { day: string; platform: string; app_version: string; installs: number }
 
-export interface StackedSeries {
-  days: string[];
-  series: { key: string; label: string; color: string; values: number[] }[];
-  /** Day index where a version first has installs, after the window's first day with any check-ins. */
-  markers: { index: number; label: string; color: string }[];
-}
+export type { StackedSeries };
 
 // Newest version in the accent, then blue, then the rest of the theme's chart family.
 const PALETTE: readonly string[] = chart.series;

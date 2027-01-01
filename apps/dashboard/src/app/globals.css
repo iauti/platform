@@ -5,6 +5,7 @@
 @import '@iauti/platform-theme/theme.css';
 @import '@iauti/platform-editor/text.css';
 @source '../../../../packages/editor/src';
+@source '../../../../packages/ui/src';
 
 @layer base {
   html, body { background: var(--color-ground); color: var(--color-ink); }

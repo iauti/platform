@@ -1,7 +1,7 @@
 'use client';
 import { useActionState, useRef } from 'react';
 import { useTranslations } from 'next-intl';
-import { CopyButton } from '@/components/copy-button';
+import { CopyButton } from '@/components/ui';
 import { Button, Code, ErrorNote, Field, FileTextarea, Input, Notice } from '@/components/ui';
 import { keyIdFromP8Name, PROVIDER_INFO, type Provider } from '@/lib/push';
 import { saveProvider, type ProviderState } from './actions';

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import en from '../messages/en';
 import de from '../messages/de';
 import sdk from '../../../sdks/js-core/package.json';
-import { SdkSnippets } from '../src/components/sdk-snippets';
+import { SdkSnippets } from '@iauti/platform-ui';
 import { withIntl } from './support/intl';
 import { HERO_SNIPPETS } from '../src/lib/landing';
 import { DEFAULT_API_HOST, initialSdk, SDK_VERSION, setupSnippets } from '../src/lib/snippets';

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { CopyButton } from '@/components/copy-button';
+import { CopyButton } from '@/components/ui';
 import { DropZone, displayName, formatBytes, useFilePicker, useLoadOnce, useMedia, type MediaItem } from '@/components/media';
 import { Button, Card, CardBody, EmptyState, ErrorNote, Pill, dangerAction, hintClass, textLink } from '@/components/ui';
 import { dateTime } from '@/lib/format';

@@ -1,8 +1,10 @@
 'use client';
 import { useId, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { type CodeTokens, CodeBlock } from './code';
 import { CopyButton } from './copy-button';
-import { CodeBlock, labelClass, segmentedGroup, segmentedOption, type CodeTokens } from './ui';
+import { segmentedGroup, segmentedOption } from './segmented';
+import { labelClass } from './styles';
+import { useUiText } from './text';
 
 export interface SdkSnippet {
   id: string;
@@ -86,13 +88,13 @@ export function SdkSnippets({ snippets, initial, tabsLabel = 'SDK', variant = 's
 
 /** Install line and code with copy buttons. Its own component so the hero (no messages) skips it. */
 function SetupPanel({ snippet: s, codeClassName }: { snippet: SdkSnippet; codeClassName: string }) {
-  const t = useTranslations('Common');
+  const t = useUiText();
   return (
     <>
       {s.install ? (
         <div>
           <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
-            <span>{t('install')}</span>
+            <span>{t.install}</span>
             <CopyButton text={s.install} />
           </div>
           <CodeBlock tokens={s.installTokens}>{s.install}</CodeBlock>
@@ -100,8 +102,8 @@ function SetupPanel({ snippet: s, codeClassName }: { snippet: SdkSnippet; codeCl
       ) : null}
       <div>
         <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
-          <span>{t('setUp')}</span>
-          <CopyButton text={s.code} label={t('copySnippet')} />
+          <span>{t.setUp}</span>
+          <CopyButton text={s.code} label={t.copySnippet} />
         </div>
         <CodeBlock tabIndex={0} className={codeClassName} aria-label={s.codeLabel} tokens={s.codeTokens}>{s.code}</CodeBlock>
       </div>

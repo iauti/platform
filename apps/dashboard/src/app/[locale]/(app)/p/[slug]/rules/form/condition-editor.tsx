@@ -2,7 +2,7 @@
 import { useId, useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { fieldClass, hintClass, insetClass, quietAction, textLink } from '@/components/ui';
-import { MultiPicker, type PickerOption } from '@/components/picker';
+import { MultiPicker, type PickerOption } from '@/components/ui';
 import { countryOptions, sourceOptions } from '@/lib/locales';
 import { isObj, KNOWN_PLATFORMS, platformName, RANGE_OP_SYMBOL, RANGE_OPS, setKey, type Obj } from '@/lib/manifest-form';
 import { ListInput, NumberInput, TextInput } from './fields';

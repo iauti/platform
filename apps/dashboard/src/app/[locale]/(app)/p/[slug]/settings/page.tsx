@@ -2,7 +2,7 @@ import { PLANS } from '@iauti/platform-billing';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { Card, CardBody, CardFoot, Code, ErrorNote, PageHeader, Pill, Table, dangerAction, hintClass, labelClass, textLink } from '@/components/ui';
-import { CopyButton } from '@/components/copy-button';
+import { CopyButton } from '@/components/ui';
 import { accountFor } from '@/lib/account';
 import { dateTime } from '@/lib/format';
 import { canInvite, isInviteError } from '@/lib/team';

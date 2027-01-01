@@ -1,8 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import { Card, CardBody, Code, PageHeader, labelClass } from '@/components/ui';
-import { CopyButton } from '@/components/copy-button';
-import { SdkSnippets } from '@/components/sdk-snippets';
-import { highlightSnippets } from '@/lib/highlight';
+import { CopyButton } from '@/components/ui';
+import { SdkSnippets } from '@/components/ui';
+import { highlightSnippets } from '@iauti/platform-ui/highlight';
 import { projectBySlug } from '@/lib/projects';
 import { apiHostFor, initialSdk, setupSnippets } from '@/lib/snippets';
 import { compareVersions } from '@/lib/versions';

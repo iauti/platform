@@ -13,11 +13,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@codemirror/lang-json": "6.0.2",
-    "@codemirror/language": "6.13.1",
-    "@codemirror/lint": "6.9.8",
-    "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.44.5",
     "@fontsource-variable/plus-jakarta-sans": "5.3.0",
     "@iauti/platform": "workspace:*",
     "@iauti/platform-billing": "workspace:*",
@@ -26,18 +21,16 @@
     "@iauti/platform-push": "workspace:*",
     "@iauti/platform-team": "workspace:*",
     "@iauti/platform-theme": "workspace:*",
-    "@lezer/highlight": "1.2.5",
+    "@iauti/platform-ui": "workspace:*",
     "@sentry/nextjs": "11.30.0",
     "@supabase/ssr": "catalog:",
     "@supabase/supabase-js": "catalog:",
-    "@uiw/react-codemirror": "4.25.20",
     "@vercel/analytics": "1.6.1",
     "next": "catalog:",
     "next-intl": "4.17.5",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "server-only": "0.0.1",
-    "shiki": "3.23.0"
+    "server-only": "0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "catalog:",

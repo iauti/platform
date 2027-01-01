@@ -1,7 +1,8 @@
 'use client';
 import { useId, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
-import { Chip, fieldShell } from './ui';
+import { Chip } from './pill';
+import { fieldShell } from './styles';
+import { useUiText } from './text';
 
 export interface PickerOption {
   value: string;
@@ -44,7 +45,7 @@ interface MenuProps {
 }
 
 function Menu({ id, list, active, onPick, onHover, custom, empty }: MenuProps) {
-  const t = useTranslations('Common');
+  const t = useUiText();
   return (
     <ul id={id} role="listbox" className="absolute top-full right-0 left-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-field border border-line bg-surface p-1 shadow-menu">
       {list.map((o, i) => (
@@ -69,10 +70,10 @@ function Menu({ id, list, active, onPick, onHover, custom, empty }: MenuProps) {
           onMouseEnter={() => onHover(list.length)}
           className={`cursor-pointer rounded-control px-3 py-2 text-control ${active === list.length ? 'bg-accent-soft text-accent-text' : 'text-body-2'}`}
         >
-          {t.rich('useValue', { value: custom, code: (c) => <span className="font-mono">{c}</span> })}
+          {t.useValue(<span className="font-mono">{custom}</span>)}
         </li>
       ) : null}
-      {!list.length && !custom ? <li className="px-3 py-2 text-control text-muted">{empty ?? t('noMatch')}</li> : null}
+      {!list.length && !custom ? <li className="px-3 py-2 text-control text-muted">{empty ?? t.noMatch}</li> : null}
     </ul>
   );
 }
@@ -145,7 +146,7 @@ export function Picker({ value, onChange, ...props }: BaseProps & { value: strin
 /** Choose several values; chosen ones show as removable chips. Backspace in the empty box removes the last. */
 export function MultiPicker({ value, onChange, ...props }: BaseProps & { value: readonly string[]; onChange: (v: string[]) => void }) {
   const id = useId();
-  const t = useTranslations('Common');
+  const t = useUiText();
   const c = useCombobox({ ...props, exclude: value, onPick: (v) => onChange([...value, v]) });
   const byValue = new Map(props.options.map((o) => [o.value, o]));
   return (
@@ -154,7 +155,7 @@ export function MultiPicker({ value, onChange, ...props }: BaseProps & { value: 
         {value.map((v) => {
           const o = byValue.get(v);
           return (
-            <Chip key={v} onRemove={() => onChange(value.filter((x) => x !== v))} removeLabel={t('remove', { label: o?.label ?? v })}>
+            <Chip key={v} onRemove={() => onChange(value.filter((x) => x !== v))} removeLabel={t.remove(o?.label ?? v)}>
               {o?.icon ? <span>{o.icon}</span> : null}
               {o?.label ?? v}
             </Chip>

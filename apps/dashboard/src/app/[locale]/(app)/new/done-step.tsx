@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { CopyButton } from '@/components/copy-button';
-import { SdkSnippets } from '@/components/sdk-snippets';
+import { CopyButton } from '@/components/ui';
+import { SdkSnippets } from '@/components/ui';
 import { ButtonLink, Code, labelClass } from '@/components/ui';
 import { setupSnippets, type Snippet } from '@/lib/snippets';
 import { highlightSetup } from './actions';

@@ -1,4 +1,4 @@
-import type { PickerOption } from '@/components/picker';
+import type { PickerOption } from '@/components/ui';
 
 /** Languages and countries for the pickers, named in the dashboard's language (English by default) with the platform's Intl data. */
 

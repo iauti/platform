@@ -8,7 +8,7 @@ import { funnel } from '@/lib/observability';
 import { supabaseServer } from '@/lib/supabase/server';
 import type { Json } from '@/lib/database.types';
 import { findApps as searchStores, lookupPlay, type FindResult, type StoreApp } from '@/lib/stores';
-import { highlightSnippets } from '@/lib/highlight';
+import { highlightSnippets } from '@iauti/platform-ui/highlight';
 import { setupSnippets, type SnippetInput } from '@/lib/snippets';
 import { normalize, seedManifest, validate, type Errors, type NewAppInput } from '@/lib/new-app';
 

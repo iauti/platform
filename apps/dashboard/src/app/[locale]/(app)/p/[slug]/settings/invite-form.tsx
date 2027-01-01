@@ -1,7 +1,7 @@
 'use client';
 import { useActionState } from 'react';
 import { useTranslations } from 'next-intl';
-import { CopyButton } from '@/components/copy-button';
+import { CopyButton } from '@/components/ui';
 import { Button, Code, ErrorNote, Input, Notice } from '@/components/ui';
 import { inviteMember, type InviteState } from './actions';
 

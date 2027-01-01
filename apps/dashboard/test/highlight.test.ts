@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { syntax } from '@iauti/platform-theme';
-import { highlight, highlightSnippets } from '../src/lib/highlight';
+import { highlight, highlightSnippets } from '@iauti/platform-ui/highlight';
 import { setupSnippets } from '../src/lib/snippets';
 
 const text = (lines: { text: string }[][]) => lines.map((l) => l.map((t) => t.text).join('')).join('\n');

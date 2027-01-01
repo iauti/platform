@@ -1,6 +1,6 @@
 'use client';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { CodeBlock } from './ui';
+import { CodeBlock } from './code';
 
 export interface JsonEditorProps {
   value: string;

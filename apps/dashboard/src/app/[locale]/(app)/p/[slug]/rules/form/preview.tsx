@@ -2,7 +2,7 @@
 import { Markdown } from '@iauti/platform-editor/markdown';
 import { useId, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Picker } from '@/components/picker';
+import { Picker } from '@/components/ui';
 import { canonicalLocale, countryOptions, languageOptions, sourceOptions } from '@/lib/locales';
 import { evaluateNotices, evaluateUpdate, parseManifest, pickText, type Facts } from '@iauti/platform';
 import { CardBody, Card, Pill, insetClass, panelClass, quietAction } from '@/components/ui';

@@ -1,3 +1,4 @@
+import { IntlUiText } from '../../src/components/ui-text';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import site from '../../messages/en';
 import dashboard from '../../messages/en';
@@ -10,7 +11,7 @@ const MESSAGES = { en: { ...site, ...dashboard }, de: { ...siteDe, ...dashboardD
 export function withIntl(node: React.ReactNode, locale: 'en' | 'de' = 'en') {
   return (
     <NextIntlClientProvider locale={locale} messages={MESSAGES[locale] as unknown as AbstractIntlMessages} timeZone="Europe/Vienna">
-      {node}
+      <IntlUiText>{node}</IntlUiText>
     </NextIntlClientProvider>
   );
 }

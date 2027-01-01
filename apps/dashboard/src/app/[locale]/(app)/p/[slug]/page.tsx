@@ -3,7 +3,7 @@ import { historyWindow } from '@iauti/platform-billing';
 import { getPathname } from '@/i18n/navigation';
 import { Card, CardBody, CardFoot, Code, Notice, PageHeader, Pill, Stat, Table, buttonClass, table } from '@/components/ui';
 import { FilterBar } from '@/components/filter-bar';
-import { StackedArea } from '@/components/stacked-area';
+import { StackedArea } from '@/components/ui';
 import { matchesPlatform, readFilters } from '@/lib/filters';
 import { ago, num, pct, platformLabel } from '@/lib/format';
 import { accountFor } from '@/lib/account';

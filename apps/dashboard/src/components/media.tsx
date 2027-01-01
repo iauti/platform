@@ -2,6 +2,7 @@
 // The project's uploaded images (the update screen's image, spec §6.0): list, upload, drop, delete.
 // Used by the Media page and by the image field's dropdown in the update rules.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFilePicker as usePicker } from '@iauti/platform-ui';
 import { useTranslations } from 'next-intl';
 import { IMAGE_ACCEPT, IMAGE_BUCKET, imagePath, imageProblem, imageUrl } from '@/lib/images';
 import { supabaseBrowser } from '@/lib/supabase/browser';
@@ -75,35 +76,10 @@ export function useMedia(project: string | null) {
   return { items, loading, loaded, uploading: uploading > 0, error, setError, refresh, upload, remove };
 }
 
-/** Image files from a drop or a file input; anything else is left for imageProblem to explain. */
-export const filesOf = (list: FileList | null | undefined): File[] => (list ? Array.from(list) : []);
+export { DropZone, filesOf } from '@iauti/platform-ui';
 
-/** Wraps content that accepts dropped image files; shows a highlight while a file is over it. */
-export function DropZone({ onFiles, disabled, className = '', activeClassName = 'border-accent bg-accent-soft', children }: { onFiles: (files: File[]) => void; disabled?: boolean; className?: string; activeClassName?: string; children: React.ReactNode }) {
-  const [over, setOver] = useState(false);
-  const depth = useRef(0);
-  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
-  return (
-    <div
-      className={`${className} ${over ? activeClassName : ''}`}
-      onDragEnter={(e) => { if (disabled || !hasFiles(e)) return; e.preventDefault(); depth.current += 1; setOver(true); }}
-      onDragOver={(e) => { if (disabled || !hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
-      onDragLeave={() => { depth.current = Math.max(0, depth.current - 1); if (!depth.current) setOver(false); }}
-      onDrop={(e) => { if (disabled || !hasFiles(e)) return; e.preventDefault(); depth.current = 0; setOver(false); onFiles(filesOf(e.dataTransfer.files)); }}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** A hidden file input and the function that opens it. */
-export function useFilePicker(onFiles: (files: File[]) => void, multiple = false) {
-  const ref = useRef<HTMLInputElement>(null);
-  const input = (
-    <input ref={ref} type="file" accept={IMAGE_ACCEPT} multiple={multiple} className="hidden" onChange={(e) => { onFiles(filesOf(e.target.files)); e.target.value = ''; }} />
-  );
-  return { input, open: () => ref.current?.click() };
-}
+/** A hidden image-file input and the function that opens it. */
+export const useFilePicker = (onFiles: (files: File[]) => void, multiple = false) => usePicker(onFiles, { accept: IMAGE_ACCEPT, multiple });
 
 export const formatBytes = (n?: number, locale = 'en') =>
   n == null ? ''

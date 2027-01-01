@@ -1,10 +1,10 @@
 'use client';
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
-import { Button } from './ui';
+import { Button } from './button';
+import { useUiText } from './text';
 
 export function CopyButton({ text, label }: { text: string; label?: string }) {
-  const t = useTranslations('Common');
+  const t = useUiText();
   const [done, setDone] = useState(false);
   return (
     <Button
@@ -16,7 +16,7 @@ export function CopyButton({ text, label }: { text: string; label?: string }) {
         setTimeout(() => setDone(false), 1500);
       }}
     >
-      <span aria-live="polite">{done ? t('copied') : (label ?? t('copy'))}</span>
+      <span aria-live="polite">{done ? t.copied : (label ?? t.copy)}</span>
     </Button>
   );
 }

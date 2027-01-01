@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * a change to the theme. (The theme drops Tailwind's palette too, so such classes render nothing.)
  */
 const root = fileURLToPath(new URL('../../..', import.meta.url));
-const dirs = ['apps/dashboard/src', 'packages/editor/src'];
+const dirs = ['apps/dashboard/src', 'packages/editor/src', 'packages/ui/src'];
 const skip = /database\.types\.ts$/;
 
 const PALETTE = 'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black';

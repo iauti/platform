@@ -1,6 +1,6 @@
 'use client';
 import { useTranslations } from 'next-intl';
-import { JsonEditor } from '@/components/json-editor';
+import { JsonEditor } from '@/components/ui';
 import { Field, Select, checkbox, eyebrow, hintClass, labelClass } from '@/components/ui';
 import { normalize, seedManifest, type FeedbackEmail, type NewAppInput } from '@/lib/new-app';
 
