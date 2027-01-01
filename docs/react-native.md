@@ -149,7 +149,7 @@ rest is the SDK's own text in the device language (en, de, ro, ru, the same word
 SDKs), and `strings` replaces any of it. With no title and no body in the manifest, the prompt shows
 the SDK's title and a short line saying why (`requiredBody` and so on).
 
-**Image.** Upload an image or paste a link on a platform or a rule in the dashboard (`image` in the manifest, an
+**Image.** Pick an uploaded image (Media), upload or drop one, or paste a link on a platform or a rule in the dashboard (`image` in the manifest, an
 `https://` URL) and it shows above the title, at most 180 points high. Pass `image` for your own
 default (a bundled `require(...)` or `{ uri }`); the dashboard's image wins. It loads in the
 background: the prompt never waits for it, and a failed load leaves it out.

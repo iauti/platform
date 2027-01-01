@@ -26,3 +26,18 @@ export function imagePath(project: string, file: { name: string; type: string },
 
 /** The public https URL the apps load. */
 export const imageUrl = (path: string) => `${base()}/${path}`;
+
+/** Every `image` the manifest names (platforms and rules), to mark uploads that are in use. */
+export function imagesIn(manifest: unknown): Set<string> {
+  const found = new Set<string>();
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== 'object') return;
+    for (const [k, x] of Object.entries(v)) {
+      if (k === 'image' && typeof x === 'string') found.add(x);
+      else walk(x);
+    }
+  };
+  walk(manifest);
+  return found;
+}

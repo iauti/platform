@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { imagePath, imageProblem, imageUrl } from '../src/lib/images';
+import { imagePath, imageProblem, imagesIn, imageUrl } from '../src/lib/images';
+import { displayName, formatBytes } from '../src/components/media';
 
 const project = '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
 // Must match apps/api-proxy's IMAGE pattern, or the apps get a 404.
@@ -22,5 +23,18 @@ describe('update screen image uploads', () => {
 
   it('links through api.iautilabs.com, never the backend', () => {
     expect(imageUrl(`${project}/a.png`)).toBe(`https://api.iautilabs.com/images/${project}/a.png`);
+  });
+
+  it('finds the images the manifest uses, in platforms and rules', () => {
+    const m = { platforms: { ios: { image: 'https://a/1.png', rules: [{ image: 'https://a/2.png' }] }, android: { latest: '1.0' } }, notices: [{ title: { en: 'image' } }] };
+    expect([...imagesIn(m)].sort()).toEqual(['https://a/1.png', 'https://a/2.png']);
+    expect(imagesIn(null).size).toBe(0);
+  });
+
+  it('shows the file name without the random prefix, and sizes people read', () => {
+    expect(displayName('a1b2c3d4-update-screen.png')).toBe('update-screen.png');
+    expect(displayName('a1b2c3d4.jpg')).toBe('image.jpg');
+    expect(formatBytes(34104)).toBe('33 KB');
+    expect(formatBytes(1.5 * 1024 * 1024)).toBe('1.5 MB');
   });
 });

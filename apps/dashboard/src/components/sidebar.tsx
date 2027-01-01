@@ -20,6 +20,7 @@ export function Sidebar({ slug, projects, email, newCount, isAdmin = false }: Pr
     { href: `${base}/feedback`, label: 'Feedback', badge: newCount },
     { href: `${base}/rules`, label: 'Update rules' },
     { href: `${base}/push`, label: 'Push reminders' },
+    { href: `${base}/media`, label: 'Media' },
     { href: `${base}/billing`, label: 'Billing' },
     { href: `${base}/settings`, label: 'Settings' },
   ];

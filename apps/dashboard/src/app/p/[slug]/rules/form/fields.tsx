@@ -3,8 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { RichTextEditor } from '@iauti/platform-editor';
 import { dangerAction, fieldClass, hintClass, labelClass, quietAction, segmentedGroup, segmentedOption, checkbox, type FieldSize } from '@/components/ui';
 import { setText, splitList, type Text } from '@/lib/manifest-form';
-import { IMAGE_ACCEPT, IMAGE_BUCKET, imagePath, imageProblem, imageUrl } from '@/lib/images';
-import { supabaseBrowser } from '@/lib/supabase/browser';
+import { DropZone, displayName, useFilePicker, useLoadOnce, useMedia } from '@/components/media';
 
 /** The project being edited, so image uploads land in its folder. */
 export const ProjectContext = createContext<string | null>(null);
@@ -199,52 +198,126 @@ export function move<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
-/** The update screen's image (spec §6.0): an https URL, shown above the prompt's title. Upload one or paste a link. */
+/** The update screen's image (spec §6.0): an https URL, shown above the prompt's title.
+ *  A dropdown with the project's uploaded images, an upload / drop area and a link box.
+ *  Dropping a file on the closed field uploads and selects it. */
 export function ImageField({ value, onChange, hint }: { value: unknown; onChange: (v: string) => void; hint?: string }) {
   const project = useContext(ProjectContext);
   const url = typeof value === 'string' ? value : '';
   const bad = url !== '' && !/^https:\/\/\S+$/i.test(url);
   const [broken, setBroken] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [link, setLink] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  const media = useMedia(project);
+  useLoadOnce(media, open);
   useEffect(() => setBroken(false), [url]);
+  useEffect(() => setLink(url), [url, open]);
 
-  async function upload(file: File | undefined) {
-    if (!file || !project) return;
-    const problem = imageProblem(file);
-    setError(problem);
-    if (problem) return;
-    setUploading(true);
-    const path = imagePath(project, file);
-    const { error: failed } = await supabaseBrowser().storage.from(IMAGE_BUCKET).upload(path, file, { contentType: file.type, cacheControl: '31536000', upsert: false });
-    setUploading(false);
-    if (failed) setError(`The upload failed: ${failed.message}`);
-    else onChange(imageUrl(path));
-  }
+  // Close on a click outside or Escape.
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', down);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
+  }, [open]);
 
-  const note = error ? <span className="text-danger-fg">{error}</span>
+  const choose = (v: string) => { media.setError(null); onChange(v); setOpen(false); };
+  const uploadAndChoose = async (files: File[]) => {
+    const [first] = await media.upload(files.slice(0, 1));
+    if (first) choose(first.url);
+    else setOpen(true); // show why
+  };
+  const picker = useFilePicker((f) => void uploadAndChoose(f));
+  const linkBad = link.trim() !== '' && !/^https:\/\/\S+$/i.test(link.trim());
+  const uploaded = media.items.find((i) => i.url === url);
+  const label = !url ? 'No image' : uploaded ? displayName(uploaded.name) : url.replace(/^https:\/\//, '');
+
+  const note = media.error ? <span className="text-danger-fg">{media.error}</span>
     : bad ? <span className="text-danger-fg">Use an https:// link; the apps ignore anything else.</span>
-    : broken ? <span className="text-danger-fg">This link does not load as an image.</span>
-    : (hint ?? 'Upload a PNG, JPEG or WebP (up to 2 MB) or paste a link. Shown above the title, at most 180 points high; wide images work best.');
+    : broken ? <span className="text-danger-fg">This image does not load.</span>
+    : (hint ?? 'Shown above the title, at most 180 points high; wide images work best. Pick one you uploaded, upload or drop a PNG, JPEG or WebP (up to 2 MB), or paste a link.');
+
   return (
-    <Field label="Image (optional)" hint={note}>
-      <div className="flex items-start gap-3">
-        <TextInput mono value={url} invalid={bad || broken} placeholder="https://cdn.example.com/update.png" onChange={(v) => { setError(null); onChange(v); }} />
-        {project ? (
-          <>
-            <input ref={picker} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
-            <button type="button" className={`${quietAction} shrink-0`} disabled={uploading} onClick={(e) => { e.preventDefault(); picker.current?.click(); }}>
-              {uploading ? 'Uploading…' : 'Upload'}
-            </button>
-          </>
-        ) : null}
-        {url ? <button type="button" className={`${quietAction} shrink-0`} onClick={(e) => { e.preventDefault(); setError(null); onChange(''); }}>Clear</button> : null}
-        {url && !bad && !broken ? (
-          // eslint-disable-next-line @next/next/no-img-element -- any host the app team uses
-          <img src={url} alt="" onError={() => setBroken(true)} className="h-10 w-16 shrink-0 rounded-field border border-line object-contain" />
+    <div className="flex min-w-0 flex-col gap-1.5" ref={box}>
+      <span className={labelClass}>Image (optional)</span>
+      {picker.input}
+      <div className="relative">
+        <DropZone onFiles={(f) => void uploadAndChoose(f)} disabled={!project} className="rounded-field" activeClassName="ring-2 ring-accent">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            className={`${fieldClass('md', 'flex w-full items-center gap-3 text-left')} ${bad || broken ? 'border-danger-fg' : ''}`}
+          >
+            {url && !bad && !broken ? (
+              // eslint-disable-next-line @next/next/no-img-element -- any host the app team uses
+              <img src={url} alt="" onError={() => setBroken(true)} className="h-7 w-12 shrink-0 rounded-control border border-line object-contain" />
+            ) : (
+              <span className="flex h-7 w-12 shrink-0 items-center justify-center rounded-control border border-dashed border-line-strong text-muted">＋</span>
+            )}
+            <span className={`min-w-0 flex-1 truncate ${url ? 'font-mono text-meta text-ink' : 'text-muted'}`}>{media.uploading ? 'Uploading…' : label}</span>
+            <span aria-hidden className="text-muted">▾</span>
+          </button>
+        </DropZone>
+
+        {open ? (
+          <div role="dialog" aria-label="Choose an image" className="absolute top-full right-0 left-0 z-30 mt-1.5 space-y-3 rounded-field border border-line bg-surface p-3 shadow-menu">
+            {project ? (
+              <DropZone onFiles={(f) => void uploadAndChoose(f)} className="rounded-field border border-dashed border-line-strong p-3 text-center">
+                <button type="button" className={quietAction} onClick={picker.open} disabled={media.uploading}>{media.uploading ? 'Uploading…' : 'Upload an image'}</button>
+                <span className="block text-label text-muted">or drop one here · PNG, JPEG or WebP, up to 2 MB</span>
+              </DropZone>
+            ) : null}
+
+            {project ? (
+              <div>
+                <span className={`${hintClass} mb-1.5`}>Your images</span>
+                {media.loading && !media.items.length ? <span className={hintClass}>Loading…</span>
+                  : !media.items.length ? <span className={hintClass}>Nothing uploaded yet.</span>
+                  : (
+                    <ul className="grid max-h-56 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
+                      {media.items.map((i) => (
+                        <li key={i.path}>
+                          <button
+                            type="button"
+                            title={displayName(i.name)}
+                            onClick={() => choose(i.url)}
+                            className={`block w-full overflow-hidden rounded-control border bg-ground p-1 outline-none focus-visible:shadow-focus ${i.url === url ? 'border-accent ring-2 ring-accent' : 'border-line hover:border-line-strong'}`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element -- our own image host */}
+                            <img src={i.url} alt={displayName(i.name)} loading="lazy" className="h-14 w-full object-contain" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+              </div>
+            ) : null}
+
+            <form
+              className="space-y-1.5"
+              onSubmit={(e) => { e.preventDefault(); if (!linkBad) choose(link.trim()); }}
+            >
+              <span className={hintClass}>Or paste a link</span>
+              <div className="flex gap-2">
+                <TextInput mono value={link} invalid={linkBad} placeholder="https://cdn.example.com/update.png" onChange={setLink} />
+                <button type="submit" className={`${quietAction} shrink-0`} disabled={linkBad || link.trim() === url}>Use link</button>
+              </div>
+              {linkBad ? <span className="block text-label text-danger-fg">Use an https:// link.</span> : null}
+            </form>
+
+            <div className="flex items-center justify-between border-t border-divider pt-2">
+              {url ? <button type="button" className={dangerAction} onClick={() => choose('')}>Remove image</button> : <span />}
+              <a href={project ? 'media' : undefined} target="_blank" rel="noopener" className={`${quietAction} ${project ? '' : 'hidden'}`}>Manage images ↗</a>
+            </div>
+          </div>
         ) : null}
       </div>
-    </Field>
+      <span className={hintClass}>{note}</span>
+    </div>
   );
 }
