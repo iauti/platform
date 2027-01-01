@@ -65,6 +65,7 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
 
   const features = t.raw('features.items') as Feature[];
   const backends = t.raw('backends.items') as string[];
+  const painSteps = t.raw('pain.steps') as { title: string; body: string }[];
 
   return (
     <div className="min-h-screen bg-ground">
@@ -117,6 +118,23 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
             />
           </div>
         </section>
+
+        <Section id="problem" eyebrow={t('pain.eyebrow')} title={t('pain.title')} intro={t('pain.intro')}>
+          <ol className="grid gap-4 md:grid-cols-3">
+            {painSteps.map((step, i) => (
+              <li key={step.title}>
+                <Card as="div" className="h-full">
+                  <CardBody className="flex h-full flex-col gap-3">
+                    <span className="grid size-8 place-items-center rounded-full bg-danger-bg text-label font-bold text-danger-fg">{i + 1}</span>
+                    <h3 className="text-heading font-bold text-ink">{step.title}</h3>
+                    <p className="text-body text-body-2">{step.body}</p>
+                  </CardBody>
+                </Card>
+              </li>
+            ))}
+          </ol>
+          <p className="max-w-[720px] text-subtitle font-semibold text-ink">{t('pain.answer')}</p>
+        </Section>
 
         <Section id="examples" eyebrow={t('examples.eyebrow')} title={t('examples.title')} intro={t('examples.intro')}>
           <Examples />

@@ -27,6 +27,26 @@
     "snippetLabel": "Setup in a {sdk} app",
     "sdkTabs": "Choose your SDK"
   },
+  "pain": {
+    "eyebrow": "The problem",
+    "title": "The fix is live. Half your users are still on the broken build.",
+    "intro": "Every team that ships a mobile app hits this moment sooner or later.",
+    "steps": [
+      {
+        "title": "A bad build ships",
+        "body": "A crash, lost data, an API you have to turn off. Everyone on that version needs the fix now."
+      },
+      {
+        "title": "The store doesn’t help",
+        "body": "Review takes days, auto-update is off on many phones, and people skip the store page. Old builds keep calling your API for months."
+      },
+      {
+        "title": "So every team builds it again",
+        "body": "A version check, an “Update required” screen per platform, store links, somewhere to host the minimum version. In every app, from scratch."
+      }
+    ],
+    "answer": "IAUTI Platform is that work done once: rules you change from a dashboard, screens your users understand, and the SDKs open source."
+  },
   "examples": {
     "eyebrow": "See it in action",
     "title": "Fix it in the dashboard, not with a new release.",
@@ -135,15 +155,20 @@
     ]
   },
   "backends": {
-    "eyebrow": "No lock-in",
-    "title": "Your backend, your rules.",
-    "intro": "Every backend piece is a plugin. Start on IAUTI Cloud and move the manifest to your own storage later — or never use the cloud at all.",
+    "eyebrow": "Plugins, no lock-in",
+    "title": "Every piece is a plugin.",
+    "intro": "Where the config and data live, which screens users see, crash reporting and push: use what’s built in, or plug in your own. Start on IAUTI Cloud and move later, or never use the cloud at all.",
     "items": [
       "IAUTI Cloud",
-      "Your Supabase",
-      "Firebase",
-      "Sentry",
+      "Your Supabase (React Native)",
+      "Firebase (React Native)",
       "A static JSON file",
+      "Self-hosted server",
+      "Built-in screens",
+      "Your own UI",
+      "Sentry",
+      "APNs · FCM · Expo",
+      "OneSignal",
       "A webhook"
     ],
     "body": "The rules are evaluated on the device by a pure function, with the same spec and conformance cases on every SDK. The server never decides what a user sees — so a slow network never blocks your app."

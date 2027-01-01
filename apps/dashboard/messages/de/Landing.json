@@ -27,6 +27,26 @@
     "snippetLabel": "Einrichtung in einer {sdk}-App",
     "sdkTabs": "SDK wählen"
   },
+  "pain": {
+    "eyebrow": "Das Problem",
+    "title": "Der Fix ist live. Die Hälfte Ihrer Nutzer ist noch auf dem fehlerhaften Build.",
+    "intro": "Jedes Team, das eine mobile App ausliefert, erlebt diesen Moment früher oder später.",
+    "steps": [
+      {
+        "title": "Ein fehlerhafter Build geht raus",
+        "body": "Ein Absturz, verlorene Daten, eine API, die Sie abschalten müssen. Alle auf dieser Version brauchen den Fix sofort."
+      },
+      {
+        "title": "Der Store hilft nicht",
+        "body": "Die Prüfung dauert Tage, automatische Updates sind auf vielen Telefonen aus, und viele öffnen die Store-Seite nie. Alte Builds rufen Ihre API noch monatelang auf."
+      },
+      {
+        "title": "Also baut jedes Team es neu",
+        "body": "Eine Versionsprüfung, ein „Update erforderlich“-Bildschirm pro Plattform, Store-Links, ein Ort für die Mindestversion. In jeder App, von vorn."
+      }
+    ],
+    "answer": "IAUTI Platform ist diese Arbeit, einmal erledigt: Regeln, die Sie im Dashboard ändern, Bildschirme, die Ihre Nutzer verstehen, und Open-Source-SDKs."
+  },
   "examples": {
     "eyebrow": "So sieht es aus",
     "title": "Im Dashboard beheben, nicht mit einem neuen Release.",
@@ -135,15 +155,20 @@
     ]
   },
   "backends": {
-    "eyebrow": "Kein Lock-in",
-    "title": "Ihr Backend, Ihre Regeln.",
-    "intro": "Jeder Backend-Baustein ist ein Plugin. Starten Sie mit IAUTI Cloud und verlegen Sie das Manifest später in Ihren eigenen Speicher — oder nutzen Sie die Cloud gar nicht.",
+    "eyebrow": "Plugins, kein Lock-in",
+    "title": "Jeder Baustein ist ein Plugin.",
+    "intro": "Wo Konfiguration und Daten liegen, welche Bildschirme Nutzer sehen, Absturzberichte und Push: Nutzen Sie, was eingebaut ist, oder binden Sie Ihr Eigenes an. Starten Sie mit IAUTI Cloud und wechseln Sie später — oder nutzen Sie die Cloud gar nicht.",
     "items": [
       "IAUTI Cloud",
-      "Ihr Supabase",
-      "Firebase",
-      "Sentry",
+      "Ihr Supabase (React Native)",
+      "Firebase (React Native)",
       "Eine statische JSON-Datei",
+      "Eigener Server",
+      "Eingebaute Bildschirme",
+      "Ihre eigene UI",
+      "Sentry",
+      "APNs · FCM · Expo",
+      "OneSignal",
       "Ein Webhook"
     ],
     "body": "Die Regeln werden auf dem Gerät von einer reinen Funktion ausgewertet, mit derselben Spezifikation und denselben Konformitätsfällen in jedem SDK. Der Server entscheidet nie, was ein Nutzer sieht — ein langsames Netz blockiert Ihre App also nie."
