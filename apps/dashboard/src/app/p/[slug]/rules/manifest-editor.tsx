@@ -7,6 +7,7 @@ import { canonicalLocale, languageFlag, languageName, languageOptions } from '@/
 import { dateTime } from '@/lib/format';
 import { isLocale, isObj, localesIn, missingIn, problems, setKey, type Obj } from '@/lib/manifest-form';
 import { publishManifest, type PublishResult } from './actions';
+import { ProjectContext } from './form/fields';
 import { PlatformsSection } from './form/platforms';
 import { Preview } from './form/preview';
 import { NoticesSection, RulesSection } from './form/rules';
@@ -92,6 +93,7 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
   ];
 
   return (
+    <ProjectContext.Provider value={project}>
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0 space-y-4">
         {/* Sticky bar: tabs, language, publish. */}
@@ -235,6 +237,7 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
         </Card>
       </div>
     </div>
+    </ProjectContext.Provider>
   );
 }
 

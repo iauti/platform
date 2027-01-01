@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { imagePath, imageProblem, imageUrl } from '../src/lib/images';
+
+const project = '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
+// Must match apps/api-proxy's IMAGE pattern, or the apps get a 404.
+const SERVED = /^[0-9a-f-]{36}\/[a-z0-9-]{1,64}\.(?:png|jpe?g|webp)$/;
+
+describe('update screen image uploads', () => {
+  it('takes PNG, JPEG and WebP up to 2 MB', () => {
+    expect(imageProblem({ type: 'image/png', size: 2 * 1024 * 1024 })).toBeNull();
+    expect(imageProblem({ type: 'image/webp', size: 10 })).toBeNull();
+    expect(imageProblem({ type: 'image/gif', size: 10 })).toMatch(/PNG, JPEG or WebP/);
+    expect(imageProblem({ type: 'image/jpeg', size: 3 * 1024 * 1024 })).toMatch(/3\.0 MB/);
+  });
+
+  it('stores under the project folder with a random, URL-safe name the proxy serves', () => {
+    expect(imagePath(project, { name: 'Neue Version (Ü2).PNG', type: 'image/png' }, 'a1b2c3d4')).toBe(`${project}/a1b2c3d4-neue-version-u2.png`);
+    expect(imagePath(project, { name: '☃.jpeg', type: 'image/jpeg' }, 'a1b2c3d4')).toBe(`${project}/a1b2c3d4.jpg`);
+    const long = imagePath(project, { name: `${'x'.repeat(200)}.webp`, type: 'image/webp' });
+    for (const p of [long, imagePath(project, { name: 'Update screen.png', type: 'image/png' })]) expect(p).toMatch(SERVED);
+  });
+
+  it('links through api.iautilabs.com, never the backend', () => {
+    expect(imageUrl(`${project}/a.png`)).toBe(`https://api.iautilabs.com/images/${project}/a.png`);
+  });
+});

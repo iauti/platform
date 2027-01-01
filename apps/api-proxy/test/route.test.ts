@@ -32,6 +32,16 @@ describe('api.iautilabs.com', () => {
     }
   });
 
+  it('serves update screen images from the public bucket', () => {
+    const p = '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
+    const r = route(req(`/images/${p}/k3x9q2-update.png`), env, '203.0.113.7');
+    expect(r).toEqual({ kind: 'image', url: new URL(`https://ref.supabase.co/storage/v1/object/public/appops-images/${p}/k3x9q2-update.png`) });
+    for (const path of [`/images/${p}/../x.png`, `/images/${p}/x.gif`, `/images/not-a-uuid/x.png`, `/images/${p}/a/b.png`, `/images/${p}/X.PNG`]) {
+      expect(route(req(path), env, undefined).kind).toBe('not-found');
+    }
+    expect(route(new Request(`https://api.iautilabs.com/images/${p}/x.png`, { method: 'POST' }), env, undefined).kind).toBe('not-found');
+  });
+
   it('answers a health check', () => {
     expect(route(req('/'), env, undefined).kind).toBe('health');
     expect(route(req('/health'), env, undefined).kind).toBe('health');
