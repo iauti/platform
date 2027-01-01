@@ -13,8 +13,8 @@ const V = String.raw`\d+\.\d+\.\d+`;
 const edits = [
   ['IautiPlatform.podspec', [new RegExp(`(s\\.version\\s+=\\s+')${V}'`), `$1${version}'`]],
   ['sdks/android/gradle.properties', [new RegExp(`^VERSION_NAME=${V}$`, 'm'), `VERSION_NAME=${version}`]],
-  ['sdks/android/README.md', [new RegExp(`(com\\.iautilabs\\.platform:\\*:)${V}`, 'g'), `$1${version}`]],
   ['docs/ios.md', [new RegExp(`(from: ")${V}"`, 'g'), `$1${version}"`], [new RegExp(`(:tag => 'v)${V}'`, 'g'), `$1${version}'`]],
+  ['docs/quickstart-updates.md', [new RegExp(`(com\\.iautilabs\\.platform:[a-z]+:)${V}`, 'g'), `$1${version}`]],
   ['docs/android.md', [new RegExp(`(com\\.iautilabs\\.platform:[a-z]+:)${V}`, 'g'), `$1${version}`], [new RegExp(`(version \`)${V}\``), `$1${version}\``]],
 ];
 
