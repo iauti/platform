@@ -47,6 +47,12 @@
     ],
     "answer": "IAUTI Platform ist diese Arbeit, einmal erledigt: Regeln, die Sie im Dashboard ändern, Bildschirme, die Ihre Nutzer verstehen, und Open-Source-SDKs."
   },
+  "video": {
+    "eyebrow": "In einer Minute",
+    "title": "Die ganze Geschichte in 57 Sekunden.",
+    "label": "IAUTI Platform Teaser-Video",
+    "note": "Mit Musik. Alle Texte stehen im Bild (auf Englisch)."
+  },
   "examples": {
     "eyebrow": "So sieht es aus",
     "title": "Im Dashboard beheben, nicht mit einem neuen Release.",

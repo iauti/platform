@@ -136,6 +136,20 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <p className="max-w-[720px] text-subtitle font-semibold text-ink">{t('pain.answer')}</p>
         </Section>
 
+        <Section id="video" eyebrow={t('video.eyebrow')} title={t('video.title')}>
+          <video
+            controls
+            playsInline
+            preload="none"
+            poster="/media/teaser-poster.jpg"
+            aria-label={t('video.label')}
+            className="aspect-video w-full rounded-card border border-line bg-code-bg shadow-menu"
+          >
+            <source src="/media/teaser.mp4" type="video/mp4" />
+          </video>
+          <p className="text-label text-muted">{t('video.note')}</p>
+        </Section>
+
         <Section id="examples" eyebrow={t('examples.eyebrow')} title={t('examples.title')} intro={t('examples.intro')}>
           <Examples />
         </Section>

@@ -47,6 +47,12 @@
     ],
     "answer": "IAUTI Platform is that work done once: rules you change from a dashboard, screens your users understand, and the SDKs open source."
   },
+  "video": {
+    "eyebrow": "In a minute",
+    "title": "The whole story in 57 seconds.",
+    "label": "IAUTI Platform teaser video",
+    "note": "Sound on: there’s music. All words are on screen."
+  },
   "examples": {
     "eyebrow": "See it in action",
     "title": "Fix it in the dashboard, not with a new release.",
