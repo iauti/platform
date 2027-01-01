@@ -1,5 +1,12 @@
 # @iauti/platform-firebase
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies [[`fdf0734`](https://github.com/iauti/platform/commit/fdf0734e75647952160ce785a512398e7ae35b2e)]:
+  - @iauti/platform@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes
