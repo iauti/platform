@@ -13,18 +13,14 @@ export const KNOWN_PLATFORMS = [
   { key: 'ios', label: 'iOS', store: 'App Store' },
   { key: 'android', label: 'Android', store: 'Google Play' },
   { key: 'macos', label: 'macOS', store: 'Mac App Store' },
-  { key: 'web', label: 'Web', store: 'Website' },
+  { key: 'web', label: 'Web', store: null },
 ] as const;
 
 export const platformName = (key: string) => KNOWN_PLATFORMS.find((p) => p.key === key)?.label ?? key;
 
-export const OUTCOME_HELP: Record<string, string> = {
-  none: 'Nothing: exempt these users from other rules',
-  notice: 'Notice: a soft hint, no update prompt',
-  recommended: 'Recommended: a dismissible update prompt',
-  required: 'Required: users must update to continue',
-  block: 'Block: the app stops (a broken build)',
-};
+/** A rule's outcomes (spec §3); their names and help text are in the `Rules.outcomes` messages. */
+export const OUTCOMES = ['none', 'notice', 'recommended', 'required', 'block'] as const;
+export type Outcome = (typeof OUTCOMES)[number];
 
 // ── languages ─────────────────────────────────────────────────────────────────────────────
 
@@ -79,45 +75,57 @@ export function storeIdFrom(platform: string, url: string | undefined): string {
   return '';
 }
 
-export const storeIdLabel = (platform: string) =>
-  platform === 'android' ? 'Package name' : platform === 'ios' || platform === 'macos' ? 'App Store ID' : null;
+/** Which store id a platform has: a Play package name, an App Store id, or none. */
+export const storeIdKind = (platform: string): 'package' | 'appStore' | null =>
+  platform === 'android' ? 'package' : platform === 'ios' || platform === 'macos' ? 'appStore' : null;
 
 export const storeIdPlaceholder = (platform: string) =>
   platform === 'android' ? 'com.example.app' : '6836793095';
 
 // ── conditions ────────────────────────────────────────────────────────────────────────────
 
-const OPS: Record<string, string> = { eq: '=', ne: '≠', lt: '<', lte: '≤', gt: '>', gte: '≥' };
+/** Comparison operators as symbols; `in` ("one of") and `exists` ("is set") are words, in the messages. */
+export const RANGE_OP_SYMBOL: Record<string, string> = { eq: '=', ne: '≠', lt: '<', lte: '≤', gt: '>', gte: '≥' };
 export const RANGE_OPS = ['lt', 'lte', 'eq', 'ne', 'gte', 'gt', 'in'] as const;
-export const RANGE_OP_LABEL: Record<string, string> = { ...OPS, in: 'one of' };
 
-function range(name: string, r: unknown): string[] {
+/** The words describeWhen needs, keyed like the `Rules.when` messages. */
+export type WhenKey =
+  | 'or' | 'version' | 'os' | 'build' | 'range' | 'rangeIn' | 'source' | 'region' | 'rollout' | 'allowlist'
+  | 'from' | 'until' | 'factSet' | 'factNotSet' | 'factIn' | 'factCompare';
+export type WhenWords = (key: WhenKey, values?: Record<string, string | number>) => string;
+
+function range(name: string, r: unknown, t: WhenWords): string[] {
   if (!isObj(r)) return [];
   return Object.entries(r)
     .filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0))
-    .map(([k, v]) => (k === 'in' && Array.isArray(v) ? `${name} is ${v.join(', ')}` : `${name} ${OPS[k] ?? k} ${String(v)}`));
+    .map(([k, v]) => (k === 'in' && Array.isArray(v) ? t('rangeIn', { name, list: v.join(', ') }) : t('range', { name, op: RANGE_OP_SYMBOL[k] ?? k, value: String(v) })));
 }
 
-/** "iOS · version < 0.2.0 · 50 % of installs". Empty string means everyone. */
-export function describeWhen(when: unknown): string {
+/** "iOS · version < 0.2.0 · 50 % of installs", in the words `t` gives. Empty string means everyone. */
+export function describeWhen(when: unknown, t: WhenWords): string {
   if (!isObj(when)) return '';
+  const or = ` ${t('or')} `;
   const parts: string[] = [];
   const pl = when.platform;
   if (typeof pl === 'string') parts.push(platformName(pl));
-  else if (Array.isArray(pl) && pl.length) parts.push(pl.map((p) => platformName(String(p))).join(' or '));
-  parts.push(...range('version', when.version), ...range('OS', when.os), ...range('build', when.build));
-  if (Array.isArray(when.installSource) && when.installSource.length) parts.push(`from ${when.installSource.join(' or ')}`);
-  if (Array.isArray(when.region) && when.region.length) parts.push(`in ${when.region.join(', ')}`);
-  if (typeof when.rollout === 'number') parts.push(`${when.rollout} % of installs`);
-  if (Array.isArray(when.installAllowlist) && when.installAllowlist.length) parts.push(`${when.installAllowlist.length} listed installs`);
+  else if (Array.isArray(pl) && pl.length) parts.push(pl.map((p) => platformName(String(p))).join(or));
+  parts.push(...range(t('version'), when.version, t), ...range(t('os'), when.os, t), ...range(t('build'), when.build, t));
+  if (Array.isArray(when.installSource) && when.installSource.length) parts.push(t('source', { list: when.installSource.join(or) }));
+  if (Array.isArray(when.region) && when.region.length) parts.push(t('region', { list: when.region.join(', ') }));
+  if (typeof when.rollout === 'number') parts.push(t('rollout', { percent: when.rollout }));
+  if (Array.isArray(when.installAllowlist) && when.installAllowlist.length) parts.push(t('allowlist', { count: when.installAllowlist.length }));
   if (isObj(when.window)) {
-    if (when.window.from) parts.push(`from ${String(when.window.from).slice(0, 16).replace('T', ' ')}`);
-    if (when.window.until) parts.push(`until ${String(when.window.until).slice(0, 16).replace('T', ' ')}`);
+    if (when.window.from) parts.push(t('from', { date: String(when.window.from).slice(0, 16).replace('T', ' ') }));
+    if (when.window.until) parts.push(t('until', { date: String(when.window.until).slice(0, 16).replace('T', ' ') }));
   }
   if (Array.isArray(when.facts)) for (const f of when.facts) {
     if (!isObj(f) || typeof f.fact !== 'string' || !f.fact.trim()) continue;
     const op = Object.keys(f).find((k) => k !== 'fact');
-    if (op) parts.push(`${String(f.fact)} ${op === 'exists' ? (f.exists ? 'is set' : 'is not set') : `${RANGE_OP_LABEL[op] ?? op} ${JSON.stringify(f[op])}`}`);
+    if (!op) continue;
+    const fact = String(f.fact);
+    if (op === 'exists') parts.push(t(f.exists ? 'factSet' : 'factNotSet', { fact }));
+    else if (op === 'in') parts.push(t('factIn', { fact, value: JSON.stringify(f[op]) }));
+    else parts.push(t('factCompare', { fact, op: RANGE_OP_SYMBOL[op] ?? op, value: JSON.stringify(f[op]) }));
   }
   return parts.join(' · ');
 }
@@ -149,39 +157,46 @@ export const splitList = (s: string) => s.split(/[\s,]+/).map((x) => x.trim()).f
 
 export const VERSION_RE = /^v?[0-9]+(\.[0-9A-Za-z]+)*(-.+)?$/;
 
+/** A problem found in the manifest, as a `Rules.problems` message key and its values. */
+export type ProblemKey =
+  | 'minimumNotVersion' | 'latestNotVersion' | 'minOsNotVersion' | 'storeUrlHttps' | 'targetNotVersion'
+  | 'ruleNeedsId' | 'ruleIdTwice' | 'noticeNeedsId' | 'noticeIdTwice' | 'noticeNoText' | 'ruleNoCondition';
+export interface Problem { key: ProblemKey; values: Record<string, string | number> }
+
 /**
  * `errors` block publishing: the SDK readers would drop those entries silently.
  * `warnings` are allowed but worth a second look.
  */
-export function problems(m: Obj): { errors: string[]; warnings: string[] } {
-  const out: string[] = [];
-  const warnings: string[] = [];
-  const version = (label: string, v: unknown) => {
-    if (v !== undefined && (typeof v !== 'string' || !VERSION_RE.test(v))) out.push(`${label}: "${String(v)}" is not a version like 1.4.2`);
+export function problems(m: Obj): { errors: Problem[]; warnings: Problem[] } {
+  const out: Problem[] = [];
+  const warnings: Problem[] = [];
+  const version = (key: ProblemKey, values: Record<string, string | number>, v: unknown) => {
+    if (v !== undefined && (typeof v !== 'string' || !VERSION_RE.test(v))) out.push({ key, values: { ...values, value: String(v) } });
   };
   if (isObj(m.platforms)) for (const [k, p] of Object.entries(m.platforms)) {
     if (!isObj(p)) continue;
-    version(`${platformName(k)} minimum`, p.minimum);
-    version(`${platformName(k)} latest`, p.latest);
-    version(`${platformName(k)} minimum OS`, p.minOs);
-    if (typeof p.storeUrl === 'string' && p.storeUrl && !/^https?:\/\//.test(p.storeUrl)) out.push(`${platformName(k)} store link must start with https://`);
+    const platform = platformName(k);
+    version('minimumNotVersion', { platform }, p.minimum);
+    version('latestNotVersion', { platform }, p.latest);
+    version('minOsNotVersion', { platform }, p.minOs);
+    if (typeof p.storeUrl === 'string' && p.storeUrl && !/^https?:\/\//.test(p.storeUrl)) out.push({ key: 'storeUrlHttps', values: { platform } });
   }
   const ids = new Set<string>();
-  const checkId = (kind: string, i: number, id: unknown) => {
-    if (typeof id !== 'string' || !id.trim()) out.push(`${kind} ${i + 1} needs an id`);
-    else if (ids.has(`${kind}:${id}`)) out.push(`${kind} id "${id}" is used twice`);
+  const checkId = (kind: 'rule' | 'notice', i: number, id: unknown) => {
+    if (typeof id !== 'string' || !id.trim()) out.push({ key: kind === 'rule' ? 'ruleNeedsId' : 'noticeNeedsId', values: { n: i + 1 } });
+    else if (ids.has(`${kind}:${id}`)) out.push({ key: kind === 'rule' ? 'ruleIdTwice' : 'noticeIdTwice', values: { id } });
     else ids.add(`${kind}:${id}`);
   };
   if (Array.isArray(m.rules)) m.rules.forEach((r, i) => {
     if (!isObj(r)) return;
-    checkId('Rule', i, r.id);
-    version(`Rule ${i + 1} target`, r.target);
-    if (!isObj(r.when) || Object.keys(r.when).length === 0) warnings.push(`Rule "${String(r.id ?? i + 1)}" has no condition, so it applies to every user`);
+    checkId('rule', i, r.id);
+    version('targetNotVersion', { n: i + 1 }, r.target);
+    if (!isObj(r.when) || Object.keys(r.when).length === 0) warnings.push({ key: 'ruleNoCondition', values: { id: String(r.id ?? i + 1) } });
   });
   if (Array.isArray(m.notices)) m.notices.forEach((n, i) => {
     if (!isObj(n)) return;
-    checkId('Notice', i, n.id);
-    if (!isObj(n.text) || Object.keys(n.text).length === 0) out.push(`Notice ${i + 1} has no text`);
+    checkId('notice', i, n.id);
+    if (!isObj(n.text) || Object.keys(n.text).length === 0) out.push({ key: 'noticeNoText', values: { n: i + 1 } });
   });
   return { errors: out, warnings };
 }

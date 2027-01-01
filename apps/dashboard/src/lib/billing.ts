@@ -46,10 +46,17 @@ export const installStateFrom = (row: { installs_counted?: number | null; instal
   capped: Boolean(row?.installs_capped),
 });
 
+/** A row of the Billing page's usage table; the page words it in the reader's language. */
+export type UsageId = 'apps' | 'installs' | 'screenshots' | 'history' | 'team' | 'push';
+
 export interface UsageRow {
-  label: string;
-  value: string;
-  limit: string;
+  id: UsageId;
+  /** What is used: apps, installs, members besides the owner (0 for yes/no features). */
+  used: number;
+  /** What the plan includes: a count (null = unlimited), the history in days; null for yes/no features. */
+  limit: number | null;
+  /** The feature is part of the plan (screenshots, team members, IAUTI Cloud push). */
+  included: boolean;
   level: UsageLevel;
   /** 0..1 for a bar; null for a yes/no feature. */
   share: number | null;
@@ -60,20 +67,18 @@ export function usageRows(e: Entitlements, u: Usage): UsageRow[] {
   const installs = installUsage(e, u.activeInstalls);
   const appsLevel: UsageLevel = e.apps !== null && u.apps > e.apps ? 'over' : e.apps !== null && u.apps >= e.apps ? 'near' : 'ok';
   return [
-    { label: 'Apps', value: num(u.apps), limit: e.apps === null ? 'Unlimited' : num(e.apps), level: appsLevel, share: e.apps ? Math.min(u.apps / e.apps, 1) : null },
-    { label: 'Monthly active installs', value: num(installs.used), limit: num(installs.limit), level: installs.level, share: Math.min(installs.ratio, 1) },
-    { label: 'Screenshots with feedback', value: e.screenshots ? 'Included' : 'Not included', limit: '', level: 'ok', share: null },
-    { label: 'History', value: `${num(e.historyDays)} days`, limit: '', level: 'ok', share: null },
-    {
-      label: 'Team members',
-      value: e.teamMembers ? `${num(u.extraMembers)} besides the owner` : 'Owner only',
-      limit: '',
-      level: !e.teamMembers && u.extraMembers > 0 ? 'over' : 'ok',
-      share: null,
-    },
-    { label: 'Push reminders', value: e.cloudPush ? 'IAUTI Cloud delivery' : 'Your own provider', limit: '', level: 'ok', share: null },
+    { id: 'apps', used: u.apps, limit: e.apps, included: true, level: appsLevel, share: e.apps ? Math.min(u.apps / e.apps, 1) : null },
+    { id: 'installs', used: installs.used, limit: installs.limit, included: true, level: installs.level, share: Math.min(installs.ratio, 1) },
+    { id: 'screenshots', used: 0, limit: null, included: e.screenshots, level: 'ok', share: null },
+    { id: 'history', used: 0, limit: e.historyDays, included: true, level: 'ok', share: null },
+    { id: 'team', used: u.extraMembers, limit: null, included: e.teamMembers, level: !e.teamMembers && u.extraMembers > 0 ? 'over' : 'ok', share: null },
+    { id: 'push', used: 0, limit: null, included: e.cloudPush, level: 'ok', share: null },
   ];
 }
+
+/** "22 Jan 2027", "22. Jan. 2027": a day in the reader's language (UTC). */
+export const shortDate = (iso: string | Date, locale = 'en') =>
+  new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 const day = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -82,25 +87,42 @@ const day = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 
  * runs (INSTALL_CAP); past it screenshots and IAUTI Cloud push pause (state.capped, from the
  * database). Update checks and feedback never stop. Studio's answer is a quote, not an upgrade.
  */
-export function installWarning(e: Entitlements, activeInstalls: number, state: InstallState = installStateFrom(null), now: Date = new Date()): { tone: 'warn' | 'danger'; text: string; contact: boolean } | null {
+/**
+ * What the install banner says, for the dashboard to translate (`Projects.installWarning.<key>`):
+ * counts and plan names as values, `capsAt` an ISO day, `more` the sentence after it.
+ */
+export type InstallWarningMessage =
+  | { key: 'near' | 'overSoft'; plan: string; used: number; limit: number }
+  | { key: 'overGrace'; plan: string; used: number; limit: number; capsAt: string | null; more: 'quote' | 'upgrade' }
+  | { key: 'over'; plan: string; more: 'quote' | 'upgrade' }
+  | { key: 'capped'; plan: string; limit: number; upgradeTo: string | null };
+
+export function installWarning(e: Entitlements, activeInstalls: number, state: InstallState = installStateFrom(null), now: Date = new Date()): { tone: 'warn' | 'danger'; text: string; contact: boolean; message: InstallWarningMessage } | null {
   const u = installUsage(e, activeInstalls);
   const top = e.plan === 'studio';
   const contact = top && (u.level === 'over' || state.capped);
+  const moreKey = top ? ('quote' as const) : ('upgrade' as const);
   const more = top ? ` Need more? Write to ${COMPANY.email} for a quote.` : ' Upgrade to resume.';
   if (state.capped) {
     const gate = canUseCloudPush(e);
-    return { tone: 'danger', text: gate.allowed ? `Your apps are over the ${e.planName} install limit.${more}` : gate.message, contact };
+    if (gate.allowed || gate.reason !== 'install_cap') {
+      return { tone: 'danger', text: gate.allowed ? `Your apps are over the ${e.planName} install limit.${more}` : gate.message, contact, message: { key: 'over', plan: e.planName, more: moreKey } };
+    }
+    const upgradeTo = gate.upgradeTo === e.plan ? null : (PLANS[gate.upgradeTo]?.name ?? gate.upgradeTo);
+    return { tone: 'danger', text: gate.message, contact, message: { key: 'capped', plan: e.planName, limit: e.monthlyActiveInstalls, upgradeTo } };
   }
   if (u.level === 'ok') return null;
-  if (u.level === 'near') return { tone: 'warn', text: `Your apps had ${num(u.used)} of ${num(u.limit)} monthly active installs included in ${e.planName}.`, contact: false };
+  const counts = { plan: e.planName, used: u.used, limit: u.limit };
+  if (u.level === 'near') return { tone: 'warn', text: `Your apps had ${num(u.used)} of ${num(u.limit)} monthly active installs included in ${e.planName}.`, contact: false, message: { key: 'near', ...counts } };
   const pauses = e.screenshots || e.cloudPush;
-  if (!pauses) return { tone: 'danger', text: `Your apps had ${num(u.used)} monthly active installs; ${e.planName} includes ${num(u.limit)}. Nothing stops, but please upgrade.`, contact: false };
+  if (!pauses) return { tone: 'danger', text: `Your apps had ${num(u.used)} monthly active installs; ${e.planName} includes ${num(u.limit)}. Nothing stops, but please upgrade.`, contact: false, message: { key: 'overSoft', ...counts } };
   const { capsAt } = installCap(e, state.counted || u.used, state.overSince, now);
   const when = capsAt ? `on ${day(capsAt)}` : 'in 7 days';
   return {
     tone: 'danger',
     text: `Your apps had ${num(u.used)} monthly active installs; ${e.planName} includes ${num(u.limit)}. Update checks and feedback keep working; screenshots and IAUTI Cloud push pause ${when} unless you are back under the limit.${more}`,
     contact,
+    message: { key: 'overGrace', ...counts, capsAt: capsAt ? capsAt.toISOString() : null, more: moreKey },
   };
 }
 
@@ -111,20 +133,34 @@ export function installWarning(e: Entitlements, activeInstalls: number, state: I
 export const needsAttention = (a: Pick<AccountRow, 'subscription_status'> | null | undefined): boolean =>
   Boolean(a?.subscription_status && ATTENTION_STATUSES.includes(a.subscription_status as SubscriptionStatus));
 
-export function statusLine(a: AccountRow | null): string {
-  if (!a) return 'Free plan.';
-  const plan = PLANS[a.plan as PlanId]?.name ?? 'Free';
-  const end = a.current_period_end ? new Date(a.current_period_end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null;
-  if (a.subscription_status === 'past_due') return `${plan}: the last payment failed. Stripe retries; update the card to keep ${plan}.`;
-  const paid = PLANS[priceFor(a.price_lookup_key)?.plan.id ?? 'pro'].name;
-  if (a.subscription_status === 'unpaid') return `Free for now: the ${paid} subscription is unpaid. Pay the open invoice in Manage billing to turn ${paid} back on.`;
-  if (a.subscription_status === 'incomplete') return `Free for now: the first ${paid} payment is not complete. Finish it in Manage billing.`;
-  if (a.subscription_status === 'paused') return `Free for now: the ${paid} subscription is paused. Resume it in Manage billing.`;
-  if (a.cancel_at_period_end && end) return `${plan} until ${end}, then Free.`;
-  if (a.subscription_status === 'trialing' && end) return `${plan} trial until ${end}.`;
-  if (a.plan !== 'free' && isPlanId(a.plan) && end) return `${plan}, renews ${end}.`;
-  if (a.plan !== 'free' && isPlanId(a.plan)) return `${plan}.`;
-  return 'Free plan.';
+/** Which sentence the plan card shows (Billing.status.<key>), with its plan names and date. */
+export type StatusKey = 'free' | 'pastDue' | 'unpaid' | 'incomplete' | 'paused' | 'cancelling' | 'trial' | 'renews' | 'paid';
+
+export interface BillingStatus {
+  key: StatusKey;
+  /** The plan the account is on now. */
+  plan: string;
+  /** The plan the subscription is for (unpaid, incomplete, paused: the account reads as Free meanwhile). */
+  paid: string;
+  /** The end of the current period (ISO), when the sentence names it. */
+  end: string | null;
+}
+
+export function billingStatus(a: AccountRow | null): BillingStatus {
+  const plan = (a && PLANS[a.plan as PlanId]?.name) ?? 'Free';
+  const paid = PLANS[priceFor(a?.price_lookup_key ?? null)?.plan.id ?? 'pro'].name;
+  const end = a?.current_period_end ?? null;
+  const is = (key: StatusKey, withEnd = false): BillingStatus => ({ key, plan, paid, end: withEnd ? end : null });
+  if (!a) return is('free');
+  if (a.subscription_status === 'past_due') return is('pastDue');
+  if (a.subscription_status === 'unpaid') return is('unpaid');
+  if (a.subscription_status === 'incomplete') return is('incomplete');
+  if (a.subscription_status === 'paused') return is('paused');
+  if (a.cancel_at_period_end && end) return is('cancelling', true);
+  if (a.subscription_status === 'trialing' && end) return is('trial', true);
+  if (a.plan !== 'free' && isPlanId(a.plan) && end) return is('renews', true);
+  if (a.plan !== 'free' && isPlanId(a.plan)) return is('paid');
+  return is('free');
 }
 
 export const entitlementsOf = (a: { plan: string } | null | undefined, state?: Pick<InstallState, 'capped'>) =>
@@ -146,16 +182,22 @@ export function appLimitMessage(error: { code?: string; message?: string } | nul
   return null;
 }
 
-export type BillingCall = { ok: true; url: string } | { ok: false; error: string };
+/** Why a Checkout or portal call failed: the page words it (Billing.errors.<code>). */
+export const BILLING_ERRORS = ['signIn', 'alreadyOnPlan', 'unknownPlan', 'noSubscription', 'needsAttention', 'priceNotFound', 'notConfigured', 'unreachable', 'unavailable'] as const;
+export type BillingError = (typeof BILLING_ERRORS)[number];
+export const isBillingError = (v: unknown): v is BillingError => typeof v === 'string' && (BILLING_ERRORS as readonly string[]).includes(v);
 
-const ERRORS: Record<string, string> = {
-  'sign in first': 'Sign in again.',
-  already_on_plan: 'You are on this plan already.',
-  unknown_plan: 'That plan cannot be bought.',
-  'no subscription yet: upgrade first': 'There is no subscription to manage yet.',
-  subscription_needs_attention: 'Your subscription has an open payment. Contact support@iautilabs.com to sort it out.',
-  price_not_found: 'Billing is not set up yet (no Stripe price). Try again later.',
-  not_configured: 'Billing is not set up yet. Try again later.',
+export type BillingCall = { ok: true; url: string } | { ok: false; error: BillingError };
+
+/** The billing function's error codes. */
+const ERRORS: Record<string, BillingError> = {
+  'sign in first': 'signIn',
+  already_on_plan: 'alreadyOnPlan',
+  unknown_plan: 'unknownPlan',
+  'no subscription yet: upgrade first': 'noSubscription',
+  subscription_needs_attention: 'needsAttention',
+  price_not_found: 'priceNotFound',
+  not_configured: 'notConfigured',
 };
 
 /** POST to the billing edge function as the signed-in user. */
@@ -173,10 +215,10 @@ export async function callBilling(
       cache: 'no-store',
     });
   } catch {
-    return { ok: false, error: 'Could not reach billing. Try again.' };
+    return { ok: false, error: 'unreachable' };
   }
   const json = (await res.json().catch(() => ({}))) as { url?: unknown; error?: unknown };
   if (res.ok && typeof json.url === 'string' && /^https:\/\//.test(json.url)) return { ok: true, url: json.url };
   const code = typeof json.error === 'string' ? json.error : '';
-  return { ok: false, error: ERRORS[code] ?? 'Billing is unavailable right now. Try again.' };
+  return { ok: false, error: ERRORS[code] ?? 'unavailable' };
 }

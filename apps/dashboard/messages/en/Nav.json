@@ -1,0 +1,14 @@
+{
+  "home": "Dashboard",
+  "versions": "Versions",
+  "feedback": "Feedback",
+  "rules": "Update rules",
+  "push": "Push reminders",
+  "media": "Media",
+  "billing": "Billing",
+  "settings": "Settings",
+  "app": "App",
+  "appMenu": "App",
+  "addApp": "+ Add an app",
+  "allApps": "← All apps"
+}

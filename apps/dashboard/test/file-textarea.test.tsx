@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
+import { withIntl } from './support/intl';
 
 vi.mock('../src/app/[locale]/(app)/p/[slug]/push/actions', () => ({ saveProvider: vi.fn() }));
 
@@ -17,8 +18,8 @@ describe('FileTextarea', () => {
   });
 
   it('refuses large and binary files', async () => {
-    expect(await readTextFile(file('big.json', '{}', MAX_TEXT_FILE_BYTES + 1))).toEqual({ error: expect.stringContaining('larger than 64 KB') });
-    expect(await readTextFile(file('key.p12', 'ab\u0000cd'))).toEqual({ error: 'key.p12 is not a text file.' });
+    expect(await readTextFile(file('big.json', '{}', MAX_TEXT_FILE_BYTES + 1))).toEqual({ error: 'tooLarge', name: 'big.json', kb: 64 });
+    expect(await readTextFile(file('key.p12', 'ab\u0000cd'))).toEqual({ error: 'notText', name: 'key.p12', kb: 64 });
   });
 
   it('takes the key id from an Apple key file name', () => {
@@ -31,7 +32,7 @@ describe('FileTextarea', () => {
     expect(PROVIDER_INFO.apns.fields.find((f) => f.name === 'p8')?.accept).toContain('.p8');
     expect(PROVIDER_INFO.fcm.fields[0]?.accept).toContain('.json');
     for (const provider of ['apns', 'fcm'] as const) {
-      const html = renderToString(<ProviderForm project="p" slug="s" provider={provider} configured={false} />);
+      const html = renderToString(withIntl(<ProviderForm project="p" slug="s" provider={provider} configured={false} />));
       expect(html).toContain('Upload file');
       expect(html).toMatch(/<textarea[^>]*name="(p8|serviceAccount)"/);
       expect(html).toMatch(/<input type="file"[^>]*accept="[^"]+"/);

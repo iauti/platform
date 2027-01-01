@@ -2,6 +2,7 @@
 // The project's uploaded images (the update screen's image, spec §6.0): list, upload, drop, delete.
 // Used by the Media page and by the image field's dropdown in the update rules.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { IMAGE_ACCEPT, IMAGE_BUCKET, imagePath, imageProblem, imageUrl } from '@/lib/images';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 
@@ -16,6 +17,7 @@ export interface MediaItem {
 
 /** The project's images, newest first, with upload and delete. */
 export function useMedia(project: string | null) {
+  const t = useTranslations('Media.errors');
   const [items, setItems] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -28,7 +30,7 @@ export function useMedia(project: string | null) {
     const { data, error: failed } = await supabaseBrowser().storage.from(IMAGE_BUCKET).list(project, { limit: 500, sortBy: { column: 'created_at', order: 'desc' } });
     setLoading(false);
     setLoaded(true);
-    if (failed) return setError(`Could not load your images: ${failed.message}`);
+    if (failed) return setError(t('load', { message: failed.message }));
     setItems(
       (data ?? [])
         .filter((f) => f.id && !f.name.startsWith('.'))
@@ -40,7 +42,7 @@ export function useMedia(project: string | null) {
           createdAt: f.created_at ?? undefined,
         })),
     );
-  }, [project]);
+  }, [project, t]);
 
   /** Uploads each file; returns the ones that made it, in order. */
   const upload = useCallback(async (files: File[]): Promise<MediaItem[]> => {
@@ -50,25 +52,25 @@ export function useMedia(project: string | null) {
     const problems: string[] = [];
     for (const file of files) {
       const problem = imageProblem(file);
-      if (problem) { problems.push(`${file.name}: ${problem}`); continue; }
+      if (problem) { problems.push(t('file', { name: file.name, problem: problem.key === 'size' ? t('size', { mb: problem.mb }) : t('type') })); continue; }
       setUploading((n) => n + 1);
       const path = imagePath(project, file);
       const { error: failed } = await supabaseBrowser().storage.from(IMAGE_BUCKET).upload(path, file, { contentType: file.type, cacheControl: '31536000', upsert: false });
       setUploading((n) => n - 1);
-      if (failed) problems.push(`${file.name}: the upload failed (${failed.message}).`);
+      if (failed) problems.push(t('upload', { name: file.name, message: failed.message }));
       else done.push({ path, name: path.slice(project.length + 1), url: imageUrl(path), bytes: file.size, createdAt: new Date().toISOString() });
     }
     if (problems.length) setError(problems.join(' '));
     if (done.length) setItems((list) => [...[...done].reverse(), ...list]);
     return done;
-  }, [project]);
+  }, [project, t]);
 
   const remove = useCallback(async (item: MediaItem) => {
     setError(null);
     const { error: failed } = await supabaseBrowser().storage.from(IMAGE_BUCKET).remove([item.path]);
-    if (failed) return setError(`Could not delete ${item.name}: ${failed.message}`);
+    if (failed) return setError(t('delete', { name: displayName(item.name), message: failed.message }));
     setItems((list) => list.filter((i) => i.path !== item.path));
-  }, []);
+  }, [t]);
 
   return { items, loading, loaded, uploading: uploading > 0, error, setError, refresh, upload, remove };
 }
@@ -103,7 +105,10 @@ export function useFilePicker(onFiles: (files: File[]) => void, multiple = false
   return { input, open: () => ref.current?.click() };
 }
 
-export const formatBytes = (n?: number) => (n == null ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+export const formatBytes = (n?: number, locale = 'en') =>
+  n == null ? ''
+    : n < 1024 * 1024 ? `${new Intl.NumberFormat(locale).format(Math.max(1, Math.round(n / 1024)))} KB`
+    : `${new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n / 1024 / 1024)} MB`;
 
 /** The original file name, without the random prefix the upload added. */
 export const displayName = (name: string) => {

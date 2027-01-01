@@ -11,10 +11,11 @@ export const IMAGE_ACCEPT = Object.keys(IMAGE_TYPES).join(',');
 
 const base = () => (process.env.NEXT_PUBLIC_IMAGE_BASE ?? 'https://api.iautilabs.com/images').replace(/\/+$/, '');
 
-/** Why a file can't be used, or null. */
-export function imageProblem(file: { type: string; size: number }): string | null {
-  if (!IMAGE_TYPES[file.type]) return 'Use a PNG, JPEG or WebP image.';
-  if (file.size > IMAGE_MAX_BYTES) return `That image is ${(file.size / 1024 / 1024).toFixed(1)} MB; the limit is 2 MB.`;
+/** Why a file can't be used (a `Media.errors` message key and its values), or null. */
+export type ImageProblem = { key: 'type' } | { key: 'size'; mb: number };
+export function imageProblem(file: { type: string; size: number }): ImageProblem | null {
+  if (!IMAGE_TYPES[file.type]) return { key: 'type' };
+  if (file.size > IMAGE_MAX_BYTES) return { key: 'size', mb: Math.round((file.size / 1024 / 1024) * 10) / 10 };
   return null;
 }
 

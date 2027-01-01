@@ -3,9 +3,10 @@ import { renderToString as render } from 'react-dom/server';
 import { withIntl } from './support/intl';
 
 /** Server rendering separates adjacent text with <!-- -->; drop it so assertions read naturally. */
-const renderToString = (node: React.ReactNode) => render(withIntl(node)).replaceAll('<!-- -->', '');
+const renderToString = (node: React.ReactNode, locale: 'en' | 'de' = 'en') => render(withIntl(node, locale)).replaceAll('<!-- -->', '');
 
 vi.mock('../src/i18n/navigation', () => ({ useRouter: () => ({ refresh() {} }), Link: (p: { href: string; children: React.ReactNode }) => <a href={p.href}>{p.children}</a> }));
+const { Preview, sdkText } = await import('../src/app/[locale]/(app)/p/[slug]/rules/form/preview');
 vi.mock('../src/app/[locale]/(app)/p/[slug]/rules/actions', () => ({ publishManifest: vi.fn(), lookupAppStore: vi.fn() }));
 
 const { ManifestEditor } = await import('../src/app/[locale]/(app)/p/[slug]/rules/manifest-editor');
@@ -71,5 +72,34 @@ describe('rules form renders', () => {
     expect(html).toContain('Austria');
     expect(html).toContain('TestFlight');
     for (const label of ['Platform', 'App version', 'Build number', 'OS version', 'Rollout %', 'Country', 'Installed from', 'Date range', 'App value (fact)', 'Specific installs']) expect(html).toContain(label);
+  });
+});
+
+describe('rules form in German', () => {
+  const editor = (
+    <ManifestEditor project="p" slug="suitcase" live={{ manifest, revision: 3, updated_at: '2026-12-22T10:00:00Z' }} history={[{ revision: 3, published_at: '2026-12-22T10:00:00Z', published_by: 'u', manifest }]} userId="u" members={{}} versions={{ ios: ['0.2.1'] }} />
+  );
+  it('the editor, language bar, preview and history', () => {
+    const html = renderToString(editor, 'de');
+    for (const text of ['Plattformen &amp; Stores', 'Revision 4 veröffentlichen', 'Ausprobieren: Was sieht dieser Nutzer?', 'Englisch', 'en · Fallback', '+ Sprache hinzufügen…', 'Verlauf', 'Mindestversion (darunter Pflicht-Update)', 'Store-Link', 'App-Store-ID'])
+      expect(html).toContain(text);
+    expect(html).not.toContain('Publish revision');
+  });
+  it('rules, notices, conditions and settings', () => {
+    expect(renderToString(<RulesSection rules={manifest.rules} locale="en" platforms={['ios']} onChange={noop} />, 'de')).toContain('wenn iOS · Version = 0.1.4');
+    expect(renderToString(<RulesSection rules={manifest.rules} locale="en" platforms={['ios']} onChange={noop} />, 'de')).toContain('Sperren');
+    expect(renderToString(<NoticesSection notices={manifest.notices} locale="en" platforms={[]} onChange={noop} />, 'de')).toContain('Sheet');
+    const cond = renderToString(<ConditionEditor value={{ region: ['AT'], installSource: ['dev'], rollout: 5 }} platforms={[]} onChange={noop} />, 'de');
+    for (const text of ['Österreich', 'Land', 'Installiert aus', 'Entwicklungs-Build', '+ Bedingung hinzufügen…']) expect(cond).toContain(text);
+    const fb = renderToString(<FeedbackSection value={manifest.feedback} platforms={[]} onChange={noop} />, 'de');
+    for (const text of ['Schütteln zum Melden', 'Fehler', 'Idee']) expect(fb).toContain(text);
+    expect(renderToString(<ReviewSection value={manifest.review} platforms={[]} onChange={noop} />, 'de')).toContain('Store-Bewertungsdialog');
+  });
+  it('the preview, with the SDK default text in the previewed language', () => {
+    const html = renderToString(<Preview draft={manifest} platforms={['ios']} locales={['en', 'de']} />, 'de');
+    expect(html).toContain('Geben Sie eine App-Version ein');
+    expect(sdkText('de-AT').title.recommended).toBe('Update verfügbar');
+    expect(sdkText('de').body.recommended).toBe('Eine neue Version mit den neuesten Korrekturen und Verbesserungen ist verfügbar.');
+    expect(sdkText('fr').update).toBe('Update');
   });
 });

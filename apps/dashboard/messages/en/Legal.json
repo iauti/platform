@@ -1,0 +1,17 @@
+{
+  "nav": "Legal",
+  "links": {
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "imprint": "Imprint",
+    "dpa": "DPA"
+  },
+  "titles": {
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "imprint": "Imprint",
+    "dpa": "Data processing agreement"
+  },
+  "updated": "Last updated {date, date, long}.",
+  "translationNote": "This is a translation for information. Where it differs, the <link>English version</link> applies."
+}

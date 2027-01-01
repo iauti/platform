@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from 'next-intl';
 import { CopyButton } from '@/components/copy-button';
 import { SdkSnippets } from '@/components/sdk-snippets';
 import { ButtonLink, Code, labelClass } from '@/components/ui';
@@ -15,15 +16,16 @@ interface Props {
 }
 
 export function DoneStep({ slug, name, publicKey, apiHost, iosBundleId, initial = 'react-native' }: Props) {
+  const t = useTranslations('NewApp.done');
   const snippets = setupSnippets({ slug, publicKey, apiHost, ...(iosBundleId ? { iosBundleId } : {}) });
 
   return (
     <div className="space-y-5">
       <p className="text-body text-body-2">
-        <b className="text-ink">{name}</b> is ready. Add the SDK with this key; the first launch shows up under Versions.
+        {t.rich('ready', { name, b: (c) => <b className="text-ink">{c}</b> })}
       </p>
       <div>
-        <div className={`${labelClass} mb-1.5`}>Public key (ships inside the app; it can only read the manifest and send data)</div>
+        <div className={`${labelClass} mb-1.5`}>{t('key')}</div>
         <div className="flex flex-wrap items-center gap-2">
           <Code className="break-all">{publicKey}</Code>
           <CopyButton text={publicKey} />
@@ -33,8 +35,8 @@ export function DoneStep({ slug, name, publicKey, apiHost, iosBundleId, initial 
       <SdkSnippets snippets={snippets} initial={initial} />
 
       <div className="flex flex-wrap gap-2">
-        <ButtonLink href={`/p/${slug}/rules`} variant="primary">Open update rules</ButtonLink>
-        <ButtonLink href={`/p/${slug}`}>Go to {name}</ButtonLink>
+        <ButtonLink href={`/p/${slug}/rules`} variant="primary">{t('openRules')}</ButtonLink>
+        <ButtonLink href={`/p/${slug}`}>{t('goTo', { name })}</ButtonLink>
       </div>
     </div>
   );

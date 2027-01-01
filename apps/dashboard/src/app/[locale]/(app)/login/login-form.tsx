@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { Button, ErrorNote, Field, Input, Notice } from '@/components/ui';
 
@@ -11,6 +12,7 @@ const CODE_LENGTH = 6;
  * cookie of this browser, so opening the mail elsewhere is fine.
  */
 export function LoginForm({ next, error }: { next: string; error: string | null }) {
+  const t = useTranslations('Login');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'verifying'>('idle');
@@ -42,7 +44,7 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
     setProblem(null);
     const { error } = await supabaseBrowser().auth.verifyOtp({ email, token, type: 'email' });
     if (error) {
-      setProblem(/expired|invalid/i.test(error.message) ? 'That code is wrong or has expired. Check the latest mail or send a new code.' : error.message);
+      setProblem(/expired|invalid/i.test(error.message) ? t('wrongCode') : error.message);
       setState('sent');
       return;
     }
@@ -66,10 +68,10 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
         className="mt-1 flex flex-col gap-4"
       >
         <Notice tone="accent">
-          We sent a code to <b>{email}</b>. Type it here, or open the link in the mail on any device.
+          {t.rich('sent', { email, b: (c) => <b>{c}</b> })}
         </Notice>
         {problem ? <ErrorNote>{problem}</ErrorNote> : null}
-        <Field label="Sign-in code">
+        <Field label={t('code')}>
           <Input
             name="code"
             autoFocus
@@ -85,14 +87,14 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
           />
         </Field>
         <Button type="submit" size="lg" className="w-full" disabled={state === 'verifying' || code.length !== CODE_LENGTH}>
-          {state === 'verifying' ? 'Signing in…' : 'Sign in'}
+          {state === 'verifying' ? t('signingIn') : t('signIn')}
         </Button>
         <div className="flex justify-between text-label text-muted">
           <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => setState('idle')}>
-            Use another email
+            {t('otherEmail')}
           </button>
           <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => void send()}>
-            Send a new code
+            {t('newCode')}
           </button>
         </div>
       </form>
@@ -101,11 +103,11 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
   return (
     <form onSubmit={send} className="mt-1 flex flex-col gap-4">
       {problem ? <ErrorNote>{problem}</ErrorNote> : null}
-      <Field label="Email">
-        <Input type="email" required autoFocus autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Field label={t('email')}>
+        <Input type="email" required autoFocus autoComplete="email" placeholder={t('emailPlaceholder')} value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
       <Button type="submit" size="lg" className="w-full" disabled={state === 'sending'}>
-        {state === 'sending' ? 'Sending…' : 'Email me a sign-in code'}
+        {state === 'sending' ? t('sending') : t('sendCode')}
       </Button>
     </form>
   );

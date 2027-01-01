@@ -1,0 +1,26 @@
+{
+  "dashboardTitle": "Dashboard",
+  "contactUs": "Contact us",
+  "seePlans": "See plans",
+  "installWarning": {
+    "near": "Your apps had {used} of {limit} monthly active installs included in {plan}.",
+    "overSoft": "Your apps had {used} monthly active installs; {plan} includes {limit}. Nothing stops, but please upgrade.",
+    "overGrace": "Your apps had {used} monthly active installs; {plan} includes {limit}. Update checks and feedback keep working; screenshots and IAUTI Cloud push pause {when} unless you are back under the limit.",
+    "onDate": "on {date}",
+    "inDays": "in 7 days",
+    "over": "Your apps are over the {plan} install limit.",
+    "capped": "Your apps are over the {plan} plan's {limit} monthly active installs, so screenshots with feedback and IAUTI Cloud push are paused. Update checks and feedback keep working.",
+    "upgradeTo": "Upgrade to {plan} to resume.",
+    "contactFor": "Contact us for more than {limit} installs.",
+    "quote": "Need more? Write to {email} for a quote.",
+    "upgrade": "Upgrade to resume."
+  },
+  "error": {
+    "title": "Could not load this page"
+  },
+  "notFound": {
+    "title": "App not found",
+    "body": "It does not exist, or you are not a member.",
+    "back": "Your apps"
+  }
+}

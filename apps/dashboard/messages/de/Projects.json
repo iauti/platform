@@ -1,0 +1,26 @@
+{
+  "dashboardTitle": "Dashboard",
+  "contactUs": "Kontakt aufnehmen",
+  "seePlans": "Tarife ansehen",
+  "installWarning": {
+    "near": "Ihre Apps hatten {used} von {limit} monatlich aktiven Installationen, die in {plan} enthalten sind.",
+    "overSoft": "Ihre Apps hatten {used} monatlich aktive Installationen; {plan} enthält {limit}. Nichts wird gestoppt, aber bitte upgraden Sie.",
+    "overGrace": "Ihre Apps hatten {used} monatlich aktive Installationen; {plan} enthält {limit}. Update-Prüfungen und Feedback laufen weiter; Screenshots und IAUTI-Cloud-Push pausieren {when}, wenn Sie nicht wieder unter dem Limit sind.",
+    "onDate": "am {date}",
+    "inDays": "in 7 Tagen",
+    "over": "Ihre Apps liegen über dem Installationslimit von {plan}.",
+    "capped": "Ihre Apps liegen über den {limit} monatlich aktiven Installationen des Tarifs {plan}, daher sind Screenshots im Feedback und IAUTI-Cloud-Push pausiert. Update-Prüfungen und Feedback laufen weiter.",
+    "upgradeTo": "Wechseln Sie zu {plan}, um fortzufahren.",
+    "contactFor": "Kontaktieren Sie uns für mehr als {limit} Installationen.",
+    "quote": "Sie brauchen mehr? Schreiben Sie an {email} für ein Angebot.",
+    "upgrade": "Upgraden Sie, um fortzufahren."
+  },
+  "error": {
+    "title": "Diese Seite konnte nicht geladen werden"
+  },
+  "notFound": {
+    "title": "App nicht gefunden",
+    "body": "Sie existiert nicht, oder Sie sind kein Mitglied.",
+    "back": "Ihre Apps"
+  }
+}

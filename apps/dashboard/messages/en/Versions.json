@@ -1,0 +1,40 @@
+{
+  "title": "Versions",
+  "description": "Which app versions your installs run, and how many are behind.",
+  "historyClamped": "The {plan} plan keeps {historyDays, number} days of history, so this shows the last {days, number} days. Pro and Studio keep a year.",
+  "stats": {
+    "active": "Active installs ({range})",
+    "noCheckIns": "no check-ins yet",
+    "onLatest": "On latest version",
+    "latestLine": "latest: {versions}",
+    "noLatest": "no latest set",
+    "told": "Told to update",
+    "belowMinimum": "{count} below minimum version",
+    "recommended": "Update recommended",
+    "recommendedSub": "recommended, not installed yet",
+    "identified": "Identified installs",
+    "withPush": "{count} with a push token"
+  },
+  "chart": {
+    "title": "Daily active installs by version · last {days, number} days",
+    "note": "Counted by each install’s current version over the days it was active; dashed lines mark the first day a version has installs.",
+    "other": "{count, number} other"
+  },
+  "table": {
+    "title": "Versions in use",
+    "export": "Export outdated installs (CSV)",
+    "platform": "Platform",
+    "version": "Version",
+    "installs": "Installs",
+    "share": "Share",
+    "identified": "Identified",
+    "withPush": "With push",
+    "recommended": "Recommended",
+    "required": "Required",
+    "lastSeen": "Last seen",
+    "empty": "No installs checked in during this range.",
+    "latest": "latest",
+    "belowMinimum": "below minimum",
+    "fallbackLatest": "* no <code>latest</code> in the manifest for this platform; using the newest version seen."
+  }
+}

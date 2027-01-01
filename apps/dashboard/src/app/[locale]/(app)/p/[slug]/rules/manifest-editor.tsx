@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { Button, Card, CardBody, ErrorNote, Notice, Pill, Textarea, CodeBlock, errorClass, hintClass, pillTab, quietAction, successClass, textLink } from '@/components/ui';
 import { Picker } from '@/components/picker';
 import { canonicalLocale, languageFlag, languageName, languageOptions } from '@/lib/locales';
 import { dateTime } from '@/lib/format';
-import { isLocale, isObj, localesIn, missingIn, problems, setKey, type Obj } from '@/lib/manifest-form';
+import { isLocale, isObj, localesIn, missingIn, problems, setKey, type Obj, type Problem } from '@/lib/manifest-form';
 import { publishManifest, type PublishResult } from './actions';
 import { ProjectContext } from './form/fields';
 import { PlatformsSection } from './form/platforms';
@@ -37,6 +38,11 @@ const strip = (m: Obj) => { const { manifestVersion: _v, publishedAt: _p, ...res
 
 
 export function ManifestEditor({ project, slug, live, history, userId, members, versions }: Props) {
+  const t = useTranslations('Rules.editor');
+  const th = useTranslations('Rules.history');
+  const tp = useTranslations('Rules.problems');
+  const ui = useLocale();
+  const say = (p: Problem) => tp(p.key, p.values as never);
   const router = useRouter();
   const [draft, setDraft] = useState<Obj>(() => asObj(live.manifest));
   const [base, setBase] = useState(live.revision);
@@ -49,6 +55,7 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
   const [viewing, setViewing] = useState<number | null>(null);
   const [follow, setFollow] = useState(false);
 
+  const context = useMemo(() => ({ id: project, slug }), [project, slug]);
   const locales = localesIn(draft, extraLocales);
   const seen = useMemo(() => Object.fromEntries(Object.entries(versions).flatMap(([p, l]) => (l[0] ? [[p, l[0]]] : []))), [versions]);
   const allVersions = useMemo(() => [...new Set(Object.values(versions).flat())], [versions]);
@@ -85,21 +92,21 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
 
   const count = (k: 'rules' | 'notices') => (Array.isArray(draft[k]) ? (draft[k] as unknown[]).length : 0);
   const tabs: { key: Tab; label: string; badge?: number }[] = [
-    { key: 'platforms', label: 'Platforms & stores', badge: platforms.length },
-    { key: 'rules', label: 'Rules', badge: count('rules') },
-    { key: 'notices', label: 'Notices', badge: count('notices') },
-    { key: 'feedback', label: 'Feedback & reviews' },
-    { key: 'json', label: 'JSON' },
+    { key: 'platforms', label: t('tabs.platforms'), badge: platforms.length },
+    { key: 'rules', label: t('tabs.rules'), badge: count('rules') },
+    { key: 'notices', label: t('tabs.notices'), badge: count('notices') },
+    { key: 'feedback', label: t('tabs.feedback') },
+    { key: 'json', label: t('tabs.json') },
   ];
 
   return (
-    <ProjectContext.Provider value={project}>
+    <ProjectContext.Provider value={context}>
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0 space-y-4">
         {/* Sticky bar: tabs, language, publish. */}
         <div className="z-10 space-y-3 rounded-card border border-line bg-surface p-3 lg:sticky lg:top-0">
           <div className="flex flex-col gap-2 2xl:flex-row 2xl:items-center 2xl:justify-between">
-            <nav aria-label="Manifest sections" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5">
+            <nav aria-label={t('sections')} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5">
               {tabs.map((t) => (
                 <button
                   key={t.key}
@@ -114,10 +121,10 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
               ))}
             </nav>
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="mr-auto text-label text-muted 2xl:mr-0">{dirty ? 'Unsaved changes' : `Live: revision ${live.revision}`}</span>
-              <Button variant="secondary" disabled={!dirty} onClick={() => { reset(live.manifest, live.revision); setResult(null); }}>Discard</Button>
+              <span className="mr-auto text-label text-muted 2xl:mr-0">{dirty ? t('unsaved') : t('live', { revision: String(live.revision) })}</span>
+              <Button variant="secondary" disabled={!dirty} onClick={() => { reset(live.manifest, live.revision); setResult(null); }}>{t('discard')}</Button>
               <Button disabled={pending || blocked || !dirty} onClick={() => publish(base)}>
-                {pending ? 'Publishing…' : `Publish revision ${base + 1}`}
+                {pending ? t('publishing') : t('publish', { revision: String(base + 1) })}
               </Button>
             </div>
           </div>
@@ -137,25 +144,25 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
             <div>{result.error}</div>
             {result.conflict ? (
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span>Live is now revision {result.conflict.revision} ({dateTime(result.conflict.updatedAt)}).</span>
-                <Button variant="secondary" size="sm" onClick={() => { setFollow(true); setResult(null); router.refresh(); }}>Load it (drops my edits)</Button>
-                <Button variant="danger" size="sm" onClick={() => { setBase(result.conflict!.revision); publish(result.conflict!.revision); }}>Publish mine over it</Button>
+                <span>{t('conflictLive', { revision: String(result.conflict.revision), date: dateTime(result.conflict.updatedAt, ui) })}</span>
+                <Button variant="secondary" size="sm" onClick={() => { setFollow(true); setResult(null); router.refresh(); }}>{t('loadTheirs')}</Button>
+                <Button variant="danger" size="sm" onClick={() => { setBase(result.conflict!.revision); publish(result.conflict!.revision); }}>{t('publishOver')}</Button>
               </div>
             ) : null}
           </ErrorNote>
         ) : null}
-        {result?.ok ? <Notice tone="success">Published revision {result.revision}. Apps pick it up on their next launch (cached up to a minute).</Notice> : null}
+        {result?.ok ? <Notice tone="success">{t('published', { revision: String(result.revision) })}</Notice> : null}
         {errors.length ? (
           <ErrorNote>
-            <div className="font-bold">Fix before publishing:</div>
-            <ul className="mt-1 list-disc pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
+            <div className="font-bold">{t('fixBefore')}</div>
+            <ul className="mt-1 list-disc pl-5">{errors.map((e) => <li key={JSON.stringify(e)}>{say(e)}</li>)}</ul>
           </ErrorNote>
         ) : null}
-        {warnings.length ? <Notice tone="warn">{warnings.map((w) => <div key={w}>{w}</div>)}</Notice> : null}
+        {warnings.length ? <Notice tone="warn">{warnings.map((w) => <div key={JSON.stringify(w)}>{say(w)}</div>)}</Notice> : null}
         {base !== live.revision && !result ? (
           <Notice tone="warn">
-            Editing on top of revision {base}; live is {live.revision}.{' '}
-            <button type="button" className="font-semibold underline" onClick={() => reset(live.manifest, live.revision)}>Load live</button>
+            {t('onTop', { base: String(base), live: String(live.revision) })}{' '}
+            <button type="button" className="font-semibold underline" onClick={() => reset(live.manifest, live.revision)}>{t('loadLive')}</button>
           </Notice>
         ) : null}
 
@@ -175,13 +182,13 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
           </div>
         ) : null}
         {tab === 'json' && json ? (
-          <Card title="Manifest JSON" actions={<span className={hintClass}>Everything the form edits, plus anything it does not know.</span>}>
+          <Card title={t('jsonTitle')} actions={<span className={hintClass}>{t('jsonHint')}</span>}>
             <CardBody className="space-y-2">
               <Textarea
                 mono
                 size="sm"
                 invalid={Boolean(json.error)}
-                aria-label="Manifest JSON"
+                aria-label={t('jsonTitle')}
                 value={json.text}
                 spellCheck={false}
                 rows={30}
@@ -189,8 +196,8 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
                   const text = e.target.value;
                   try {
                     const v = JSON.parse(text) as unknown;
-                    if (!isObj(v)) throw new Error('Must be a JSON object.');
-                    if (v.schemaVersion !== 1) throw new Error('schemaVersion must be 1.');
+                    if (!isObj(v)) throw new Error(t('jsonNotObject'));
+                    if (v.schemaVersion !== 1) throw new Error(t('jsonSchema'));
                     setJson({ text, error: null });
                     update(v);
                   } catch (err) {
@@ -200,8 +207,8 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
                 className="block bg-surface-2 text-meta leading-5 focus:bg-surface"
               />
               <div className="flex flex-wrap justify-between gap-2">
-                <span className={json.error ? errorClass : successClass}>{json.error ? `Invalid: ${json.error}` : 'Valid'}</span>
-                <span className={hintClass}>manifestVersion and publishedAt are set when you publish; app is always the project slug.</span>
+                <span className={json.error ? errorClass : successClass}>{json.error ? t('jsonInvalid', { error: json.error }) : t('jsonValid')}</span>
+                <span className={hintClass}>{t.rich('jsonFooter', { code: (c) => <code className="font-mono">{c}</code> })}</span>
               </div>
             </CardBody>
           </Card>
@@ -210,24 +217,24 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
 
       <div className="grid gap-6 lg:grid-cols-2 xl:sticky xl:top-0 xl:max-h-screen xl:grid-cols-1 xl:content-start xl:overflow-y-auto">
         <Preview draft={draft} platforms={platforms} locales={locales} versions={versions} />
-        <Card title="History">
+        <Card title={th('title')}>
           <ol className="max-h-[420px] divide-y divide-divider overflow-y-auto">
-            {history.length === 0 ? <li className="px-6 py-8 text-center text-control text-muted">Nothing published from the dashboard yet.</li> : null}
+            {history.length === 0 ? <li className="px-6 py-8 text-center text-control text-muted">{th('empty')}</li> : null}
             {history.map((h) => (
               <li key={h.revision} className="px-5 py-3 sm:px-6">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2 text-control font-bold text-ink">
-                      Revision {h.revision}
-                      {h.revision === live.revision ? <Pill tone="success" dot>live</Pill> : null}
+                      {th('revision', { revision: String(h.revision) })}
+                      {h.revision === live.revision ? <Pill tone="success" dot>{th('live')}</Pill> : null}
                     </div>
                     <div className="text-label text-muted">
-                      {dateTime(h.published_at)} · {h.published_by === userId ? 'you' : h.published_by ? (members[h.published_by] ?? h.published_by.slice(0, 8)) : 'unknown'}
+                      {dateTime(h.published_at, ui)} · {h.published_by === userId ? th('you') : h.published_by ? (members[h.published_by] ?? h.published_by.slice(0, 8)) : th('unknown')}
                     </div>
                   </div>
                   <div className="flex gap-1">
-                    <button type="button" className={quietAction} onClick={() => setViewing(viewing === h.revision ? null : h.revision)}>{viewing === h.revision ? 'Hide' : 'View'}</button>
-                    <button type="button" className={`${textLink} text-label`} onClick={() => { setDraft(asObj(h.manifest)); setJson(tab === 'json' ? { text: pretty(h.manifest), error: null } : null); setResult(null); }}>Load</button>
+                    <button type="button" className={quietAction} onClick={() => setViewing(viewing === h.revision ? null : h.revision)}>{viewing === h.revision ? th('hide') : th('view')}</button>
+                    <button type="button" className={`${textLink} text-label`} onClick={() => { setDraft(asObj(h.manifest)); setJson(tab === 'json' ? { text: pretty(h.manifest), error: null } : null); setResult(null); }}>{th('load')}</button>
                   </div>
                 </div>
                 {viewing === h.revision ? <CodeBlock tone="light" className="mt-2 max-h-64 overflow-auto p-3!">{pretty(h.manifest)}</CodeBlock> : null}
@@ -242,10 +249,12 @@ export function ManifestEditor({ project, slug, live, history, userId, members, 
 }
 
 function LanguageBar({ locales, locale, missing, onPick, onAdd }: { locales: string[]; locale: string; missing: (l: string) => number; onPick: (l: string) => void; onAdd: (l: string) => void }) {
-  const options = useMemo(() => languageOptions().filter((o) => !locales.includes(o.value)), [locales]);
+  const t = useTranslations('Rules.language');
+  const ui = useLocale();
+  const options = useMemo(() => languageOptions([], ui).filter((o) => !locales.includes(o.value)), [locales, ui]);
   return (
     <div className="flex flex-col gap-2.5 border-t border-divider pt-3 sm:flex-row sm:items-center">
-      <span className="shrink-0 text-label font-semibold text-muted">Editing language</span>
+      <span className="shrink-0 text-label font-semibold text-muted">{t('editing')}</span>
       <div className="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 pb-0.5">
         {locales.map((l) => {
           const gaps = missing(l);
@@ -255,13 +264,13 @@ function LanguageBar({ locales, locale, missing, onPick, onAdd }: { locales: str
               key={l}
               type="button"
               onClick={() => onPick(l)}
-              title={gaps ? `${gaps} message${gaps === 1 ? '' : 's'} not translated into ${languageName(l)}` : languageName(l)}
+              title={gaps ? t('missing', { count: gaps, language: languageName(l, ui) }) : languageName(l, ui)}
               aria-pressed={l === locale}
               className={pillTab(l === locale)}
             >
               {flagIcon ? <span>{flagIcon}</span> : null}
-              <span>{languageName(l)}</span>
-              <span className="font-mono text-meta font-medium opacity-70">{l}{l === 'en' ? ' · fallback' : ''}</span>
+              <span>{languageName(l, ui)}</span>
+              <span className="font-mono text-meta font-medium opacity-70">{l}{l === 'en' ? ` · ${t('fallback')}` : ''}</span>
               {gaps ? <span className="rounded-full bg-warn-bg px-1.5 text-meta font-bold text-warn-fg">{gaps}</span> : null}
             </button>
           );
@@ -271,9 +280,9 @@ function LanguageBar({ locales, locale, missing, onPick, onAdd }: { locales: str
         className="w-full shrink-0 sm:w-56"
         value={undefined}
         options={options}
-        placeholder="+ Add language…"
+        placeholder={t('add')}
         custom={(t) => { const c = canonicalLocale(t); return c && isLocale(c) && !locales.includes(c) ? c : null; }}
-        empty="Type a language tag, e.g. de-AT"
+        empty={t('addEmpty')}
         onChange={onAdd}
       />
     </div>

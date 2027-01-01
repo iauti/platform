@@ -1,0 +1,27 @@
+{
+  "title": "Anmelden",
+  "headline": "Updates, Hinweise und Feedback für <accent>jede App, die Sie ausliefern.</accent>",
+  "subline": "Ein Manifest entscheidet, was jede Version sieht. Ein Posteingang sammelt, was Nutzer Ihnen sagen.",
+  "byline": "von IAUTI Labs · iautilabs.com",
+  "intro": "Wir senden Ihnen einen Code per E-Mail. Kein Passwort.",
+  "introInvite": "Melden Sie sich mit der Adresse an, an die die Einladung ging. Wir senden Ihnen einen Code, dann können Sie annehmen.",
+  "terms": "Mit der Anmeldung akzeptieren Sie die <terms>AGB</terms> und die <privacy>Datenschutzerklärung</privacy>.",
+  "email": "E-Mail",
+  "emailPlaceholder": "sie@firma.de",
+  "sendCode": "Anmeldecode per E-Mail senden",
+  "sending": "Wird gesendet…",
+  "sent": "Wir haben einen Code an <b>{email}</b> gesendet. Geben Sie ihn hier ein oder öffnen Sie den Link in der E-Mail auf einem beliebigen Gerät.",
+  "code": "Anmeldecode",
+  "signIn": "Anmelden",
+  "signingIn": "Anmeldung läuft…",
+  "otherEmail": "Andere E-Mail verwenden",
+  "newCode": "Neuen Code senden",
+  "wrongCode": "Dieser Code ist falsch oder abgelaufen. Prüfen Sie die neueste E-Mail oder fordern Sie einen neuen Code an.",
+  "linkExpired": "Dieser Code oder Link ist abgelaufen oder wurde schon verwendet. Fordern Sie einen neuen an.",
+  "linkMissing": "Dem Link fehlt sein Code.",
+  "confirm": {
+    "body": "Fahren Sie fort, um sich in diesem Browser bei IAUTI Platform anzumelden.",
+    "continue": "Weiter",
+    "incomplete": "Dieser Link ist unvollständig. <link>Neuen Code anfordern</link>."
+  }
+}

@@ -25,7 +25,23 @@ export interface StoreApp {
   minimumOs?: string;
 }
 
-export type FindResult = { ok: true; apps: StoreApp[]; notes: string[] } | { ok: false; error: string };
+/**
+ * A remark next to the results, worded by the wizard (`NewApp.find.notes`): a store that failed
+ * (`reason` is 'timeout' or the HTTP status), or that Google Play cannot search by name.
+ */
+export type FindNote = { kind: 'failed'; store: 'App Store' | 'Google Play'; reason: 'timeout' | number | string } | { kind: 'playNoSearch' };
+
+/** Why there are no results: `NewApp.find.errors.<error>`. */
+export type FindError = 'empty' | 'tooLong' | 'signIn' | 'noAnswer';
+
+export type FindResult = { ok: true; apps: StoreApp[]; notes: FindNote[] } | { ok: false; error: FindError };
+
+/** A store's non-OK answer; `status` is what the note shows. */
+class StoreError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+  }
+}
 
 export type Query =
   | { kind: 'appleId'; id: string; country?: string }
@@ -194,7 +210,7 @@ const HEADERS = { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (compat
 
 async function itunes(fetcher: Fetch, path: string): Promise<StoreApp[]> {
   const res = await fetcher(`https://itunes.apple.com/${path}`, { headers: HEADERS, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`App Store answered ${res.status}`);
+  if (!res.ok) throw new StoreError(res.status);
   return parseItunes(await res.json());
 }
 
@@ -207,11 +223,12 @@ export async function lookupPlay(fetcher: Fetch, pkg: string): Promise<StoreApp 
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Google Play answered ${res.status}`);
+  if (!res.ok) throw new StoreError(res.status);
   return parsePlayPage(await res.text(), pkg);
 }
 
-const why = (e: unknown) => (e instanceof Error ? (e.name === 'TimeoutError' || e.name === 'AbortError' ? 'timed out' : e.message) : String(e));
+const why = (e: unknown): 'timeout' | number | string =>
+  e instanceof StoreError ? e.status : e instanceof Error ? (e.name === 'TimeoutError' || e.name === 'AbortError' ? 'timeout' : e.message) : String(e);
 
 /**
  * Searches the stores for what the user typed. Every store is tried on its own; one failing adds
@@ -222,15 +239,15 @@ export async function findApps(raw: string, opts: { country?: string; fetch?: Fe
   const country = opts.country && COUNTRY_RE.test(opts.country) ? opts.country : 'us';
   const limit = Math.min(Math.max(opts.limit ?? 8, 1), 25);
   const q = parseQuery(raw);
-  if (q.kind === 'empty') return { ok: false, error: 'Type the app’s name, a store link or a bundle id.' };
-  if (q.kind === 'term' && q.term.length > 100) return { ok: false, error: 'That is too long for a search.' };
+  if (q.kind === 'empty') return { ok: false, error: 'empty' };
+  if (q.kind === 'term' && q.term.length > 100) return { ok: false, error: 'tooLong' };
 
-  const notes: string[] = [];
+  const notes: FindNote[] = [];
   const tasks: Promise<StoreApp[]>[] = [];
   const apple = (path: string) =>
-    tasks.push(itunes(fetcher, path).catch((e) => { notes.push(`App Store: ${why(e)}.`); return []; }));
+    tasks.push(itunes(fetcher, path).catch((e) => { notes.push({ kind: 'failed', store: 'App Store', reason: why(e) }); return []; }));
   const play = (pkg: string) =>
-    tasks.push(lookupPlay(fetcher, pkg).then((a) => (a ? [a] : [])).catch((e) => { notes.push(`Google Play: ${why(e)}.`); return []; }));
+    tasks.push(lookupPlay(fetcher, pkg).then((a) => (a ? [a] : [])).catch((e) => { notes.push({ kind: 'failed', store: 'Google Play', reason: why(e) }); return []; }));
 
   switch (q.kind) {
     case 'appleId':
@@ -248,6 +265,6 @@ export async function findApps(raw: string, opts: { country?: string; fetch?: Fe
       break;
   }
   const apps = (await Promise.all(tasks)).flat();
-  if (q.kind === 'term') notes.push('Google Play has no search API: paste a Play link or the package name to find the Android app.');
+  if (q.kind === 'term') notes.push({ kind: 'playNoSearch' });
   return { ok: true, apps, notes };
 }

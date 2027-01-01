@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WITHDRAWAL_COPY, callWithdraw, contractLabel, withdrawalState, type WithdrawalAccount, type WithdrawalRow } from '../src/lib/withdrawal';
+import { callWithdraw, contractOf, money, withdrawalState, type WithdrawalAccount, type WithdrawalRow } from '../src/lib/withdrawal';
 
 const DAY = 86_400_000;
 const START = '2026-12-20T09:00:00.000Z';
@@ -9,7 +9,7 @@ const state = (over: Partial<Parameters<typeof withdrawalState>[0]> = {}) => wit
 
 describe('the withdrawal button', () => {
   it('shows to the owner within 14 days of the subscription start, with the deadline and the contract', () => {
-    expect(state()).toEqual({ kind: 'offer', deadline: '03 Jan 2027, 09:00 UTC', contract: 'IAUTI Platform Pro, monthly, since 20 Dec 2026' });
+    expect(state()).toEqual({ kind: 'offer', deadline: '2027-01-03T09:00:00.000Z', contract: { plan: 'Pro', interval: 'month', since: START } });
     expect(state({ now: t0 })).toMatchObject({ kind: 'offer' });
     expect(state({ now: t0 + 14 * DAY })).toMatchObject({ kind: 'offer' });
   });
@@ -29,14 +29,10 @@ describe('the withdrawal button', () => {
 
   it('after a withdrawal: when it was received and the refund, instead of the button', () => {
     const w: WithdrawalRow = { received_at: '2026-12-23T09:30:00.000Z', email: 'ana@example.com', refund_amount: 1655, currency: 'eur', status: 'completed' };
-    expect(state({ withdrawal: w })).toEqual({
-      kind: 'received',
-      text: 'We received your withdrawal on 23 Dec 2026, 09:30 UTC. The confirmation went to ana@example.com.',
-      refund: 'Refund: €16.55, to the payment method you used, within 14 days. Your account moves to Free.',
-    });
+    expect(state({ withdrawal: w })).toEqual({ kind: 'received', at: w.received_at, email: 'ana@example.com', refund: { minor: 1655, currency: 'eur' } });
     // The webhook moved the account to Free since: still shown for the 14 refund days.
     expect(state({ withdrawal: w, account: pro({ plan: 'free', subscription_status: 'canceled', subscription_started_at: null }), now: t0 + 10 * DAY })).toMatchObject({ kind: 'received' });
-    expect(state({ withdrawal: { ...w, refund_amount: 0 } })).toMatchObject({ refund: WITHDRAWAL_COPY.noRefund });
+    expect(state({ withdrawal: { ...w, refund_amount: 0 } })).toMatchObject({ refund: null });
     expect(state({ withdrawal: w, now: Date.parse(w.received_at) + 15 * DAY, account: pro({ plan: 'free', subscription_started_at: null }) })).toBeNull();
     // A withdrawal of an earlier subscription does not hide the button of a new one.
     expect(state({ withdrawal: { ...w, received_at: '2026-11-01T00:00:00Z' } })).toMatchObject({ kind: 'offer' });
@@ -44,8 +40,13 @@ describe('the withdrawal button', () => {
   });
 
   it('names the contract', () => {
-    expect(contractLabel(pro({ price_lookup_key: 'pro_yearly_eur' }))).toBe('IAUTI Platform Pro, yearly, since 20 Dec 2026');
-    expect(contractLabel(pro({ price_lookup_key: null, subscription_started_at: null }))).toBe('IAUTI Platform Pro');
+    expect(contractOf(pro({ price_lookup_key: 'pro_yearly_eur' }))).toEqual({ plan: 'Pro', interval: 'year', since: START });
+    expect(contractOf(pro({ price_lookup_key: null, subscription_started_at: null }))).toEqual({ plan: 'Pro', interval: null, since: null });
+  });
+
+  it('refunds as currency in the reader’s language', () => {
+    expect(money(1655, 'eur')).toBe('€16.55');
+    expect(money(1655, 'eur', 'de')).toMatch(/^16,55\s€$/);
   });
 });
 
@@ -63,14 +64,14 @@ describe('callWithdraw', () => {
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ name: 'Ana', email: 'ana@example.com' });
   });
 
-  it('turns error codes into plain messages', async () => {
+  it('turns error codes into codes the page words', async () => {
     const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof globalThis.fetch;
-    expect(await callWithdraw({ name: 'A', email: 'a@b.co' }, { ...env, fetch: answer(409, { error: 'withdrawal_period_over' }) })).toEqual({ ok: false, error: 'The 14 days to withdraw are over. You can still cancel in Manage billing.' });
-    expect(await callWithdraw({ name: '', email: 'a@b.co' }, { ...env, fetch: answer(400, { error: 'name_required' }) })).toEqual({ ok: false, error: 'Enter your name.' });
-    expect((await callWithdraw({ name: 'A', email: 'a@b.co' }, { ...env, fetch: answer(500, {}) })).ok).toBe(false);
+    expect(await callWithdraw({ name: 'A', email: 'a@b.co' }, { ...env, fetch: answer(409, { error: 'withdrawal_period_over' }) })).toEqual({ ok: false, error: 'periodOver' });
+    expect(await callWithdraw({ name: '', email: 'a@b.co' }, { ...env, fetch: answer(400, { error: 'name_required' }) })).toEqual({ ok: false, error: 'nameRequired' });
+    expect(await callWithdraw({ name: 'A', email: 'a@b.co' }, { ...env, fetch: answer(500, {}) })).toEqual({ ok: false, error: 'failed' });
     const down = (async () => {
       throw new Error('offline');
     }) as unknown as typeof globalThis.fetch;
-    expect(await callWithdraw({ name: 'A', email: 'a@b.co' }, { ...env, fetch: down })).toMatchObject({ ok: false });
+    expect(await callWithdraw({ name: 'A', email: 'a@b.co' }, { ...env, fetch: down })).toEqual({ ok: false, error: 'failed' });
   });
 });

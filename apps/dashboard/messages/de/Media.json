@@ -1,0 +1,27 @@
+{
+  "title": "Medien",
+  "description": "Bilder für Ihre Update-Bildschirme. Laden Sie sie hier oder in den Update-Regeln hoch und wählen Sie eines für eine Plattform oder eine Regel.",
+  "dropHere": "Bilder hier ablegen",
+  "dropHint": "PNG, JPEG oder WebP, je bis 2 MB. Breite Bilder wirken am besten; die Apps zeigen sie höchstens 180 Punkte hoch.",
+  "choose": "Dateien auswählen",
+  "uploading": "Wird hochgeladen…",
+  "yours": "Ihre Bilder",
+  "yoursCount": "Ihre Bilder ({count, number})",
+  "loading": "Wird geladen…",
+  "emptyTitle": "Noch keine Bilder",
+  "emptyBody": "Laden Sie oben eines hoch und wählen Sie es dann in den <link>Update-Regeln</link>.",
+  "live": "Live",
+  "copyLink": "Link kopieren",
+  "inLiveRules": "In den Live-Regeln",
+  "inLiveRulesHint": "Entfernen Sie es zuerst aus den Update-Regeln und veröffentlichen Sie.",
+  "delete": "Löschen",
+  "confirmDelete": "Zum Löschen erneut klicken",
+  "errors": {
+    "load": "Ihre Bilder konnten nicht geladen werden: {message}",
+    "file": "{name}: {problem}",
+    "upload": "{name}: Das Hochladen ist fehlgeschlagen ({message}).",
+    "delete": "{name} konnte nicht gelöscht werden: {message}",
+    "type": "Verwenden Sie ein PNG-, JPEG- oder WebP-Bild.",
+    "size": "Das Bild ist {mb, number} MB groß; die Grenze liegt bei 2 MB."
+  }
+}

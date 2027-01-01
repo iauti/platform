@@ -7,7 +7,9 @@
     "dev": "next dev -p 4410",
     "build": "pnpm --filter @iauti/platform --filter @iauti/platform-editor build && next build",
     "start": "next start -p 4410",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "node scripts/message-types.mjs && tsc --noEmit -p tsconfig.json",
+    "i18n:push": "pnpm dlx @tolgee/cli push",
+    "i18n:pull": "pnpm dlx @tolgee/cli pull && node scripts/message-types.mjs",
     "test": "vitest run"
   },
   "dependencies": {

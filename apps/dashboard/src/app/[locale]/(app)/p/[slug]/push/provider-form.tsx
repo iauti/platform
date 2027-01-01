@@ -1,5 +1,6 @@
 'use client';
 import { useActionState, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { CopyButton } from '@/components/copy-button';
 import { Button, Code, ErrorNote, Field, FileTextarea, Input, Notice } from '@/components/ui';
 import { keyIdFromP8Name, PROVIDER_INFO, type Provider } from '@/lib/push';
@@ -7,6 +8,7 @@ import { saveProvider, type ProviderState } from './actions';
 
 /** Write-only: fields start empty every time; saving replaces what is stored. */
 export function ProviderForm({ project, slug, provider, configured }: { project: string; slug: string; provider: Provider; configured: boolean }) {
+  const t = useTranslations('Push');
   const [state, action, pending] = useActionState<ProviderState, FormData>(saveProvider, { error: null, saved: null, signingSecret: null });
   const info = PROVIDER_INFO[provider];
   const form = useRef<HTMLFormElement>(null);
@@ -24,7 +26,7 @@ export function ProviderForm({ project, slug, provider, configured }: { project:
       {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
       {state.signingSecret ? (
         <Notice tone="warn">
-          <span role="status">Saved. Your signing secret, shown only now. Check <code className="font-mono">x-iauti-signature</code> with it:</span>
+          <span role="status">{t.rich('providerForm.signingSecret', { code: (c) => <code className="font-mono">{c}</code> })}</span>
           <span className="mt-2 flex min-w-0 items-center gap-2">
             <Code className="min-w-0 truncate">{state.signingSecret}</Code>
             <CopyButton text={state.signingSecret} />
@@ -34,7 +36,7 @@ export function ProviderForm({ project, slug, provider, configured }: { project:
         <Notice tone="success"><span role="status">{state.saved}.</span></Notice>
       ) : null}
       {info.fields.map((f) => (
-        <Field key={f.name} label={`${f.label}${f.optional ? ' (optional)' : ''}`} hint={f.hint}>
+        <Field key={f.name} label={f.optional ? t('providerForm.optional', { label: t(`fields.${f.name}`) }) : t(`fields.${f.name}`)} hint={f.hint ? t(`fieldHints.${f.hint}`) : undefined}>
           {(id, describedBy) =>
             f.kind === 'textarea' ? (
               <FileTextarea id={id} aria-describedby={describedBy} name={f.name} rows={4} mono accept={f.accept} placeholder={f.placeholder} required={!f.optional} spellCheck={false} onFile={fromFile} />
@@ -44,7 +46,7 @@ export function ProviderForm({ project, slug, provider, configured }: { project:
           }
         </Field>
       ))}
-      <Button type="submit" size="sm" disabled={pending}>{pending ? 'Checking…' : configured ? 'Replace' : 'Save'}</Button>
+      <Button type="submit" size="sm" disabled={pending}>{pending ? t('providerForm.checking') : configured ? t('providerForm.replace') : t('providerForm.save')}</Button>
     </form>
   );
 }

@@ -1,4 +1,5 @@
 'use server';
+import { getTranslations } from 'next-intl/server';
 import { revalidateLocalized } from '@/i18n/server';
 import { supabaseServer } from '@/lib/supabase/server';
 import type { Json } from '@/lib/database.types';
@@ -11,15 +12,16 @@ export type PublishResult =
 const CONFLICT = 'someone published in the meantime';
 
 export async function publishManifest(input: { project: string; slug: string; text: string; expectedRevision: number }): Promise<PublishResult> {
+  const t = await getTranslations('Rules.errors');
   let parsed: unknown;
   try {
     parsed = JSON.parse(input.text);
   } catch (e) {
-    return { ok: false, error: `Not valid JSON: ${(e as Error).message}` };
+    return { ok: false, error: t('invalidJson', { message: (e as Error).message }) };
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, error: 'The manifest must be a JSON object.' };
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, error: t('notObject') };
   const manifest = parsed as Record<string, unknown>;
-  if (manifest.schemaVersion !== 1) return { ok: false, error: 'schemaVersion must be 1 (IAUTI Platform manifest v1).' };
+  if (manifest.schemaVersion !== 1) return { ok: false, error: t('schemaVersion') };
   // Spec §1: manifestVersion increases on every publish. Keep it equal to the server revision.
   manifest.manifestVersion = input.expectedRevision + 1;
   manifest.publishedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -35,7 +37,7 @@ export async function publishManifest(input: { project: string; slug: string; te
       const { data: live } = await supabase.from('manifests').select('revision, updated_at').eq('project_id', input.project).maybeSingle();
       return {
         ok: false,
-        error: 'Someone published a newer revision while you were editing.',
+        error: t('conflict'),
         ...(live ? { conflict: { revision: live.revision, updatedAt: live.updated_at } } : {}),
       };
     }
@@ -55,14 +57,15 @@ export type StoreLookup =
  * points at a version people cannot download yet. Google Play has no public equivalent.
  */
 export async function lookupAppStore(id: string): Promise<StoreLookup> {
+  const t = await getTranslations('Rules.errors');
   const n = id.replace(/^id/i, '').trim();
-  if (!/^\d{6,12}$/.test(n)) return { ok: false, error: 'An App Store ID is 6–12 digits.' };
+  if (!/^\d{6,12}$/.test(n)) return { ok: false, error: t('storeId') };
   try {
     const res = await fetch(`https://itunes.apple.com/lookup?id=${n}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return { ok: false, error: `App Store lookup failed (${res.status}).` };
+    if (!res.ok) return { ok: false, error: t('lookupStatus', { status: String(res.status) }) };
     const body = (await res.json()) as { resultCount: number; results: { trackName: string; version: string; minimumOsVersion?: string; trackViewUrl: string; currentVersionReleaseDate?: string }[] };
     const app = body.results[0];
-    if (!app) return { ok: false, error: 'No app with that ID in the US store (it may be unreleased or not sold there).' };
+    if (!app) return { ok: false, error: t('lookupNotFound') };
     return {
       ok: true,
       name: app.trackName,
@@ -72,6 +75,6 @@ export async function lookupAppStore(id: string): Promise<StoreLookup> {
       ...(app.currentVersionReleaseDate ? { released: app.currentVersionReleaseDate } : {}),
     };
   } catch (e) {
-    return { ok: false, error: `App Store lookup failed: ${(e as Error).message}` };
+    return { ok: false, error: t('lookupFailed', { message: (e as Error).message }) };
   }
 }

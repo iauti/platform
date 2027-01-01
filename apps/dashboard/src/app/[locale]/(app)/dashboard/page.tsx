@@ -1,9 +1,11 @@
-import type { Metadata } from 'next';
-import { getLocale } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect as localRedirect } from '@/i18n/navigation';
 import { session } from '@/lib/projects';
 
-export const metadata: Metadata = { title: 'Dashboard' };
+export async function generateMetadata() {
+  const t = await getTranslations('Projects');
+  return { title: t('dashboardTitle') };
+}
 
 /** The way in after sign-in: admins land on the overview; others open their first project or create one. */
 export default async function Dashboard() {

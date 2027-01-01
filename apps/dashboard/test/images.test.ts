@@ -10,8 +10,8 @@ describe('update screen image uploads', () => {
   it('takes PNG, JPEG and WebP up to 2 MB', () => {
     expect(imageProblem({ type: 'image/png', size: 2 * 1024 * 1024 })).toBeNull();
     expect(imageProblem({ type: 'image/webp', size: 10 })).toBeNull();
-    expect(imageProblem({ type: 'image/gif', size: 10 })).toMatch(/PNG, JPEG or WebP/);
-    expect(imageProblem({ type: 'image/jpeg', size: 3 * 1024 * 1024 })).toMatch(/3\.0 MB/);
+    expect(imageProblem({ type: 'image/gif', size: 10 })).toEqual({ key: 'type' });
+    expect(imageProblem({ type: 'image/jpeg', size: 3.5 * 1024 * 1024 })).toEqual({ key: 'size', mb: 3.5 });
   });
 
   it('stores under the project folder with a random, URL-safe name the proxy serves', () => {
@@ -36,5 +36,6 @@ describe('update screen image uploads', () => {
     expect(displayName('a1b2c3d4.jpg')).toBe('image.jpg');
     expect(formatBytes(34104)).toBe('33 KB');
     expect(formatBytes(1.5 * 1024 * 1024)).toBe('1.5 MB');
+    expect(formatBytes(1.5 * 1024 * 1024, 'de')).toBe('1,5 MB');
   });
 });

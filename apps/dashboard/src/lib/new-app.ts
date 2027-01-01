@@ -32,7 +32,10 @@ export const emptyInput = (): NewAppInput => ({
   seed: { stores: true, latest: true, feedback: true, feedbackEmail: 'optional', screenshot: true, shake: false },
 });
 
-export type Errors = Partial<Record<'name' | 'slug' | 'ios.bundleId' | 'ios.storeId' | 'ios.storeUrl' | 'ios.version' | 'ios.minOs' | 'android.packageName' | 'android.storeUrl' | 'android.version', string>>;
+/** Why a field is wrong, as a code the wizard words (`NewApp.errors.<code>`). */
+export type FieldError = 'name' | 'slug' | 'bundleId' | 'storeId' | 'storeUrl' | 'version' | 'osVersion' | 'packageName' | 'taken';
+
+export type Errors = Partial<Record<'name' | 'slug' | 'ios.bundleId' | 'ios.storeId' | 'ios.storeUrl' | 'ios.version' | 'ios.minOs' | 'android.packageName' | 'android.storeUrl' | 'android.version', FieldError>>;
 
 /** Trimmed strings, lower-case slug. Validate and save this, not the raw form state. */
 export function normalize(input: NewAppInput): NewAppInput {
@@ -60,20 +63,20 @@ const badVersion = (v: string) => v !== '' && !VERSION_RE.test(v);
 export function validate(input: NewAppInput): Errors {
   const e: Errors = {};
   const name = input.name.trim();
-  if (!name || name.length > 120) e.name = 'Name: 1–120 characters.';
-  if (!SLUG_RE.test(input.slug)) e.slug = 'Slug: 2–63 characters, lower-case letters, digits and dashes, not starting with a dash.';
+  if (!name || name.length > 120) e.name = 'name';
+  if (!SLUG_RE.test(input.slug)) e.slug = 'slug';
   const { ios, android } = input;
   if (ios.enabled) {
-    if (ios.bundleId && !BUNDLE_RE.test(ios.bundleId)) e['ios.bundleId'] = 'A bundle id looks like com.example.app.';
-    if (ios.storeId && !/^\d{6,12}$/.test(ios.storeId)) e['ios.storeId'] = 'An App Store id is 6–12 digits.';
-    if (ios.storeUrl && !URL_RE.test(ios.storeUrl)) e['ios.storeUrl'] = 'A store URL starts with https://.';
-    if (badVersion(ios.version)) e['ios.version'] = 'A version looks like 1.4.2.';
-    if (badVersion(ios.minOs)) e['ios.minOs'] = 'An OS version looks like 16.0.';
+    if (ios.bundleId && !BUNDLE_RE.test(ios.bundleId)) e['ios.bundleId'] = 'bundleId';
+    if (ios.storeId && !/^\d{6,12}$/.test(ios.storeId)) e['ios.storeId'] = 'storeId';
+    if (ios.storeUrl && !URL_RE.test(ios.storeUrl)) e['ios.storeUrl'] = 'storeUrl';
+    if (badVersion(ios.version)) e['ios.version'] = 'version';
+    if (badVersion(ios.minOs)) e['ios.minOs'] = 'osVersion';
   }
   if (android.enabled) {
-    if (android.packageName && !BUNDLE_RE.test(android.packageName)) e['android.packageName'] = 'A package name looks like com.example.app.';
-    if (android.storeUrl && !URL_RE.test(android.storeUrl)) e['android.storeUrl'] = 'A store URL starts with https://.';
-    if (badVersion(android.version)) e['android.version'] = 'A version looks like 1.4.2.';
+    if (android.packageName && !BUNDLE_RE.test(android.packageName)) e['android.packageName'] = 'packageName';
+    if (android.storeUrl && !URL_RE.test(android.storeUrl)) e['android.storeUrl'] = 'storeUrl';
+    if (badVersion(android.version)) e['android.version'] = 'version';
   }
   return e;
 }

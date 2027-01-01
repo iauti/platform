@@ -1,8 +1,15 @@
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs/config';
+import { readdirSync } from 'node:fs';
 import createNextIntlPlugin from 'next-intl/plugin';
 
-const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+const withNextIntl = createNextIntlPlugin({
+  requestConfig: './src/i18n/request.ts',
+  // Literal types for the English messages, so t() arguments are checked (see scripts/message-types.mjs).
+  experimental: {
+    createMessagesDeclaration: readdirSync('./messages/en').filter((f) => f.endsWith('.json')).map((f) => `./messages/en/${f}`),
+  },
+});
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,

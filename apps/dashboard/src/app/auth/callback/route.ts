@@ -19,12 +19,13 @@ const finish = async (origin: string, params: { get(name: string): unknown }, st
     ? await supabase.auth.exchangeCodeForSession(code)
     : tokenHash && type
       ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
-      : { error: { message: read('error_description') ?? 'The link is missing its code.' } };
+      : { error: { message: read('error_description') ?? 'missing' } };
 
   if (error) {
-    const to = new URL('/login', origin);
+    // The sign-in page in the language of where the person was going; it words the codes.
+    const to = new URL(/^\/de(\/|$)/.test(next) ? '/de/login' : '/login', origin);
     if (next !== '/dashboard') to.searchParams.set('next', next);
-    to.searchParams.set('error', /expired|invalid/i.test(error.message) ? 'That code or link has expired or was already used. Ask for a new one.' : error.message);
+    to.searchParams.set('error', /expired|invalid/i.test(error.message) ? 'expired' : error.message);
     return NextResponse.redirect(to, status);
   }
   return NextResponse.redirect(new URL(next, origin), status);

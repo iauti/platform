@@ -7,6 +7,11 @@ describe('locales', () => {
     expect(languageName('de-AT')).toBe('Austrian German');
     expect(countryName('MD')).toBe('Moldova');
   });
+  it('names them in the dashboard language when asked', () => {
+    expect(languageName('de', 'de')).toBe('Deutsch');
+    expect(countryName('AT', 'de')).toBe('Österreich');
+    expect(languageOptions([], 'de').find((o) => o.value === 'en')?.label).toBe('Englisch');
+  });
   it('makes flags from country codes and regional tags', () => {
     expect(flag('AT')).toBe('🇦🇹');
     expect(languageFlag('pt-BR')).toBe('🇧🇷');

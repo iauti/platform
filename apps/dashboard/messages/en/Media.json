@@ -1,0 +1,27 @@
+{
+  "title": "Media",
+  "description": "Images for your update screens. Upload them here or in Update rules, then pick one for a platform or a rule.",
+  "dropHere": "Drop images here",
+  "dropHint": "PNG, JPEG or WebP, up to 2 MB each. Wide images work best; the apps show them at most 180 points high.",
+  "choose": "Choose files",
+  "uploading": "Uploading…",
+  "yours": "Your images",
+  "yoursCount": "Your images ({count, number})",
+  "loading": "Loading…",
+  "emptyTitle": "No images yet",
+  "emptyBody": "Upload one above, then pick it in <link>Update rules</link>.",
+  "live": "Live",
+  "copyLink": "Copy link",
+  "inLiveRules": "In the live rules",
+  "inLiveRulesHint": "Remove it from the update rules and publish first.",
+  "delete": "Delete",
+  "confirmDelete": "Click again to delete",
+  "errors": {
+    "load": "Could not load your images: {message}",
+    "file": "{name}: {problem}",
+    "upload": "{name}: the upload failed ({message}).",
+    "delete": "Could not delete {name}: {message}",
+    "type": "Use a PNG, JPEG or WebP image.",
+    "size": "That image is {mb, number} MB; the limit is 2 MB."
+  }
+}

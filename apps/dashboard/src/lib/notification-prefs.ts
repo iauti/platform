@@ -1,8 +1,9 @@
-import { OWNER_TOPICS, PREFERENCE_LABELS, PREFERENCE_TOPICS, preferencesOf, type Preferences } from '@iauti/platform-notifications';
+import { OWNER_TOPICS, PREFERENCE_TOPICS, preferencesOf, type Preferences } from '@iauti/platform-notifications';
 
-export { PREFERENCE_LABELS, PREFERENCE_TOPICS, preferencesOf, type Preferences };
+export { PREFERENCE_TOPICS, preferencesOf, type Preferences };
 
-type Topic = keyof Preferences;
+/** A mail topic; its label and hint are in the Settings messages (notifications.topics.<topic>). */
+export type Topic = keyof Preferences;
 
 /** The toggles a member sees: owner-only topics (install-limit warnings) for the account owner only. */
 export const shownTopics = (owner: boolean): Topic[] => PREFERENCE_TOPICS.filter((t) => owner || !OWNER_TOPICS.includes(t));
@@ -16,8 +17,6 @@ export function preferencesFromForm(form: FormData): Partial<Preferences> {
   const topics = listed.length ? listed : shownTopics(false);
   return Object.fromEntries(topics.map((t) => [t, form.get(t) === 'on'])) as Partial<Preferences>;
 }
-
-export const preferenceOptions = (owner = false) => shownTopics(owner).map((id) => ({ id, ...PREFERENCE_LABELS[id] }));
 
 type Result = { data?: unknown[] | null; error: unknown };
 /** The query-builder calls savePreferencesRow uses (a Supabase client satisfies it). */

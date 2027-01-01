@@ -1,0 +1,40 @@
+{
+  "title": "Versionen",
+  "description": "Welche App-Versionen Ihre Installationen nutzen und wie viele zurückliegen.",
+  "historyClamped": "Der Tarif {plan} speichert {historyDays, number} Tage Verlauf, daher sehen Sie die letzten {days, number} Tage. Pro und Studio speichern ein Jahr.",
+  "stats": {
+    "active": "Aktive Installationen ({range})",
+    "noCheckIns": "noch keine Check-ins",
+    "onLatest": "Auf neuester Version",
+    "latestLine": "neueste: {versions}",
+    "noLatest": "keine neueste Version festgelegt",
+    "told": "Zum Update aufgefordert",
+    "belowMinimum": "{count} unter der Mindestversion",
+    "recommended": "Update empfohlen",
+    "recommendedSub": "empfohlen, noch nicht installiert",
+    "identified": "Identifizierte Installationen",
+    "withPush": "{count} mit Push-Token"
+  },
+  "chart": {
+    "title": "Täglich aktive Installationen nach Version · letzte {days, number} Tage",
+    "note": "Gezählt nach der aktuellen Version jeder Installation an den Tagen, an denen sie aktiv war; gestrichelte Linien markieren den ersten Tag mit Installationen einer Version.",
+    "other": "{count, number} weitere"
+  },
+  "table": {
+    "title": "Genutzte Versionen",
+    "export": "Veraltete Installationen exportieren (CSV)",
+    "platform": "Plattform",
+    "version": "Version",
+    "installs": "Installationen",
+    "share": "Anteil",
+    "identified": "Identifiziert",
+    "withPush": "Mit Push",
+    "recommended": "Empfohlen",
+    "required": "Erforderlich",
+    "lastSeen": "Zuletzt gesehen",
+    "empty": "In diesem Zeitraum hat sich keine Installation gemeldet.",
+    "latest": "neueste",
+    "belowMinimum": "unter Mindestversion",
+    "fallbackLatest": "* kein <code>latest</code> im Manifest für diese Plattform; verwendet wird die neueste gesehene Version."
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "metaTitle": "Admin",
+  "title": "Alle Apps",
+  "description": "Alles auf dieser Instanz der IAUTI Platform. Nur Plattform-Admins sehen diese Seite.",
+  "addApp": "App hinzufügen",
+  "signOut": "Abmelden",
+  "stats": {
+    "projects": "Apps",
+    "users": "{count, plural, one {# Dashboard-Nutzer} other {# Dashboard-Nutzer}}",
+    "active7": "Aktive Installationen (7 T.)",
+    "today": "{count} heute",
+    "active30": "Aktive Installationen (30 T.)",
+    "ever": "{count} insgesamt",
+    "toldToUpdate": "Zum Update aufgefordert (30 T.)",
+    "ofActive": "{share} der aktiven",
+    "newFeedback": "Neues Feedback",
+    "thisWeek": "{count} diese Woche"
+  },
+  "projects": {
+    "title": "Apps",
+    "project": "App",
+    "active": "Aktiv 1 T. / 7 T. / 30 T.",
+    "mustUpdate": "Muss updaten",
+    "shouldUpdate": "Sollte updaten",
+    "reachable": "Erreichbar",
+    "reachableTitle": "Installationen mit Nutzer-ID / mit Push-Token",
+    "lastCheckIn": "Letzter Check-in",
+    "feedback": "Feedback neu / gesamt",
+    "rules": "Regeln",
+    "members": "Mitglieder",
+    "empty": "Noch keine Apps."
+  },
+  "users": {
+    "title": "Dashboard-Nutzer",
+    "email": "E-Mail",
+    "role": "Rolle",
+    "projects": "Apps",
+    "signedUp": "Registriert",
+    "lastSignIn": "Letzte Anmeldung",
+    "empty": "Noch hat sich niemand angemeldet.",
+    "you": "(Sie)",
+    "admin": "Admin",
+    "user": "Nutzer"
+  }
+}

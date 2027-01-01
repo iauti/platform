@@ -66,6 +66,9 @@ describe('stackByVersion', () => {
     const s = stackByVersion(rows, '2026-12-01', '2026-12-03', true, 1);
     expect(s.series.map((x) => x.key)).toEqual(['other', 'ios:0.1.0']);
     expect(s.series[0]!.values).toEqual([0, 2, 6]);
+    expect(s.series[0]!.label).toBe('1 other');
+    // The page passes the label in its language.
+    expect(stackByVersion(rows, '2026-12-01', '2026-12-03', true, 1, (n) => `${n} weitere`).series[0]!.label).toBe('1 weitere');
   });
 });
 

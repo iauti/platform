@@ -1,22 +1,29 @@
-import type { Metadata } from 'next';
+import { PLANS } from '@iauti/platform-billing';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { Card, CardBody, CardFoot, Code, ErrorNote, PageHeader, Pill, Table, dangerAction, hintClass, labelClass, textLink } from '@/components/ui';
 import { CopyButton } from '@/components/copy-button';
 import { accountFor } from '@/lib/account';
 import { dateTime } from '@/lib/format';
-import { canInvite } from '@/lib/team';
-import { preferenceOptions, preferencesOf } from '@/lib/notification-prefs';
+import { canInvite, isInviteError } from '@/lib/team';
+import { preferencesOf, shownTopics } from '@/lib/notification-prefs';
 import { projectBySlug } from '@/lib/projects';
 import { removeMember, revokeInvite } from './actions';
 import { InviteForm } from './invite-form';
 import { NotificationsForm } from './notifications-form';
 import { RenameForm } from './rename-form';
 
-export const metadata: Metadata = { title: 'Settings' };
+export async function generateMetadata() {
+  const t = await getTranslations('Settings');
+  return { title: t('title') };
+}
 
 export default async function Settings({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ team_error?: string }> }) {
   const { slug } = await params;
-  const { team_error: teamError } = await searchParams;
+  const { team_error: teamErrorCode } = await searchParams;
+  const [t, locale] = await Promise.all([getTranslations('Settings'), getLocale()]);
+  // The actions send a code; anything else in the query is not shown.
+  const teamError = isInviteError(teamErrorCode) || teamErrorCode === 'notWithdrawn' || teamErrorCode === 'notRemoved' ? t(`team.errors.${teamErrorCode}`) : null;
   const { supabase, project, user } = await projectBySlug(slug);
   const [{ data: members, error }, { data: saved }, { data: isOwner }, { account, entitlements }] = await Promise.all([
     supabase.rpc('project_members', { p_project: project.id }),
@@ -36,48 +43,48 @@ export default async function Settings({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <PageHeader title="Settings" description="Project name, ids, your notifications and who has access." />
+      <PageHeader title={t('title')} description={t('description')} />
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Project">
+        <Card title={t('project.title')}>
           <CardBody className="space-y-5">
             <div>
-              <div className={`${labelClass} mb-1.5`}>Name</div>
+              <div className={`${labelClass} mb-1.5`}>{t('project.name')}</div>
               <RenameForm project={project.id} slug={slug} name={project.name} />
             </div>
-            <Row label="Slug (manifest app id)" value={project.slug} hint="Fixed: apps send it as app.id." />
-            <Row label="Public key" value={project.public_key} hint="Safe to ship in the app. It reads the manifest and sends check-ins and feedback, nothing else." />
-            <Row label="Project id" value={project.id} />
-            <div className={hintClass}>Created {dateTime(project.created_at)}</div>
+            <Row label={t('project.slug')} value={project.slug} hint={t('project.slugHint')} />
+            <Row label={t('project.publicKey')} value={project.public_key} hint={t('project.publicKeyHint')} />
+            <Row label={t('project.id')} value={project.id} />
+            <div className={hintClass}>{t('project.created', { date: dateTime(project.created_at, locale) })}</div>
           </CardBody>
         </Card>
-        <Card title="Email notifications" as="section">
+        <Card title={t('notifications.title')} as="section">
           <div id="notifications" className="scroll-mt-6" />
           <CardBody className="space-y-4">
-            <p className={hintClass}>Mail to {user.email ?? 'you'} about this app. Billing mail always goes to the account owner.</p>
-            <NotificationsForm project={project.id} slug={slug} options={preferenceOptions(owner)} values={{ ...preferences }} />
+            <p className={hintClass}>{user.email ? t('notifications.intro', { email: user.email }) : t('notifications.introNoEmail')}</p>
+            <NotificationsForm project={project.id} slug={slug} topics={shownTopics(owner)} values={{ ...preferences }} />
           </CardBody>
         </Card>
-        <Card title={`Members (${members?.length ?? 0})`} as="section">
+        <Card title={t('team.title', { count: members?.length ?? 0 })} as="section">
           <div id="members" className="scroll-mt-6" />
           {teamError ? <CardBody><ErrorNote>{teamError}</ErrorNote></CardBody> : null}
-          <Table head={['Member', 'Role', 'Since', '']}>
+          <Table head={[t('team.member'), t('team.role'), t('team.since'), '']}>
             {(members ?? []).map((m) => {
               const isProjectOwner = m.user_id === ownerId || m.role === 'owner';
               const self = m.user_id === user.id;
               return (
                 <tr key={m.user_id}>
                   <td className="break-all">
-                    {m.email} {self ? <Pill>you</Pill> : null}
+                    {m.email} {self ? <Pill>{t('team.you')}</Pill> : null}
                   </td>
-                  <td className="capitalize">{m.role}</td>
-                  <td className="whitespace-nowrap text-muted">{dateTime(m.created_at)}</td>
+                  <td>{m.role === 'owner' || m.role === 'member' ? t(`team.roles.${m.role}`) : m.role}</td>
+                  <td className="whitespace-nowrap text-muted">{dateTime(m.created_at, locale)}</td>
                   <td className="text-right">
                     {!isProjectOwner && (owner || self) ? (
                       <form action={removeMember}>
                         <input type="hidden" name="project" value={project.id} />
                         <input type="hidden" name="slug" value={slug} />
                         <input type="hidden" name="user" value={m.user_id} />
-                        <button type="submit" className={dangerAction}>{self ? 'Leave' : 'Remove'}</button>
+                        <button type="submit" className={dangerAction}>{self ? t('team.leave') : t('team.remove')}</button>
                       </form>
                     ) : null}
                   </td>
@@ -86,17 +93,17 @@ export default async function Settings({ params, searchParams }: { params: Promi
             })}
           </Table>
           {owner && (invites ?? []).length > 0 ? (
-            <Table head={['Invited', 'Sent', 'Expires', '']}>
+            <Table head={[t('team.invited'), t('team.sent'), t('team.expires'), '']}>
               {(invites ?? []).map((i) => (
                 <tr key={i.id}>
-                  <td className="break-all">{i.email} <Pill>pending</Pill></td>
-                  <td className="whitespace-nowrap text-muted">{dateTime(i.created_at)}</td>
-                  <td className="whitespace-nowrap text-muted">{dateTime(i.expires_at)}</td>
+                  <td className="break-all">{i.email} <Pill>{t('team.pending')}</Pill></td>
+                  <td className="whitespace-nowrap text-muted">{dateTime(i.created_at, locale)}</td>
+                  <td className="whitespace-nowrap text-muted">{dateTime(i.expires_at, locale)}</td>
                   <td className="text-right">
                     <form action={revokeInvite}>
                       <input type="hidden" name="slug" value={slug} />
                       <input type="hidden" name="invite" value={i.id} />
-                      <button type="submit" className={dangerAction}>Withdraw</button>
+                      <button type="submit" className={dangerAction}>{t('team.withdraw')}</button>
                     </form>
                   </td>
                 </tr>
@@ -106,18 +113,18 @@ export default async function Settings({ params, searchParams }: { params: Promi
           {owner ? (
             gate.allowed ? (
               <CardBody className="space-y-2">
-                <div className={labelClass}>Invite by email</div>
+                <div className={labelClass}>{t('team.inviteTitle')}</div>
                 <InviteForm project={project.id} slug={slug} />
-                <p className={hintClass}>They get a link that works for 7 days, only for that address. Members see the app's reports, installs and rules, not billing.</p>
+                <p className={hintClass}>{t('team.inviteHint')}</p>
               </CardBody>
             ) : (
               <CardFoot>
-                {gate.message}{' '}
-                <Link href={`/p/${slug}/billing`} className={textLink}>See plans</Link>
+                {t('team.gate', { to: PLANS[gate.upgradeTo].name, plan: entitlements.planName })}{' '}
+                <Link href={`/p/${slug}/billing`} className={textLink}>{t('team.seePlans')}</Link>
               </CardFoot>
             )
           ) : (
-            <CardFoot>Only the account owner invites and removes members.</CardFoot>
+            <CardFoot>{t('team.ownerOnly')}</CardFoot>
           )}
         </Card>
       </div>

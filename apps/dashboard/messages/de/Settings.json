@@ -1,0 +1,85 @@
+{
+  "title": "Einstellungen",
+  "description": "Name der App, IDs, Ihre Benachrichtigungen und wer Zugriff hat.",
+  "project": {
+    "title": "App",
+    "name": "Name",
+    "slug": "Slug (App-ID im Manifest)",
+    "slugHint": "Fest: Apps senden ihn als app.id.",
+    "publicKey": "Öffentlicher Schlüssel",
+    "publicKeyHint": "Darf in die App. Er liest das Manifest und sendet Check-ins und Feedback, sonst nichts.",
+    "id": "Projekt-ID",
+    "created": "Erstellt am {date}"
+  },
+  "save": "Speichern",
+  "saving": "Speichert…",
+  "saved": "Gespeichert.",
+  "errors": {
+    "nameLength": "Name: 1–120 Zeichen.",
+    "notSaved": "Nicht gespeichert. Versuchen Sie es erneut.",
+    "notMember": "Nicht gespeichert: Sie sind vielleicht kein Mitglied dieser App.",
+    "signIn": "Bitte melden Sie sich erneut an."
+  },
+  "notifications": {
+    "title": "E-Mail-Benachrichtigungen",
+    "intro": "E-Mails an {email} zu dieser App. E-Mails zur Abrechnung gehen immer an den Eigentümer des Kontos.",
+    "introNoEmail": "E-Mails an Sie zu dieser App. E-Mails zur Abrechnung gehen immer an den Eigentümer des Kontos.",
+    "topics": {
+      "feedback": {
+        "label": "Neues Feedback",
+        "hint": "Ein Fehlerbericht, eine Idee, Frage oder ein Lob kommt aus der App."
+      },
+      "replies": {
+        "label": "Antworten von Nutzern",
+        "hint": "Jemand antwortet in einem Feedback-Verlauf."
+      },
+      "usage": {
+        "label": "Warnungen zum Installationslimit",
+        "hint": "Ihre Apps erreichen 80 % oder 100 % der monatlich aktiven Installationen des Tarifs. Höchstens eine E-Mail pro Stufe und Monat."
+      }
+    }
+  },
+  "team": {
+    "title": "Mitglieder ({count, number})",
+    "member": "Mitglied",
+    "role": "Rolle",
+    "since": "Seit",
+    "you": "Sie",
+    "roles": {
+      "owner": "Eigentümer",
+      "member": "Mitglied"
+    },
+    "leave": "Verlassen",
+    "remove": "Entfernen",
+    "invited": "Eingeladen",
+    "sent": "Gesendet",
+    "expires": "Läuft ab",
+    "pending": "ausstehend",
+    "withdraw": "Zurückziehen",
+    "inviteTitle": "Per E-Mail einladen",
+    "inviteHint": "Die Person erhält einen Link, der 7 Tage gilt, nur für diese Adresse. Mitglieder sehen Berichte, Installationen und Regeln der App, nicht die Abrechnung.",
+    "gate": "Teammitglieder gibt es ab {to}. Bei {plan} hat nur der Eigentümer Zugriff.",
+    "seePlans": "Tarife ansehen",
+    "ownerOnly": "Nur der Eigentümer des Kontos lädt Mitglieder ein und entfernt sie.",
+    "emailLabel": "E-Mail-Adresse zum Einladen",
+    "emailPlaceholder": "kollegin@firma.de",
+    "invite": "Einladen",
+    "inviting": "Lädt ein…",
+    "inviteSent": "Einladung an <b>{email}</b> gesendet. Der Link gilt 7 Tage.",
+    "inviteNotMailed": "Die Einladung für <b>{email}</b> ist bereit, aber die E-Mail wurde nicht versendet. Senden Sie den Link selbst (er gilt nur für diese Adresse):",
+    "errors": {
+      "upgrade": "Teammitglieder gibt es in Pro und Studio. Machen Sie ein Upgrade, um Ihr Team einzuladen.",
+      "notOwner": "Das kann nur ein Eigentümer dieser App.",
+      "notFound": "Diese Einladung gibt es nicht.",
+      "alreadyMember": "Diese Person ist bereits Mitglied dieser App.",
+      "expired": "Diese Einladung ist abgelaufen oder wurde zurückgezogen. Bitten Sie den Eigentümer um eine neue.",
+      "tooMany": "Zu viele offene Einladungen. Ziehen Sie zuerst einige zurück.",
+      "invalidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+      "signIn": "Bitte melden Sie sich erneut an.",
+      "unreachable": "Der Server ist nicht erreichbar. Versuchen Sie es erneut.",
+      "unavailable": "Einladen ist gerade nicht möglich. Versuchen Sie es erneut.",
+      "notWithdrawn": "Nicht zurückgezogen.",
+      "notRemoved": "Nicht entfernt."
+    }
+  }
+}

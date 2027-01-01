@@ -15,8 +15,18 @@ export interface StackedSeries {
 const PALETTE: readonly string[] = chart.series;
 const OTHER: string = chart.other;
 
-/** Builds a stacked series per version (per platform + version when both platforms are shown). */
-export function stackByVersion(rows: DailyRow[], from: string, to: string, withPlatform: boolean, maxSeries = 6): StackedSeries {
+/**
+ * Builds a stacked series per version (per platform + version when both platforms are shown).
+ * `otherLabel` names the series that sums the versions past `maxSeries` (pass a translated one).
+ */
+export function stackByVersion(
+  rows: DailyRow[],
+  from: string,
+  to: string,
+  withPlatform: boolean,
+  maxSeries = 6,
+  otherLabel: (count: number) => string = (n) => `${n} other`,
+): StackedSeries {
   const days: string[] = [];
   for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
     days.push(d.toISOString().slice(0, 10));
@@ -49,7 +59,7 @@ export function stackByVersion(rows: DailyRow[], from: string, to: string, withP
   if (rest.length) {
     series.unshift({
       key: 'other',
-      label: `${rest.length} other`,
+      label: otherLabel(rest.length),
       color: OTHER,
       values: days.map((_, i) => rest.reduce((sum, [, s]) => sum + (s.values[i] ?? 0), 0)),
     });

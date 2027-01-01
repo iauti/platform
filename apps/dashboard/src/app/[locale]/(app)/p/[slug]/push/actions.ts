@@ -1,16 +1,18 @@
 'use server';
 import { revalidateLocalized } from '@/i18n/server';
-import { getLocale } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect as localRedirect } from '@/i18n/navigation';
 import {
   audienceFromForm,
   autoSettingsFromForm,
+  callError,
   callPush,
   countOf,
   isProviderName,
   messageFromForm,
   providerConfigFromForm,
   pushDbError,
+  pushErrorKey,
   pushErrorMessage,
   summaryLine,
   type AudienceCount,
@@ -35,20 +37,22 @@ export async function saveProvider(_: ProviderState, form: FormData): Promise<Pr
   const project = String(form.get('project') ?? '');
   const slug = String(form.get('slug') ?? '');
   const provider = form.get('provider');
-  if (!isProviderName(provider)) return { error: 'Pick a provider.', saved: null, signingSecret: null };
+  const t = await getTranslations('Push');
+  if (!isProviderName(provider)) return { error: t('errors.pickProvider'), saved: null, signingSecret: null };
   const auth = await session();
-  if (!auth) return { error: 'Sign in again.', saved: null, signingSecret: null };
+  if (!auth) return { error: t('errors.signIn'), saved: null, signingSecret: null };
   const result = await callPush<{ summary?: Record<string, unknown>; signingSecret?: string }>('providers', { projectId: project, provider, config: providerConfigFromForm(provider, form) }, auth);
-  if (!result.ok) return { error: result.error, saved: null, signingSecret: null };
+  if (!result.ok) return { error: callError(t, result), saved: null, signingSecret: null };
   revalidateLocalized(`/p/${slug}/push`);
-  return { error: null, saved: summaryLine(provider, result.data.summary), signingSecret: typeof result.data.signingSecret === 'string' ? result.data.signingSecret : null };
+  return { error: null, saved: summaryLine(t, provider, result.data.summary), signingSecret: typeof result.data.signingSecret === 'string' ? result.data.signingSecret : null };
 }
 
 export async function removeProvider(form: FormData) {
   const slug = String(form.get('slug') ?? '');
   const supabase = await supabaseServer();
   const { error } = await supabase.rpc('push_remove_provider', { p_project: String(form.get('project') ?? ''), p_provider: String(form.get('provider') ?? '') });
-  if (error) localRedirect({ locale: await getLocale(), href: `/p/${slug}/push?push_error=${encodeURIComponent(pushDbError(error) ?? 'Not removed.')}#providers` });
+  // The page translates the key (`Push.errors.<key>`), so the message follows its language.
+  if (error) localRedirect({ locale: await getLocale(), href: `/p/${slug}/push?push_error=${encodeURIComponent(pushErrorKey(error.code, error.message, 'notRemoved'))}#providers` });
   revalidateLocalized(`/p/${slug}/push`);
 }
 
@@ -58,7 +62,7 @@ export type CountState = { error: string | null; count: AudienceCount | null };
 export async function countAudience(project: string, audience: unknown, via: Via): Promise<CountState> {
   const supabase = await supabaseServer();
   const { data, error } = await supabase.rpc('push_audience_count', { p_project: project, p_audience: audience as never, p_via: via });
-  if (error) return { error: pushDbError(error), count: null };
+  if (error) return { error: pushDbError(await getTranslations('Push'), error), count: null };
   return { error: null, count: countOf(data) };
 }
 
@@ -69,16 +73,17 @@ export async function sendReminder(_: SendState, form: FormData): Promise<SendSt
   const project = String(form.get('project') ?? '');
   const slug = String(form.get('slug') ?? '');
   const via = String(form.get('via') ?? '') as Via;
+  const t = await getTranslations('Push');
   const { message, problem } = messageFromForm(form);
-  if (problem) return { error: pushErrorMessage('22023', problem), result: null };
+  if (problem) return { error: pushErrorMessage(t, '22023', problem), result: null };
   const auth = await session();
-  if (!auth) return { error: 'Sign in again.', result: null };
+  if (!auth) return { error: t('errors.signIn'), result: null };
   const result = await callPush<NonNullable<SendState['result']>>(
     'send',
     { projectId: project, idempotencyKey: String(form.get('idempotencyKey') ?? ''), via, audience: audienceFromForm(form), message },
     auth,
   );
-  if (!result.ok) return { error: result.error, result: null };
+  if (!result.ok) return { error: callError(t, result), result: null };
   revalidateLocalized(`/p/${slug}/push`);
   const r = result.data;
   return { error: null, result: { sent: r.sent ?? 0, failed: r.failed ?? 0, invalid: r.invalid ?? 0, claimed: r.claimed ?? 0, status: String(r.status ?? ''), created: r.created !== false } };
@@ -89,11 +94,12 @@ export type AutoState = { error: string | null; saved: boolean };
 export async function saveAutoSettings(_: AutoState, form: FormData): Promise<AutoState> {
   const project = String(form.get('project') ?? '');
   const slug = String(form.get('slug') ?? '');
+  const t = await getTranslations('Push');
   const s = autoSettingsFromForm(form);
-  if (s.problem) return { error: s.problem, saved: false };
+  if (s.problem) return { error: t(`errors.${s.problem}`), saved: false };
   const supabase = await supabaseServer();
   const { error } = await supabase.rpc('push_save_settings', { p_project: project, p_new_version_days: s.newVersionDays, p_below_minimum_days: s.belowMinimumDays });
-  if (error) return { error: pushDbError(error), saved: false };
+  if (error) return { error: pushDbError(t, error), saved: false };
   revalidateLocalized(`/p/${slug}/push`);
   return { error: null, saved: true };
 }

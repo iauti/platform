@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { chart } from '@iauti/platform-theme';
 import type { StackedSeries } from '@/lib/series';
 
@@ -9,6 +10,7 @@ const H = 220;
 /** Stacked area chart in plain SVG, with dashed markers where a version first shows up. */
 export function StackedArea({ data }: { data: StackedSeries }) {
   const { days, series, markers } = data;
+  const t = useTranslations('Common');
   const [hover, setHover] = useState<number | null>(null);
   const totals = days.map((_, i) => series.reduce((s, x) => s + (x.values[i] ?? 0), 0));
   const max = Math.max(1, ...totals);
@@ -17,7 +19,7 @@ export function StackedArea({ data }: { data: StackedSeries }) {
   const y = (v: number) => H - (v / niceMax) * H;
 
   if (!series.length) {
-    return <div className="grid h-56 place-items-center text-control text-muted">No check-ins in this range.</div>;
+    return <div className="grid h-56 place-items-center text-control text-muted">{t('noCheckIns')}</div>;
   }
 
   const stacks: number[][] = [];

@@ -1,8 +1,10 @@
 'use client';
+import { useTranslations } from 'next-intl';
 import { CodeBlock, Field, Select, checkbox, eyebrow, hintClass, labelClass } from '@/components/ui';
 import { normalize, seedManifest, type FeedbackEmail, type NewAppInput } from '@/lib/new-app';
 
 export function DefaultsStep({ value, onChange }: { value: NewAppInput; onChange: (v: NewAppInput) => void }) {
+  const t = useTranslations('NewApp.defaults');
   const seed = value.seed;
   const set = (patch: Partial<NewAppInput['seed']>) => onChange({ ...value, seed: { ...seed, ...patch } });
   const anyPlatform = value.ios.enabled || value.android.enabled;
@@ -13,37 +15,37 @@ export function DefaultsStep({ value, onChange }: { value: NewAppInput; onChange
     <div className="grid gap-5 lg:grid-cols-[1fr_minmax(0,22rem)]">
       <div className="space-y-6">
         <fieldset className="space-y-3">
-          <legend className={`${eyebrow} mb-2`}>Update rules</legend>
+          <legend className={`${eyebrow} mb-2`}>{t('rules')}</legend>
           <Check checked={seed.stores} onChange={(stores) => set({ stores })} disabled={!anyPlatform}
-            label="Store links and minimum OS" hint="Where the Update button sends people, and the OS the current version needs." />
+            label={t('stores')} hint={t('storesHint')} />
           <Check checked={seed.latest} onChange={(latest) => set({ latest })} disabled={!versions.length}
-            label={versions.length ? `Current version as latest (${versions.join(', ')})` : 'Current version as latest'}
-            hint={versions.length ? 'Installs below it get a dismissible prompt. Nothing is required or blocked until you add a minimum or a rule.' : 'Add a current version in the previous step to use it.'} />
+            label={versions.length ? t('latestWith', { versions: versions.join(', ') }) : t('latest')}
+            hint={versions.length ? t('latestHint') : t('latestNeedsVersion')} />
         </fieldset>
 
         <fieldset className="space-y-3">
-          <legend className={`${eyebrow} mb-2`}>Feedback</legend>
-          <Check checked={seed.feedback} onChange={(feedback) => set({ feedback })} label="Let users send feedback from the app" hint="Reports land in this project's inbox, with replies back to the app." />
+          <legend className={`${eyebrow} mb-2`}>{t('feedback')}</legend>
+          <Check checked={seed.feedback} onChange={(feedback) => set({ feedback })} label={t('feedbackOn')} hint={t('feedbackHint')} />
           {seed.feedback ? (
             <div className="ml-6 space-y-3">
-              <Field label="Email field" className="max-w-xs">
+              <Field label={t('emailField')} className="max-w-xs">
                 <Select value={seed.feedbackEmail} onChange={(e) => set({ feedbackEmail: e.target.value as FeedbackEmail })}>
-                  <option value="optional">Optional: users may leave an email</option>
-                  <option value="required">Required: you can always answer by email</option>
-                  <option value="hidden">Hidden: replies only in the app</option>
+                  <option value="optional">{t('emailOptional')}</option>
+                  <option value="required">{t('emailRequired')}</option>
+                  <option value="hidden">{t('emailHidden')}</option>
                 </Select>
               </Field>
-              <Check checked={seed.screenshot} onChange={(screenshot) => set({ screenshot })} label="Offer to attach a screenshot" />
-              <Check checked={seed.shake} onChange={(shake) => set({ shake })} label="Shake to send feedback" />
+              <Check checked={seed.screenshot} onChange={(screenshot) => set({ screenshot })} label={t('screenshot')} />
+              <Check checked={seed.shake} onChange={(shake) => set({ shake })} label={t('shake')} />
             </div>
           ) : null}
         </fieldset>
-        <p className={hintClass}>Everything here is revision 1 of the manifest. Change it any time under Update rules.</p>
+        <p className={hintClass}>{t('revision')}</p>
       </div>
 
       <div>
-        <div className={`${labelClass} mb-1.5`}>First manifest (the server adds the app id and version)</div>
-        <CodeBlock className="max-h-80 overflow-auto" aria-label="Manifest preview" tabIndex={0}>{preview}</CodeBlock>
+        <div className={`${labelClass} mb-1.5`}>{t('manifest')}</div>
+        <CodeBlock className="max-h-80 overflow-auto" aria-label={t('manifestLabel')} tabIndex={0}>{preview}</CodeBlock>
       </div>
     </div>
   );

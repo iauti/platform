@@ -1,6 +1,7 @@
 'use server';
+import { getTranslations } from 'next-intl/server';
 import { revalidateLocalized } from '@/i18n/server';
-import { canCreateApp } from '@iauti/platform-billing';
+import { canCreateApp, PLANS, type Entitlements, type GateDecision } from '@iauti/platform-billing';
 import { myAccount } from '@/lib/account';
 import { appLimitMessage } from '@/lib/billing';
 import { funnel } from '@/lib/observability';
@@ -8,6 +9,12 @@ import { supabaseServer } from '@/lib/supabase/server';
 import type { Json } from '@/lib/database.types';
 import { findApps as searchStores, lookupPlay, type FindResult, type StoreApp } from '@/lib/stores';
 import { normalize, seedManifest, validate, type Errors, type NewAppInput } from '@/lib/new-app';
+
+/** The plan's app limit in the reader's language (the gate's own message is English). */
+async function appLimitText(e: Entitlements, gate: Extract<GateDecision, { allowed: false }> | null): Promise<string> {
+  const t = await getTranslations('NewApp');
+  return gate ? t('appLimit', { plan: e.planName, count: gate.limit ?? 0, upgrade: PLANS[gate.upgradeTo].name }) : t('appLimitUnknown');
+}
 
 async function signedIn() {
   const supabase = await supabaseServer();
@@ -17,7 +24,7 @@ async function signedIn() {
 
 /** Step 1: search the stores for what the user typed. Signed-in members only (it uses our egress). */
 export async function findApps(query: string, country: string): Promise<FindResult> {
-  if (!(await signedIn())) return { ok: false, error: 'Sign in again.' };
+  if (!(await signedIn())) return { ok: false, error: 'signIn' };
   return searchStores(String(query ?? ''), { country: String(country ?? '').toLowerCase() });
 }
 
@@ -47,32 +54,36 @@ export type CreateResult =
 
 /** Step 3: create the project and publish its first manifest in one transaction. */
 export async function createApp(input: NewAppInput): Promise<CreateResult> {
+  const t = await getTranslations('NewApp');
   let clean: NewAppInput;
   try {
     clean = normalize(input);
   } catch {
-    return { ok: false, error: 'That form did not arrive complete; reload and try again.' };
+    return { ok: false, error: t('incomplete') };
   }
   const errors = validate(clean);
-  if (Object.keys(errors).length) return { ok: false, error: 'Fix the highlighted fields.', errors };
+  if (Object.keys(errors).length) return { ok: false, error: t('fixFields'), errors };
   const supabase = await signedIn();
-  if (!supabase) return { ok: false, error: 'Sign in again.' };
+  if (!supabase) return { ok: false, error: t('signInAgain') };
   // A friendly answer before trying; the database refuses an app over the plan anyway (PT402).
   const [{ entitlements, usage }, { data: isAdmin }] = await Promise.all([myAccount(supabase), supabase.rpc('is_admin')]);
   const gate = isAdmin === true ? null : canCreateApp(entitlements, usage.apps);
-  if (gate && !gate.allowed) return { ok: false, error: gate.message };
+  if (gate && !gate.allowed) return { ok: false, error: await appLimitText(entitlements, gate) };
   const { data, error } = await supabase.rpc('create_app', {
     p_slug: clean.slug,
     p_name: clean.name,
     p_manifest: seedManifest(clean) as Json,
   });
   if (error || !data) {
-    const limit = appLimitMessage(error);
-    if (limit) return { ok: false, error: limit };
+    if (appLimitMessage(error)) {
+      // The database's own limit (PT402): the same words as the gate, for this account's plan.
+      const d = canCreateApp(entitlements, entitlements.apps ?? 0);
+      return { ok: false, error: await appLimitText(entitlements, d.allowed ? null : d) };
+    }
     const taken = error?.code === '23505' || /duplicate|unique/i.test(error?.message ?? '');
     return taken
-      ? { ok: false, error: `The slug “${clean.slug}” is taken.`, errors: { slug: 'Taken: pick another.' } }
-      : { ok: false, error: error?.message ?? 'Could not create the project.' };
+      ? { ok: false, error: t('slugTakenNamed', { slug: clean.slug }), errors: { slug: 'taken' } }
+      : { ok: false, error: error?.message ?? t('couldNotCreate') };
   }
   funnel('app_created', { platforms: [clean.ios.enabled ? 'ios' : '', clean.android.enabled ? 'android' : ''].filter(Boolean).join(',') || 'none' });
   revalidateLocalized('/', 'layout');

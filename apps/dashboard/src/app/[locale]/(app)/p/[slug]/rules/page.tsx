@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import { Card, CardBody, Code, PageHeader, labelClass } from '@/components/ui';
 import { CopyButton } from '@/components/copy-button';
 import { SdkSnippets } from '@/components/sdk-snippets';
@@ -7,11 +7,14 @@ import { apiHostFor, initialSdk, setupSnippets } from '@/lib/snippets';
 import { compareVersions } from '@/lib/versions';
 import { ManifestEditor } from './manifest-editor';
 
-export const metadata: Metadata = { title: 'Update rules' };
+export async function generateMetadata() {
+  const t = await getTranslations('Rules');
+  return { title: t('title') };
+}
 
 export default async function Rules({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { supabase, project, user } = await projectBySlug(slug);
+  const [{ supabase, project, user }, t] = await Promise.all([projectBySlug(slug), getTranslations('Rules')]);
   const [liveRes, historyRes, membersRes, versionsRes] = await Promise.all([
     supabase.from('manifests').select('manifest, revision, updated_at').eq('project_id', project.id).maybeSingle(),
     supabase.from('manifest_history').select('revision, published_at, published_by, manifest').eq('project_id', project.id).order('revision', { ascending: false }).limit(50),
@@ -35,16 +38,13 @@ export default async function Rules({ params }: { params: Promise<{ slug: string
 
   return (
     <>
-      <PageHeader
-        title="Update rules"
-        description="What your apps read on every launch: which versions must or should update, where the store is, messages per language, notices, feedback and review settings."
-      />
+      <PageHeader title={t('title')} description={t('description')} />
       <ManifestEditor project={project.id} slug={slug} live={live} history={historyRes.data ?? []} userId={user.id} members={members} versions={versions} />
 
-      <Card className="mt-6" title="Connect your app">
+      <Card className="mt-6" title={t('connect.title')}>
         <CardBody className="space-y-5">
           <div>
-            <div className={`${labelClass} mb-1.5`}>Public key (ships inside the app; it can only read the manifest and send data)</div>
+            <div className={`${labelClass} mb-1.5`}>{t('connect.publicKey')}</div>
             <div className="flex flex-wrap items-center gap-2">
               <Code className="break-all">{project.public_key}</Code>
               <CopyButton text={project.public_key} />

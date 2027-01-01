@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callInvite, inviteDbError } from '../src/lib/team';
+import { callInvite, inviteDbError, inviteErrorOf } from '../src/lib/team';
 
 const ctx = (respond: (url: string, init: RequestInit) => Response, calls: [string, RequestInit][] = []) => ({
   supabaseUrl: 'https://x.supabase.co/',
@@ -23,22 +23,25 @@ describe('team invites (dashboard)', () => {
 
   it('a bad address never leaves the dashboard', async () => {
     const calls: [string, RequestInit][] = [];
-    expect(await callInvite({ projectId: 'p1', email: 'cat' }, ctx(() => new Response('{}'), calls))).toEqual({ ok: false, error: 'Enter a valid email address.' });
+    expect(await callInvite({ projectId: 'p1', email: 'cat' }, ctx(() => new Response('{}'), calls))).toEqual({ ok: false, error: 'invalidEmail' });
     expect(calls).toEqual([]);
   });
 
-  it('refusals become sentences', async () => {
+  it('refusals become codes the settings page words', async () => {
     const answer = (status: number, error: string) => ctx(() => new Response(JSON.stringify({ error }), { status }));
-    expect(await callInvite({ projectId: 'p', email: 'a@b.io' }, answer(402, 'PT402'))).toEqual({ ok: false, error: expect.stringMatching(/Pro/) });
-    expect(await callInvite({ projectId: 'p', email: 'a@b.io' }, answer(409, 'PT409'))).toEqual({ ok: false, error: expect.stringMatching(/already a member/) });
-    expect(await callInvite({ projectId: 'p', email: 'a@b.io' }, answer(401, 'sign in first'))).toEqual({ ok: false, error: 'Sign in again.' });
-    expect(await callInvite({ projectId: 'p', email: 'a@b.io' }, answer(500, 'internal error'))).toEqual({ ok: false, error: expect.stringMatching(/unavailable/) });
+    expect(await callInvite({ projectId: 'p', email: 'a@b.io' }, answer(402, 'PT402'))).toEqual({ ok: false, error: 'upgrade' });
+    expect(await callInvite({ projectId: 'p', email: 'a@b.io' }, answer(409, 'PT409'))).toEqual({ ok: false, error: 'alreadyMember' });
+    expect(await callInvite({ projectId: 'p', email: 'a@b.io' }, answer(401, 'sign in first'))).toEqual({ ok: false, error: 'signIn' });
+    expect(await callInvite({ projectId: 'p', email: 'a@b.io' }, answer(500, 'internal error'))).toEqual({ ok: false, error: 'unavailable' });
     const offline = { ...ctx(() => new Response()), fetch: (async () => { throw new Error('offline'); }) as unknown as typeof fetch };
-    expect(await callInvite({ projectId: 'p', email: 'a@b.io' }, offline)).toEqual({ ok: false, error: expect.stringMatching(/reach/) });
+    expect(await callInvite({ projectId: 'p', email: 'a@b.io' }, offline)).toEqual({ ok: false, error: 'unreachable' });
   });
 
   it('database errors by code', () => {
     expect(inviteDbError({ code: 'PT410' })).toMatch(/expired/);
     expect(inviteDbError(null)).toBeNull();
+    expect(inviteErrorOf('PT410')).toBe('expired');
+    expect(inviteErrorOf('42501')).toBeNull();
+    expect(inviteErrorOf('toString')).toBeNull();
   });
 });

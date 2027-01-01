@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { PAID_PLAN_IDS, PLANS } from '@iauti/platform-billing';
-import en from '../messages/en.json';
-import de from '../messages/de.json';
+import en from '../messages/en';
+import de from '../messages/de';
 import { PRICES } from '../src/lib/landing';
 import { routing } from '../src/i18n/routing';
 

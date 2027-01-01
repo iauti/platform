@@ -1,6 +1,8 @@
 'use client';
 import { useActionState, useEffect, useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { Button, ErrorNote, Field, Input, Notice, Select, Textarea, checkbox, hintClass, labelClass, panelClass, quietAction } from '@/components/ui';
+import { num } from '@/lib/format';
 import { countLine, type PushMessage, type Via } from '@/lib/push';
 import { countAudience, sendReminder, type CountState, type SendState } from './actions';
 
@@ -16,6 +18,8 @@ interface Props {
 const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
 export function ComposeForm({ project, slug, platforms, defaults, vias }: Props) {
+  const t = useTranslations('Push');
+  const locale = useLocale();
   const [platform, setPlatform] = useState(platforms[0] ?? '');
   const [via, setVia] = useState<Via>(vias[0]?.value ?? 'cloud');
   const [recommended, setRecommended] = useState(true);
@@ -40,14 +44,14 @@ export function ComposeForm({ project, slug, platforms, defaults, vias }: Props)
   useEffect(() => {
     if (!platform) return;
     let live = true;
-    const t = setTimeout(() => {
-      countAudience(project, audience, via).then((c) => live && setCount(c), () => live && setCount({ error: 'Could not count right now.', count: null }));
+    const timer = setTimeout(() => {
+      countAudience(project, audience, via).then((c) => live && setCount(c), () => live && setCount({ error: t('compose.countFailed'), count: null }));
     }, 350);
     return () => {
       live = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
-  }, [project, audience, via, platform, state.result]);
+  }, [project, audience, via, platform, state.result, t]);
 
   const pickPlatform = (p: string) => {
     setPlatform(p);
@@ -63,8 +67,8 @@ export function ComposeForm({ project, slug, platforms, defaults, vias }: Props)
     setNewLocale('');
   };
 
-  if (!platforms.length) return <p className={hintClass}>Publish update rules with at least one platform first: reminders point to the store and version from your rules.</p>;
-  if (!vias.length) return <p className={hintClass}>Set up a provider above to send.</p>;
+  if (!platforms.length) return <p className={hintClass}>{t('compose.noPlatforms')}</p>;
+  if (!vias.length) return <p className={hintClass}>{t('compose.noVias')}</p>;
   const ready = count.count?.ready ?? 0;
 
   return (
@@ -75,12 +79,12 @@ export function ComposeForm({ project, slug, platforms, defaults, vias }: Props)
       <input type="hidden" name="locales" value={locales.join(',')} />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Platform">
+        <Field label={t('compose.platform')}>
           <Select name="platform" value={platform} onChange={(e) => pickPlatform(e.target.value)}>
             {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
           </Select>
         </Field>
-        <Field label="Send through">
+        <Field label={t('compose.via')}>
           <Select name="via" value={via} onChange={(e) => setVia(e.target.value as Via)}>
             {vias.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
           </Select>
@@ -88,53 +92,55 @@ export function ComposeForm({ project, slug, platforms, defaults, vias }: Props)
       </div>
 
       <fieldset className="space-y-2">
-        <legend className={`${labelClass} mb-1`}>Who</legend>
+        <legend className={`${labelClass} mb-1`}>{t('compose.who')}</legend>
         <label className="flex items-center gap-2.5 text-control text-body-2">
-          <input type="checkbox" name="recommended" checked={recommended} onChange={(e) => setRecommended(e.target.checked)} className={checkbox} /> Installs your rules say should update
+          <input type="checkbox" name="recommended" checked={recommended} onChange={(e) => setRecommended(e.target.checked)} className={checkbox} /> {t('compose.recommended')}
         </label>
         <label className="flex items-center gap-2.5 text-control text-body-2">
-          <input type="checkbox" name="required" checked={required} onChange={(e) => setRequired(e.target.checked)} className={checkbox} /> Installs your rules say must update
+          <input type="checkbox" name="required" checked={required} onChange={(e) => setRequired(e.target.checked)} className={checkbox} /> {t('compose.required')}
         </label>
         <label className="flex flex-wrap items-center gap-2.5 text-control text-body-2">
-          <span>Or any install below</span>
-          <Input name="below" value={below} onChange={(e) => setBelow(e.target.value)} placeholder="2.4.0" size="sm" mono className="w-28" aria-label="Below version" />
+          <span>{t('compose.below')}</span>
+          <Input name="below" value={below} onChange={(e) => setBelow(e.target.value)} placeholder="2.4.0" size="sm" mono className="w-28" aria-label={t('compose.belowLabel')} />
         </label>
-        <p className={hintClass}>Only installs with a push token seen in the last 90 days. Exempt versions never get one.</p>
+        <p className={hintClass}>{t('compose.whoHint')}</p>
       </fieldset>
 
       <div className="space-y-3">
-        <div className={labelClass}>Message</div>
+        <div className={labelClass}>{t('compose.message')}</div>
         {locales.map((l) => (
           <div key={l} className={`${panelClass} space-y-2 p-3`}>
             <div className="flex items-center justify-between">
               <span className="font-mono text-label font-semibold text-ink">{l}</span>
-              {locales.length > 1 ? <button type="button" className={quietAction} onClick={() => removeLocale(l)} aria-label={`Remove ${l}`}>Remove</button> : null}
+              {locales.length > 1 ? <button type="button" className={quietAction} onClick={() => removeLocale(l)} aria-label={t('compose.removeLabel', { locale: l })}>{t('compose.remove')}</button> : null}
             </div>
-            <Input name={`title:${l}`} value={message[l]?.title ?? ''} onChange={(e) => setText(l, 'title', e.target.value)} maxLength={80} placeholder="Title" aria-label={`Title (${l})`} required />
-            <Textarea name={`body:${l}`} value={message[l]?.body ?? ''} onChange={(e) => setText(l, 'body', e.target.value)} maxLength={240} rows={2} placeholder="Text" aria-label={`Text (${l})`} required />
+            <Input name={`title:${l}`} value={message[l]?.title ?? ''} onChange={(e) => setText(l, 'title', e.target.value)} maxLength={80} placeholder={t('compose.titlePlaceholder')} aria-label={t('compose.titleLabel', { locale: l })} required />
+            <Textarea name={`body:${l}`} value={message[l]?.body ?? ''} onChange={(e) => setText(l, 'body', e.target.value)} maxLength={240} rows={2} placeholder={t('compose.bodyPlaceholder')} aria-label={t('compose.bodyLabel', { locale: l })} required />
           </div>
         ))}
         <div className="flex items-center gap-2">
-          <Input value={newLocale} onChange={(e) => setNewLocale(e.target.value)} placeholder="de" size="sm" mono className="w-24" aria-label="Add a language" />
-          <Button type="button" variant="secondary" size="sm" onClick={addLocale}>Add language</Button>
+          <Input value={newLocale} onChange={(e) => setNewLocale(e.target.value)} placeholder="de" size="sm" mono className="w-24" aria-label={t('compose.addLabel')} />
+          <Button type="button" variant="secondary" size="sm" onClick={addLocale}>{t('compose.add')}</Button>
         </div>
-        <p className={hintClass}>Each install gets its own language, else English, else the first one. Taps open the store page from your rules.</p>
+        <p className={hintClass}>{t('compose.messageHint')}</p>
       </div>
 
       {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
       {state.result ? (
         <Notice tone={state.result.failed || state.result.invalid ? 'warn' : 'success'}>
           <span role="status">
-            {!state.result.created ? 'Already sent. ' : ''}
-            {state.result.status === 'sending' ? `Sending: ${state.result.sent} so far. Press Send again to carry on.` : `Sent ${state.result.sent}${state.result.failed ? `, ${state.result.failed} failed` : ''}${state.result.invalid ? `, ${state.result.invalid} tokens no longer valid (removed)` : ''}.`}
+            {!state.result.created ? `${t('compose.alreadySent')} ` : ''}
+            {state.result.status === 'sending'
+              ? t('compose.sendingSoFar', { sent: num(state.result.sent, locale) })
+              : `${t('compose.sent', { sent: num(state.result.sent, locale) })}${state.result.failed ? t('compose.failed', { failed: num(state.result.failed, locale) }) : ''}${state.result.invalid ? t('compose.invalid', { invalid: num(state.result.invalid, locale) }) : ''}.`}
           </span>
         </Notice>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending || !ready}>{pending ? 'Sending…' : ready ? `Send to ${ready}` : 'Send'}</Button>
+        <Button type="submit" disabled={pending || !ready}>{pending ? t('compose.sending') : ready ? t('compose.sendTo', { count: num(ready, locale) }) : t('compose.send')}</Button>
         <span className={hintClass} role="status" aria-live="polite">
-          {count.error ?? (count.count ? countLine(count.count, via) : 'Counting…')}
+          {count.error ?? (count.count ? countLine(t, count.count, via) : t('compose.counting'))}
         </span>
       </div>
     </form>

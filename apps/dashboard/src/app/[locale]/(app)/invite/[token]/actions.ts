@@ -1,8 +1,8 @@
 'use server';
 import { getLocale } from 'next-intl/server';
+import { isInviteErrorCode } from '@iauti/platform-team';
 import { redirect as localRedirect } from '@/i18n/navigation';
 import { supabaseServer } from '@/lib/supabase/server';
-import { inviteDbError } from '@/lib/team';
 
 /** Accept as the signed-in user; the database checks the address, expiry and the owner's plan. */
 export async function acceptInvite(form: FormData) {
@@ -10,7 +10,9 @@ export async function acceptInvite(form: FormData) {
   const supabase = await supabaseServer();
   const { data: slug, error } = await supabase.rpc('accept_invite', { p_token: token });
   if (error || !slug) {
-    localRedirect({ locale: await getLocale(), href: `/invite/${encodeURIComponent(token)}?error=${encodeURIComponent(inviteDbError(error, 'Could not join. Try again.') ?? 'Could not join. Try again.')}` });
+    // The page words the code (Invite.errors) in the reader's language.
+    const code = isInviteErrorCode(error?.code) ? error.code : 'unknown';
+    localRedirect({ locale: await getLocale(), href: `/invite/${encodeURIComponent(token)}?error=${code}` });
   }
   localRedirect({ locale: await getLocale(), href: `/p/${slug}` });
 }

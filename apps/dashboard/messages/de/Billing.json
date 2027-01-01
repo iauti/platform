@@ -1,0 +1,111 @@
+{
+  "title": "Abrechnung",
+  "description": "Ihr Tarif, was er enthält und was Ihre Apps nutzen. Ein Tarif gilt für alle Apps des Kontos.",
+  "checkout": {
+    "success": "Danke! Ihr Tarif ist aktiv, sobald Stripe die Zahlung bestätigt, meist innerhalb von Sekunden. Laden Sie die Seite neu, wenn noch Free angezeigt wird.",
+    "cancelled": "Der Checkout wurde abgebrochen; es wurde nichts berechnet."
+  },
+  "plan": {
+    "title": "Tarif",
+    "fixPayment": "Zahlung korrigieren",
+    "upgradeTo": "Upgrade auf {plan}",
+    "changeTo": "Zu {plan} wechseln",
+    "perMonth": "{price} / Monat",
+    "perYear": "{price} / Jahr",
+    "manage": "Abrechnung verwalten",
+    "ownerOnly": "Nur der Eigentümer des Kontos kann den Tarif ändern. Diese App gehört zu seinem Konto.",
+    "foot": "Die Preise in EUR zeigt Stripe Checkout an; einen Wechsel zwischen bezahlten Tarifen verrechnet Stripe anteilig. Rechnungen, Belege, Karte und Kündigung finden Sie unter „Abrechnung verwalten“."
+  },
+  "status": {
+    "free": "Tarif Free.",
+    "pastDue": "{plan}: Die letzte Zahlung ist fehlgeschlagen. Stripe versucht es erneut; aktualisieren Sie die Karte, um {plan} zu behalten.",
+    "unpaid": "Vorerst Free: Das {paid}-Abo ist unbezahlt. Bezahlen Sie die offene Rechnung unter „Abrechnung verwalten“, um {paid} wieder zu aktivieren.",
+    "incomplete": "Vorerst Free: Die erste Zahlung für {paid} ist nicht abgeschlossen. Schließen Sie sie unter „Abrechnung verwalten“ ab.",
+    "paused": "Vorerst Free: Das {paid}-Abo ist pausiert. Setzen Sie es unter „Abrechnung verwalten“ fort.",
+    "cancelling": "{plan} bis {end}, danach Free.",
+    "trial": "{plan}-Testphase bis {end}.",
+    "renews": "{plan}, verlängert sich am {end}.",
+    "paid": "{plan}."
+  },
+  "taglines": {
+    "free": "Eine App, um alles auszuprobieren.",
+    "indie": "Ein paar eigene Apps.",
+    "pro": "Alle Ihre Apps, mit Ihrem Team.",
+    "studio": "Große Reichweite oder viele Kunden-Apps."
+  },
+  "usage": {
+    "title": "Nutzung",
+    "used": "Genutzt",
+    "included": "Enthalten",
+    "rows": {
+      "apps": "Apps",
+      "installs": "Monatlich aktive Installationen",
+      "screenshots": "Screenshots im Feedback",
+      "history": "Verlauf",
+      "team": "Teammitglieder",
+      "push": "Push-Erinnerungen"
+    },
+    "unlimited": "Unbegrenzt",
+    "isIncluded": "Enthalten",
+    "notIncluded": "Nicht enthalten",
+    "days": "{count, plural, one {# Tag} other {# Tage}}",
+    "besidesOwner": "{count} neben dem Eigentümer",
+    "ownerOnly": "Nur der Eigentümer",
+    "cloudDelivery": "Zustellung über IAUTI Cloud",
+    "ownProvider": "Ihr eigener Anbieter",
+    "over": "darüber",
+    "near": "fast am Limit",
+    "foot": "Monatlich aktive Installationen sind Installationen, die sich in den letzten 30 Tagen gemeldet haben, über alle Apps des Kontos. Über dem Limit funktionieren Update-Prüfungen und Feedback weiter. Nach 7 Tagen darüber oder ab 120 % pausieren Screenshots im Feedback und IAUTI-Cloud-Push, bis Sie wieder unter dem Limit oder in einem größeren Tarif sind. Mehr als 100.000? Schreiben Sie uns für ein Angebot."
+  },
+  "compare": {
+    "title": "Tarife",
+    "yes": "Ja",
+    "no": "–",
+    "installs": "~{count}",
+    "year": "1 Jahr",
+    "cloudPush": "Von uns versendet, automatisch, mit Statistik",
+    "ownPush": "Über Ihren Webhook oder OneSignal"
+  },
+  "errors": {
+    "signIn": "Bitte melden Sie sich erneut an.",
+    "alreadyOnPlan": "Sie haben diesen Tarif bereits.",
+    "unknownPlan": "Dieser Tarif kann nicht gebucht werden.",
+    "noSubscription": "Es gibt noch kein Abo zu verwalten.",
+    "needsAttention": "Ihr Abo hat eine offene Zahlung. Schreiben Sie an {email}, um das zu klären.",
+    "priceNotFound": "Die Abrechnung ist noch nicht eingerichtet (kein Stripe-Preis). Versuchen Sie es später erneut.",
+    "notConfigured": "Die Abrechnung ist noch nicht eingerichtet. Versuchen Sie es später erneut.",
+    "unreachable": "Die Abrechnung ist nicht erreichbar. Versuchen Sie es erneut.",
+    "unavailable": "Die Abrechnung ist gerade nicht verfügbar. Versuchen Sie es erneut."
+  },
+  "withdraw": {
+    "button": "Vertrag hier widerrufen",
+    "offer": "Sie haben vor weniger als 14 Tagen abgeschlossen. Verbraucher können bis {deadline} ohne Angabe von Gründen widerrufen.",
+    "title": "Vertrag widerrufen",
+    "description": "Prüfen Sie die Angaben und bestätigen Sie. Eine Begründung ist nicht nötig.",
+    "nameLabel": "Ihr Name",
+    "contractLabel": "Vertrag",
+    "emailLabel": "E-Mail für die Bestätigung",
+    "emailHint": "Hierhin senden wir die Bestätigung Ihres Widerrufs.",
+    "effect": "Ihr bezahlter Tarif endet sofort und Ihr Konto wechselt zu Free. Wir erstatten Ihnen binnen 14 Tagen den bezahlten Betrag abzüglich des Anteils für die Tage, an denen der Tarif aktiv war, auf das verwendete Zahlungsmittel.",
+    "confirm": "Widerruf bestätigen",
+    "back": "Zurück zur Abrechnung",
+    "received": "Wir haben Ihren Widerruf am {at} erhalten. Die Bestätigung ging an {email}.",
+    "refund": "Erstattung: {amount}, binnen 14 Tagen auf das verwendete Zahlungsmittel. Ihr Konto wechselt zu Free.",
+    "noRefund": "Es wurde nichts bezahlt, daher gibt es nichts zu erstatten. Ihr Konto wechselt zu Free.",
+    "contract": {
+      "plan": "IAUTI Platform {plan}",
+      "month": "monatlich",
+      "year": "jährlich",
+      "since": "seit {date}"
+    },
+    "errors": {
+      "signIn": "Bitte melden Sie sich erneut an.",
+      "nameRequired": "Geben Sie Ihren Namen ein.",
+      "emailInvalid": "Geben Sie eine gültige E-Mail-Adresse für die Bestätigung ein.",
+      "noSubscription": "Es gibt kein Abo, das Sie widerrufen können.",
+      "periodOver": "Die 14 Tage für den Widerruf sind vorbei. Kündigen können Sie weiterhin unter „Abrechnung verwalten“.",
+      "notConfigured": "Die Abrechnung ist noch nicht eingerichtet. Versuchen Sie es später erneut.",
+      "failed": "Der Widerruf ist nicht durchgegangen. Versuchen Sie es erneut oder schreiben Sie an {email}."
+    }
+  }
+}

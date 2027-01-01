@@ -1,0 +1,85 @@
+{
+  "title": "Settings",
+  "description": "Project name, ids, your notifications and who has access.",
+  "project": {
+    "title": "Project",
+    "name": "Name",
+    "slug": "Slug (manifest app id)",
+    "slugHint": "Fixed: apps send it as app.id.",
+    "publicKey": "Public key",
+    "publicKeyHint": "Safe to ship in the app. It reads the manifest and sends check-ins and feedback, nothing else.",
+    "id": "Project id",
+    "created": "Created {date}"
+  },
+  "save": "Save",
+  "saving": "Saving…",
+  "saved": "Saved.",
+  "errors": {
+    "nameLength": "Name: 1–120 characters.",
+    "notSaved": "Not saved. Try again.",
+    "notMember": "Not saved: you may not be a member of this project.",
+    "signIn": "Sign in again."
+  },
+  "notifications": {
+    "title": "Email notifications",
+    "intro": "Mail to {email} about this app. Billing mail always goes to the account owner.",
+    "introNoEmail": "Mail to you about this app. Billing mail always goes to the account owner.",
+    "topics": {
+      "feedback": {
+        "label": "New feedback",
+        "hint": "A bug report, idea, question or praise arrives from the app."
+      },
+      "replies": {
+        "label": "Replies from users",
+        "hint": "Someone answers in a feedback thread."
+      },
+      "usage": {
+        "label": "Install limit warnings",
+        "hint": "Your apps reach 80% or 100% of the plan's monthly active installs. At most one mail per step a month."
+      }
+    }
+  },
+  "team": {
+    "title": "Members ({count, number})",
+    "member": "Member",
+    "role": "Role",
+    "since": "Since",
+    "you": "you",
+    "roles": {
+      "owner": "Owner",
+      "member": "Member"
+    },
+    "leave": "Leave",
+    "remove": "Remove",
+    "invited": "Invited",
+    "sent": "Sent",
+    "expires": "Expires",
+    "pending": "pending",
+    "withdraw": "Withdraw",
+    "inviteTitle": "Invite by email",
+    "inviteHint": "They get a link that works for 7 days, only for that address. Members see the app's reports, installs and rules, not billing.",
+    "gate": "Team members are part of {to} and up. On {plan} only the owner has access.",
+    "seePlans": "See plans",
+    "ownerOnly": "Only the account owner invites and removes members.",
+    "emailLabel": "Email to invite",
+    "emailPlaceholder": "teammate@company.com",
+    "invite": "Invite",
+    "inviting": "Inviting…",
+    "inviteSent": "Invite sent to <b>{email}</b>. The link works for 7 days.",
+    "inviteNotMailed": "The invite for <b>{email}</b> is ready, but the mail did not go out. Send them this link yourself (it works only for that address):",
+    "errors": {
+      "upgrade": "Team members are part of Pro and Studio. Upgrade to invite your team.",
+      "notOwner": "Only an owner of this app can do that.",
+      "notFound": "This invite does not exist.",
+      "alreadyMember": "That person is already a member of this app.",
+      "expired": "This invite has expired or was withdrawn. Ask the owner for a new one.",
+      "tooMany": "Too many open invites. Withdraw some first.",
+      "invalidEmail": "Enter a valid email address.",
+      "signIn": "Sign in again.",
+      "unreachable": "Could not reach the server. Try again.",
+      "unavailable": "Inviting is unavailable right now. Try again.",
+      "notWithdrawn": "Not withdrawn.",
+      "notRemoved": "Not removed."
+    }
+  }
+}

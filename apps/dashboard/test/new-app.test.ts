@@ -98,6 +98,12 @@ const rpc = vi.fn();
 const getUser = vi.fn();
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+// The action words its errors with getTranslations; outside a request, the English messages.
+vi.mock('next-intl/server', async () => {
+  const { createTranslator } = await import('next-intl');
+  const { default: messages } = await import('../messages/en');
+  return { getTranslations: async (namespace: string) => createTranslator({ locale: 'en', messages, namespace: namespace as 'NewApp' }) };
+});
 vi.mock('../src/lib/supabase/server', () => ({ supabaseServer: async () => ({ rpc, auth: { getUser } }) }));
 const actions = await import('../src/app/[locale]/(app)/new/actions');
 
@@ -132,7 +138,7 @@ describe('createApp action', () => {
   it('maps a unique violation to "taken" on the slug field', async () => {
     db({ create_app: { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "projects_slug_key"' } } });
     const r = await actions.createApp(suitcase());
-    expect(r).toEqual({ ok: false, error: 'The slug “suitcase” is taken.', errors: { slug: 'Taken: pick another.' } });
+    expect(r).toEqual({ ok: false, error: 'The slug “suitcase” is taken.', errors: { slug: 'taken' } });
   });
   it('a Free account that owns an app gets the plan message and no create_app call', async () => {
     db({ account_usage: { data: [{ apps: 1, active_installs: 0, extra_members: 0 }], error: null } });
@@ -155,7 +161,7 @@ describe('createApp action', () => {
     expect(await actions.createApp({ ...suitcase(), slug: '' })).toMatchObject({ ok: false, errors: { slug: expect.any(String) } });
     getUser.mockResolvedValue({ data: { user: null } });
     expect(await actions.createApp(suitcase())).toEqual({ ok: false, error: 'Sign in again.' });
-    expect(await actions.findApps('Spotify', 'us')).toEqual({ ok: false, error: 'Sign in again.' });
+    expect(await actions.findApps('Spotify', 'us')).toEqual({ ok: false, error: 'signIn' });
     expect(rpc).not.toHaveBeenCalled();
   });
   it('checkSlug: true, false, or unknown when the check fails', async () => {

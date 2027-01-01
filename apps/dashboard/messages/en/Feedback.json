@@ -1,0 +1,62 @@
+{
+  "title": "Feedback",
+  "description": "Bug reports, ideas and questions sent from your apps. Replies reach the user in the app.",
+  "statusLabel": "Status",
+  "status": {
+    "new": "New",
+    "open": "Open",
+    "replied": "Replied",
+    "closed": "Closed"
+  },
+  "kind": {
+    "bug": "bug",
+    "idea": "idea",
+    "question": "question",
+    "praise": "praise"
+  },
+  "table": {
+    "kind": "Kind",
+    "message": "Message",
+    "version": "Version",
+    "from": "From",
+    "received": "Received",
+    "anonymous": "anonymous",
+    "empty": "{status, select, new {No new reports.} open {No open reports.} replied {No replied reports.} other {No closed reports.}}"
+  },
+  "history": "Showing the last {days, number} days ({plan} plan).",
+  "historyMore": "Pro and Studio keep a year: <link>see plans</link>.",
+  "report": {
+    "title": "Report",
+    "back": "Feedback",
+    "olderTitle": "Older than your plan’s history",
+    "olderBody": "The {plan} plan shows the last {days, number} days of feedback. This report is older; it is kept, and Pro and Studio show a year.",
+    "seePlans": "See plans",
+    "noEmail": "No email given",
+    "id": "report {id}",
+    "thread": "Thread",
+    "team": "Team",
+    "user": "User",
+    "attachments": "Attachments ({count, number})",
+    "file": "file",
+    "unavailable": "not available",
+    "device": "Device",
+    "updateState": "Update state",
+    "noUpdateState": "No update decision sent.",
+    "context": "Context",
+    "noContext": "No extra context."
+  },
+  "reply": {
+    "label": "Reply",
+    "placeholder": "Reply to the user. They see it in the app’s feedback thread.",
+    "hint": "Sending marks the report as replied. ⌘↵ sends.",
+    "send": "Send reply",
+    "sending": "Sending…",
+    "empty": "Write a reply first.",
+    "tooLong": "Replies are limited to {max, number} characters."
+  },
+  "notFound": {
+    "title": "Report not found",
+    "body": "It was deleted, or the link is wrong.",
+    "back": "All feedback"
+  }
+}

@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation';
 import { getLocale } from 'next-intl/server';
 import { redirect as localRedirect } from '@/i18n/navigation';
+import { routing } from '@/i18n/routing';
 import { callBilling } from '@/lib/billing';
 import { callWithdraw } from '@/lib/withdrawal';
 import { supabaseEnv } from '@/lib/supabase/env';
@@ -19,11 +20,15 @@ async function go(route: 'checkout' | 'portal', form: FormData, extra: Record<st
   const { data } = await supabase.auth.getSession();
   if (!data.session) localRedirect({ locale: await getLocale(), href: `/login?next=${encodeURIComponent(back)}` });
   const { url: supabaseUrl, key } = supabaseEnv();
-  const result = await callBilling(route, { ...extra, returnPath: back }, { supabaseUrl, anonKey: key, accessToken: data.session.access_token });
+  const locale = await getLocale();
+  // Stripe sends the browser back to the page in the language it left from.
+  const returnPath = `${locale === routing.defaultLocale ? '' : `/${locale}`}${back}`;
+  const result = await callBilling(route, { ...extra, returnPath }, { supabaseUrl, anonKey: key, accessToken: data.session.access_token });
   if (result.ok && route === 'checkout') funnel('checkout_started', { plan: String(extra.plan ?? ''), interval: String(extra.interval ?? '') });
   // Checkout is Stripe's page: a plain redirect, no language prefix.
   if (result.ok) redirect(result.url);
-  localRedirect({ locale: await getLocale(), href: `${back}?error=${encodeURIComponent(result.error)}` });
+  // A code, worded by the billing page (Billing.errors.<code>).
+  localRedirect({ locale, href: `${back}?error=${result.error}` });
 }
 
 export async function upgrade(form: FormData) {
@@ -52,5 +57,5 @@ export async function withdraw(form: FormData) {
     { supabaseUrl, anonKey: key, accessToken: data.session.access_token },
   );
   if (result.ok) funnel('withdrawal_confirmed');
-  localRedirect({ locale: await getLocale(), href: result.ok ? `${back}?withdrawn=1` : `${back}/withdraw?error=${encodeURIComponent(result.error)}` });
+  localRedirect({ locale: await getLocale(), href: result.ok ? `${back}?withdrawn=1` : `${back}/withdraw?error=${result.error}` });
 }

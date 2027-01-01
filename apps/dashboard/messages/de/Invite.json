@@ -1,0 +1,28 @@
+{
+  "title": "Einladung",
+  "missingTitle": "Diese Einladung existiert nicht",
+  "missingBody": "Prüfen Sie, ob Sie den ganzen Link aus der E-Mail geöffnet haben, oder bitten Sie den Eigentümer, Sie erneut einzuladen.",
+  "usedTitle": "Bereits verwendet",
+  "usedBody": "Diese Einladung zu {app} wurde angenommen.",
+  "open": "{app} öffnen",
+  "revokedTitle": "Diese Einladung wurde zurückgezogen",
+  "expiredTitle": "Diese Einladung ist abgelaufen",
+  "askNew": "Bitten Sie den Eigentümer von {app} um eine neue.",
+  "join": "{app} beitreten",
+  "wrongAddress": "Diese Einladung gilt für <b>{invited}</b>, Sie sind aber als <b>{current}</b> angemeldet. Melden Sie sich mit der eingeladenen Adresse an, um sie anzunehmen.",
+  "anotherAddress": "eine andere Adresse",
+  "signInOther": "Mit anderer Adresse anmelden",
+  "body": "Sie wurden eingeladen, Feedback, Installationen und Update-Regeln dieser App auf IAUTI Platform zu sehen.",
+  "accept": "Annehmen und {app} öffnen",
+  "validUntil": "Der Link gilt bis {date}.",
+  "errors": {
+    "PT402": "Teammitglieder gibt es in Pro und Studio. Bitten Sie den Eigentümer um ein Upgrade.",
+    "PT403": "Das kann nur ein Eigentümer dieser App.",
+    "PT404": "Diese Einladung existiert nicht.",
+    "PT409": "Sie sind bereits Mitglied dieser App.",
+    "PT410": "Diese Einladung ist abgelaufen oder wurde zurückgezogen. Bitten Sie den Eigentümer um eine neue.",
+    "PT429": "Zu viele offene Einladungen. Bitten Sie den Eigentümer, einige zurückzuziehen.",
+    "22023": "Diese Einladung ist ungültig.",
+    "unknown": "Beitritt fehlgeschlagen. Versuchen Sie es erneut."
+  }
+}

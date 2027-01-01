@@ -1,0 +1,17 @@
+{
+  "nav": "Rechtliches",
+  "links": {
+    "terms": "AGB",
+    "privacy": "Datenschutz",
+    "imprint": "Impressum",
+    "dpa": "AVV"
+  },
+  "titles": {
+    "terms": "AGB",
+    "privacy": "Datenschutz",
+    "imprint": "Impressum",
+    "dpa": "Auftragsverarbeitungsvertrag"
+  },
+  "updated": "Zuletzt aktualisiert am {date, date, long}.",
+  "translationNote": "Diese deutsche Fassung ist eine Übersetzung zur Information. Bei Abweichungen gilt die <link>englische Fassung</link>."
+}

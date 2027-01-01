@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import { table } from './styles';
 
 /** A table that scrolls sideways inside its box on narrow screens, never the page. */
@@ -13,10 +14,14 @@ export function Table({ head, children, empty, minWidth }: { head: React.ReactNo
         </thead>
         <tbody className={table.body}>
           {hasRows ? children : (
-            <tr><td colSpan={head.length} className="py-10! text-center text-muted">{empty ?? 'Nothing yet.'}</td></tr>
+            <tr><td colSpan={head.length} className="py-10! text-center text-muted">{empty ?? <NothingYet />}</td></tr>
           )}
         </tbody>
       </table>
     </div>
   );
+}
+
+function NothingYet() {
+  return <>{useTranslations('Common')('nothingYet')}</>;
 }

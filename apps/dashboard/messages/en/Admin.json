@@ -1,0 +1,45 @@
+{
+  "metaTitle": "Admin",
+  "title": "All projects",
+  "description": "Everything on this IAUTI Platform instance. Only platform admins see this page.",
+  "addApp": "Add an app",
+  "signOut": "Sign out",
+  "stats": {
+    "projects": "Projects",
+    "users": "{count, plural, one {# dashboard user} other {# dashboard users}}",
+    "active7": "Active installs (7d)",
+    "today": "{count} today",
+    "active30": "Active installs (30d)",
+    "ever": "{count} ever",
+    "toldToUpdate": "Told to update (30d)",
+    "ofActive": "{share} of active",
+    "newFeedback": "New feedback",
+    "thisWeek": "{count} this week"
+  },
+  "projects": {
+    "title": "Projects",
+    "project": "Project",
+    "active": "Active 1d / 7d / 30d",
+    "mustUpdate": "Must update",
+    "shouldUpdate": "Should update",
+    "reachable": "Reachable",
+    "reachableTitle": "Installs with a user id / with a push token",
+    "lastCheckIn": "Last check-in",
+    "feedback": "Feedback new / total",
+    "rules": "Rules",
+    "members": "Members",
+    "empty": "No projects yet."
+  },
+  "users": {
+    "title": "Dashboard users",
+    "email": "Email",
+    "role": "Role",
+    "projects": "Projects",
+    "signedUp": "Signed up",
+    "lastSignIn": "Last sign-in",
+    "empty": "Nobody has signed in yet.",
+    "you": "(you)",
+    "admin": "admin",
+    "user": "user"
+  }
+}

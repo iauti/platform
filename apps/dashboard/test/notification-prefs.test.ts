@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { preferenceOptions, preferencesFromForm, preferencesOf, savePreferencesRow } from '../src/lib/notification-prefs';
+import { preferencesFromForm, preferencesOf, savePreferencesRow, shownTopics } from '../src/lib/notification-prefs';
 
 describe('notification preferences', () => {
   it('a missing checkbox is off, a ticked one on', () => {
@@ -19,10 +19,9 @@ describe('notification preferences', () => {
   it('no saved row means everything on', () => {
     expect(preferencesOf(null)).toEqual({ feedback: true, replies: true, usage: true });
   });
-  it('lists the toggles with labels; install-limit warnings for the owner only', () => {
-    expect(preferenceOptions().map((o) => o.id)).toEqual(['feedback', 'replies']);
-    expect(preferenceOptions(true).map((o) => o.id)).toEqual(['feedback', 'replies', 'usage']);
-    expect(preferenceOptions()[0]!.label).toBe('New feedback');
+  it('lists the toggles; install-limit warnings for the owner only', () => {
+    expect(shownTopics(false)).toEqual(['feedback', 'replies']);
+    expect(shownTopics(true)).toEqual(['feedback', 'replies', 'usage']);
   });
 
   describe('saving', () => {

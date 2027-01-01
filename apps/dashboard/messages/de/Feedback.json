@@ -1,0 +1,62 @@
+{
+  "title": "Feedback",
+  "description": "Fehlermeldungen, Ideen und Fragen aus Ihren Apps. Antworten erreichen die Nutzer in der App.",
+  "statusLabel": "Status",
+  "status": {
+    "new": "Neu",
+    "open": "Offen",
+    "replied": "Beantwortet",
+    "closed": "Geschlossen"
+  },
+  "kind": {
+    "bug": "Fehler",
+    "idea": "Idee",
+    "question": "Frage",
+    "praise": "Lob"
+  },
+  "table": {
+    "kind": "Art",
+    "message": "Nachricht",
+    "version": "Version",
+    "from": "Von",
+    "received": "Eingegangen",
+    "anonymous": "anonym",
+    "empty": "{status, select, new {Keine neuen Meldungen.} open {Keine offenen Meldungen.} replied {Keine beantworteten Meldungen.} other {Keine geschlossenen Meldungen.}}"
+  },
+  "history": "Sie sehen die letzten {days, number} Tage (Tarif {plan}).",
+  "historyMore": "Pro und Studio speichern ein Jahr: <link>Tarife ansehen</link>.",
+  "report": {
+    "title": "Meldung",
+    "back": "Feedback",
+    "olderTitle": "Älter als der Verlauf Ihres Tarifs",
+    "olderBody": "Der Tarif {plan} zeigt das Feedback der letzten {days, number} Tage. Diese Meldung ist älter; sie bleibt gespeichert, und Pro und Studio zeigen ein Jahr.",
+    "seePlans": "Tarife ansehen",
+    "noEmail": "Keine E-Mail-Adresse angegeben",
+    "id": "Meldung {id}",
+    "thread": "Verlauf",
+    "team": "Team",
+    "user": "Nutzer",
+    "attachments": "Anhänge ({count, number})",
+    "file": "Datei",
+    "unavailable": "nicht verfügbar",
+    "device": "Gerät",
+    "updateState": "Update-Status",
+    "noUpdateState": "Keine Update-Entscheidung übermittelt.",
+    "context": "Kontext",
+    "noContext": "Kein weiterer Kontext."
+  },
+  "reply": {
+    "label": "Antwort",
+    "placeholder": "Antworten Sie dem Nutzer. Die Antwort erscheint im Feedback-Verlauf der App.",
+    "hint": "Beim Senden wird die Meldung als beantwortet markiert. ⌘↵ sendet.",
+    "send": "Antwort senden",
+    "sending": "Wird gesendet…",
+    "empty": "Schreiben Sie zuerst eine Antwort.",
+    "tooLong": "Antworten sind auf {max, number} Zeichen begrenzt."
+  },
+  "notFound": {
+    "title": "Meldung nicht gefunden",
+    "body": "Sie wurde gelöscht, oder der Link ist falsch.",
+    "back": "Zum Feedback"
+  }
+}

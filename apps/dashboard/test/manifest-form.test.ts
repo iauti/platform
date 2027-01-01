@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { describeWhen, localesIn, missingIn, problems, readTrigger, setKey, setText, setTrigger, storeIdFrom, storeUrlFor } from '../src/lib/manifest-form';
+import { createTranslator } from 'next-intl';
+import en from '../messages/en';
+import de from '../messages/de';
+import { describeWhen, localesIn, missingIn, problems, readTrigger, setKey, setText, setTrigger, storeIdFrom, storeUrlFor, type WhenWords } from '../src/lib/manifest-form';
+
+const when = createTranslator({ locale: 'en', messages: en, namespace: 'Rules.when' });
+const words: WhenWords = (k, v) => when(k, v as never);
+const whenDe = createTranslator({ locale: 'de', messages: de as typeof en, namespace: 'Rules.when' });
+const wordsDe: WhenWords = (k, v) => whenDe(k, v as never);
+const problem = createTranslator({ locale: 'en', messages: en, namespace: 'Rules.problems' });
+const say = (p: ReturnType<typeof problems>['errors'][number]) => problem(p.key, p.values as never);
 
 const manifest = {
   schemaVersion: 1,
@@ -38,10 +48,15 @@ describe('store links', () => {
 
 describe('describeWhen', () => {
   it('reads like a sentence', () => {
-    expect(describeWhen({ platform: ['ios', 'android'], version: { lt: '0.2.0' }, rollout: 50, region: ['AT'] }))
+    expect(describeWhen({ platform: ['ios', 'android'], version: { lt: '0.2.0' }, rollout: 50, region: ['AT'] }, words))
       .toBe('iOS or Android · version < 0.2.0 · in AT · 50 % of installs');
-    expect(describeWhen({ facts: [{ fact: 'plan', eq: 'pro' }, { fact: 'beta', exists: true }] })).toBe('plan = "pro" · beta is set');
-    expect(describeWhen(undefined)).toBe('');
+    expect(describeWhen({ facts: [{ fact: 'plan', eq: 'pro' }, { fact: 'beta', exists: true }] }, words)).toBe('plan = "pro" · beta is set');
+    expect(describeWhen(undefined, words)).toBe('');
+  });
+  it('reads like a sentence in German', () => {
+    expect(describeWhen({ platform: ['ios', 'android'], version: { lt: '0.2.0' }, rollout: 12.5, installAllowlist: ['a'] }, wordsDe))
+      .toBe('iOS oder Android · Version < 0.2.0 · 12,5 % der Installationen · 1 gelistete Installation');
+    expect(describeWhen({ facts: [{ fact: 'beta', exists: false }] }, wordsDe)).toBe('beta ist nicht gesetzt');
   });
 });
 
@@ -53,14 +68,14 @@ describe('problems', () => {
       rules: [{ id: 'a', outcome: 'required' }, { id: 'a', outcome: 'block', when: { version: { eq: '1.0' } } }, { outcome: 'none', when: { rollout: 1 } }],
       notices: [{ id: 'n', text: {} }],
     });
-    expect(p.errors).toEqual([
+    expect(p.errors.map(say)).toEqual([
       'iOS latest: "latest" is not a version like 1.4.2',
       'iOS store link must start with https://',
       'Rule id "a" is used twice',
       'Rule 3 needs an id',
       'Notice 1 has no text',
     ]);
-    expect(p.warnings).toEqual(['Rule "a" has no condition, so it applies to every user']);
+    expect(p.warnings.map(say)).toEqual(['Rule "a" has no condition, so it applies to every user']);
     expect(problems(manifest)).toEqual({ errors: [], warnings: [] });
   });
   it('setKey removes empty values', () => {
@@ -72,7 +87,7 @@ describe('problems', () => {
 
 describe('describeWhen while a rule is half filled in', () => {
   it('leaves out conditions without a value yet', () => {
-    expect(describeWhen({ version: { lt: '' }, rollout: 10, facts: [{ fact: '', eq: '' }] })).toBe('10 % of installs');
+    expect(describeWhen({ version: { lt: '' }, rollout: 10, facts: [{ fact: '', eq: '' }] }, words)).toBe('10 % of installs');
   });
 });
 

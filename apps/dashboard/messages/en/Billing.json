@@ -1,0 +1,111 @@
+{
+  "title": "Billing",
+  "description": "Your plan, what it includes and what your apps use. Plans cover every app the account owns.",
+  "checkout": {
+    "success": "Thank you! Your plan turns on as soon as Stripe confirms the payment, usually within seconds. Reload if it still says Free.",
+    "cancelled": "Checkout was cancelled; nothing was charged."
+  },
+  "plan": {
+    "title": "Plan",
+    "fixPayment": "Fix the payment",
+    "upgradeTo": "Upgrade to {plan}",
+    "changeTo": "Change to {plan}",
+    "perMonth": "{price} / month",
+    "perYear": "{price} / year",
+    "manage": "Manage billing",
+    "ownerOnly": "Only the account owner can change the plan. This app belongs to their account.",
+    "foot": "Prices in EUR are shown in Stripe Checkout; a change between paid plans is prorated by Stripe. Invoices, receipts, card and cancellation are in Manage billing."
+  },
+  "status": {
+    "free": "Free plan.",
+    "pastDue": "{plan}: the last payment failed. Stripe retries; update the card to keep {plan}.",
+    "unpaid": "Free for now: the {paid} subscription is unpaid. Pay the open invoice in Manage billing to turn {paid} back on.",
+    "incomplete": "Free for now: the first {paid} payment is not complete. Finish it in Manage billing.",
+    "paused": "Free for now: the {paid} subscription is paused. Resume it in Manage billing.",
+    "cancelling": "{plan} until {end}, then Free.",
+    "trial": "{plan} trial until {end}.",
+    "renews": "{plan}, renews {end}.",
+    "paid": "{plan}."
+  },
+  "taglines": {
+    "free": "One app, to try everything.",
+    "indie": "A few apps of your own.",
+    "pro": "All your apps, with your team.",
+    "studio": "Apps with a large audience, or many clients."
+  },
+  "usage": {
+    "title": "Usage",
+    "used": "Used",
+    "included": "Included",
+    "rows": {
+      "apps": "Apps",
+      "installs": "Monthly active installs",
+      "screenshots": "Screenshots with feedback",
+      "history": "History",
+      "team": "Team members",
+      "push": "Push reminders"
+    },
+    "unlimited": "Unlimited",
+    "isIncluded": "Included",
+    "notIncluded": "Not included",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "besidesOwner": "{count} besides the owner",
+    "ownerOnly": "Owner only",
+    "cloudDelivery": "IAUTI Cloud delivery",
+    "ownProvider": "Your own provider",
+    "over": "over",
+    "near": "near limit",
+    "foot": "Monthly active installs are installs that checked in during the last 30 days, across all apps of the account. Over the limit update checks and feedback keep working. After 7 days over it, or above 120% of it, screenshots with feedback and IAUTI Cloud push pause until you are back under the limit or on a larger plan. More than 100,000? Write to us for a quote."
+  },
+  "compare": {
+    "title": "Plans",
+    "yes": "Yes",
+    "no": "–",
+    "installs": "~{count}",
+    "year": "1 year",
+    "cloudPush": "Sent for you, automatic, with stats",
+    "ownPush": "Through your webhook or OneSignal"
+  },
+  "errors": {
+    "signIn": "Sign in again.",
+    "alreadyOnPlan": "You are on this plan already.",
+    "unknownPlan": "That plan cannot be bought.",
+    "noSubscription": "There is no subscription to manage yet.",
+    "needsAttention": "Your subscription has an open payment. Contact {email} to sort it out.",
+    "priceNotFound": "Billing is not set up yet (no Stripe price). Try again later.",
+    "notConfigured": "Billing is not set up yet. Try again later.",
+    "unreachable": "Could not reach billing. Try again.",
+    "unavailable": "Billing is unavailable right now. Try again."
+  },
+  "withdraw": {
+    "button": "Withdraw from contract here",
+    "offer": "You subscribed less than 14 days ago. Consumers can withdraw until {deadline}, without giving a reason.",
+    "title": "Withdraw from contract",
+    "description": "Check the details and confirm. No reason needed.",
+    "nameLabel": "Your name",
+    "contractLabel": "Contract",
+    "emailLabel": "Email for the confirmation",
+    "emailHint": "We send the confirmation of your withdrawal here.",
+    "effect": "Your paid plan ends now and your account moves to Free. We refund what you paid, minus the share for the days the plan was on, to the payment method you used, within 14 days.",
+    "confirm": "Confirm withdrawal",
+    "back": "Back to billing",
+    "received": "We received your withdrawal on {at}. The confirmation went to {email}.",
+    "refund": "Refund: {amount}, to the payment method you used, within 14 days. Your account moves to Free.",
+    "noRefund": "Nothing was paid, so there is nothing to refund. Your account moves to Free.",
+    "contract": {
+      "plan": "IAUTI Platform {plan}",
+      "month": "monthly",
+      "year": "yearly",
+      "since": "since {date}"
+    },
+    "errors": {
+      "signIn": "Sign in again.",
+      "nameRequired": "Enter your name.",
+      "emailInvalid": "Enter a valid email for the confirmation.",
+      "noSubscription": "There is no subscription to withdraw from.",
+      "periodOver": "The 14 days to withdraw are over. You can still cancel in Manage billing.",
+      "notConfigured": "Billing is not set up yet. Try again later.",
+      "failed": "The withdrawal did not go through. Try again, or write to {email}."
+    }
+  }
+}

@@ -4,3 +4,4 @@
 next-env.d.ts
 *.tsbuildinfo
 .vercel
+messages/en/*.d.json.ts

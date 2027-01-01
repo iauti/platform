@@ -4,7 +4,7 @@ import { withIntl } from './support/intl';
 import type { StoreApp } from '../src/lib/stores';
 
 /** Server rendering separates adjacent text with <!-- -->; drop it so assertions read naturally. */
-const renderToString = (node: React.ReactNode) => render(withIntl(node)).replaceAll('<!-- -->', '');
+const renderToString = (node: React.ReactNode, locale: 'en' | 'de' = 'en') => render(withIntl(node, locale)).replaceAll('<!-- -->', '');
 
 vi.mock('../src/app/[locale]/(app)/new/actions', () => ({ findApps: vi.fn(), findOnPlay: vi.fn(), checkSlug: vi.fn(), createApp: vi.fn() }));
 
@@ -33,7 +33,7 @@ describe('add-an-app wizard', () => {
 
   it('lists matches as buttons with icon, developer, platform and version', () => {
     const html = renderToString(
-      <FindStep query="spotify" country="us" result={{ ok: true, apps: [iosApp, playApp], notes: ['Google Play has no search API.'] }} onQuery={noop} onCountry={noop} onResult={noop} onPick={noop} onSkip={noop} />,
+      <FindStep query="spotify" country="us" result={{ ok: true, apps: [iosApp, playApp], notes: [{ kind: 'playNoSearch' }, { kind: 'failed', store: 'App Store', reason: 'timeout' }] }} onQuery={noop} onCountry={noop} onResult={noop} onPick={noop} onSkip={noop} />,
     );
     expect(html.match(/<li><button type="button"/g)).toHaveLength(2);
     expect(html).toMatch(/referrerpolicy="no-referrer"/i);
@@ -41,12 +41,13 @@ describe('add-an-app wizard', () => {
     expect(html).toContain('App Store');
     expect(html).toContain('Google Play');
     expect(html).toContain('9.2.10');
-    expect(html).toContain('Google Play has no search API.');
+    expect(html).toContain('Google Play has no search API');
+    expect(html).toContain('App Store: timed out.');
   });
 
   it('says nothing was found and shows search errors', () => {
     expect(renderToString(<FindStep query="zzz" country="us" result={{ ok: true, apps: [], notes: [] }} onQuery={noop} onCountry={noop} onResult={noop} onPick={noop} onSkip={noop} />)).toContain('enter it by hand');
-    expect(renderToString(<FindStep query="" country="us" result={{ ok: false, error: 'Boom' }} onQuery={noop} onCountry={noop} onResult={noop} onPick={noop} onSkip={noop} />)).toContain('Boom');
+    expect(renderToString(<FindStep query="" country="us" result={{ ok: false, error: 'tooLong' }} onQuery={noop} onCountry={noop} onResult={noop} onPick={noop} onSkip={noop} />)).toContain('That is too long for a search.');
   });
 
   it('a pick fills both platforms when the twin is known', () => {
@@ -115,5 +116,29 @@ describe('add-an-app wizard', () => {
     expect(html).toContain(key);
     expect(html).toContain('Connect your app');
     expect(html).not.toContain('The Free plan includes 1 app');
+  });
+
+  it('speaks German under /de: steps, fields, errors and the store notes', () => {
+    const find = renderToString(<AddAppWizard apiHost="https://h" first />, 'de');
+    expect(find).toContain('Ihre erste App hinzufügen');
+    expect(find).toContain('Stores durchsuchen');
+    expect(find).toMatch(/<input[^>]*aria-label="App-Name, Store-Link oder Bundle-ID"/);
+    expect(find).toContain('>Österreich</option>');
+    expect(find).not.toContain('Search stores');
+
+    const confirm = renderToString(
+      <AddAppWizard apiHost="https://h" first={false} initialStep="confirm" initialValue={{ ...inputFrom(iosApp), slug: '-x' }} />,
+      'de',
+    );
+    expect(confirm).toContain('Angaben prüfen');
+    expect(confirm).toContain('Bundle-ID');
+    expect(confirm).toContain('Kleinbuchstaben, Ziffern und Bindestriche');
+
+    const notes = renderToString(
+      <FindStep query="x" country="de" result={{ ok: true, apps: [], notes: [{ kind: 'failed', store: 'Google Play', reason: 503 }] }} onQuery={noop} onCountry={noop} onResult={noop} onPick={noop} onSkip={noop} />,
+      'de',
+    );
+    expect(notes).toContain('Nichts gefunden für „x“');
+    expect(notes).toContain('Google Play: antwortete mit 503.');
   });
 });

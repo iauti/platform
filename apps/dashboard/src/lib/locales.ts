@@ -1,6 +1,6 @@
 import type { PickerOption } from '@/components/picker';
 
-/** Languages and countries for the pickers, named in English with the platform's Intl data. */
+/** Languages and countries for the pickers, named in the dashboard's language (English by default) with the platform's Intl data. */
 
 /** Languages apps commonly ship, as BCP 47 tags. Any other valid tag can still be typed. */
 export const LANGUAGES = [
@@ -22,20 +22,25 @@ export const COUNTRIES = (
   'UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'
 ).split(' ');
 
-const languageNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
-const regionNames = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+const displayNames = new Map<string, Intl.DisplayNames>();
+const names = (locale: string, type: 'language' | 'region') => {
+  const key = `${locale}:${type}`;
+  let n = displayNames.get(key);
+  if (!n) displayNames.set(key, (n = new Intl.DisplayNames([locale], { type, fallback: 'none' })));
+  return n;
+};
 
-export function languageName(tag: string): string {
+export function languageName(tag: string, locale = 'en'): string {
   try {
-    return languageNames.of(tag) ?? tag;
+    return names(locale, 'language').of(tag) ?? tag;
   } catch {
     return tag;
   }
 }
 
-export function countryName(code: string): string {
+export function countryName(code: string, locale = 'en'): string {
   try {
-    return regionNames.of(code.toUpperCase()) ?? code;
+    return names(locale, 'region').of(code.toUpperCase()) ?? code;
   } catch {
     return code;
   }
@@ -51,25 +56,29 @@ export const languageFlag = (tag: string) => {
   return region ? flag(region) : '';
 };
 
+/** Install sources (spec §3). Product names stay as they are; the others are `Rules.sources` messages. */
 export const INSTALL_SOURCES = [
   { value: 'appstore', label: 'App Store' },
   { value: 'testflight', label: 'TestFlight' },
   { value: 'play', label: 'Google Play' },
-  { value: 'sideload', label: 'Sideloaded' },
-  { value: 'dev', label: 'Development build' },
-  { value: 'unknown', label: 'Unknown' },
+  { value: 'sideload', label: null },
+  { value: 'dev', label: null },
+  { value: 'unknown', label: null },
 ] as const;
+export type WordedSource = Extract<(typeof INSTALL_SOURCES)[number], { label: null }>['value'];
 
 // ── picker options ────────────────────────────────────────────────────────────────────────
 
-export const languageOption = (tag: string): PickerOption => ({ value: tag, label: languageName(tag), hint: tag, icon: languageFlag(tag) });
-export const languageOptions = (extra: readonly string[] = []): PickerOption[] =>
-  [...new Set([...extra, ...LANGUAGES])].map(languageOption).sort((a, b) => a.label.localeCompare(b.label));
+export const languageOption = (tag: string, locale = 'en'): PickerOption => ({ value: tag, label: languageName(tag, locale), hint: tag, icon: languageFlag(tag) });
+export const languageOptions = (extra: readonly string[] = [], locale = 'en'): PickerOption[] =>
+  [...new Set([...extra, ...LANGUAGES])].map((t) => languageOption(t, locale)).sort((a, b) => a.label.localeCompare(b.label, locale));
 
-export const countryOptions = (): PickerOption[] =>
-  COUNTRIES.map((c) => ({ value: c, label: countryName(c), hint: c, icon: flag(c) })).sort((a, b) => a.label.localeCompare(b.label));
+export const countryOptions = (locale = 'en'): PickerOption[] =>
+  COUNTRIES.map((c) => ({ value: c, label: countryName(c, locale), hint: c, icon: flag(c) })).sort((a, b) => a.label.localeCompare(b.label, locale));
 
-export const sourceOptions = (): PickerOption[] => INSTALL_SOURCES.map((s) => ({ value: s.value, label: s.label }));
+/** `word` names the sources that are not product names (sideloaded, development build, unknown). */
+export const sourceOptions = (word: (source: WordedSource) => string): PickerOption[] =>
+  INSTALL_SOURCES.map((s) => ({ value: s.value, label: s.label ?? word(s.value) }));
 
 /** A typed BCP 47 tag, canonicalized (DE-at → de-AT), or null. */
 export function canonicalLocale(s: string): string | null {

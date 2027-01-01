@@ -1,21 +1,21 @@
-import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/ui';
 import { imagesIn } from '@/lib/images';
 import { projectBySlug } from '@/lib/projects';
 import { MediaLibrary } from './media-library';
 
-export const metadata: Metadata = { title: 'Media' };
+export async function generateMetadata() {
+  const t = await getTranslations('Media');
+  return { title: t('title') };
+}
 
 export default async function Media({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { supabase, project } = await projectBySlug(slug);
+  const [{ supabase, project }, t] = await Promise.all([projectBySlug(slug), getTranslations('Media')]);
   const { data: live } = await supabase.from('manifests').select('manifest').eq('project_id', project.id).maybeSingle();
   return (
     <>
-      <PageHeader
-        title="Media"
-        description="Images for your update screens. Upload them here or in Update rules, then pick one for a platform or a rule."
-      />
+      <PageHeader title={t('title')} description={t('description')} />
       <MediaLibrary project={project.id} slug={slug} inUse={[...imagesIn(live?.manifest)]} />
     </>
   );

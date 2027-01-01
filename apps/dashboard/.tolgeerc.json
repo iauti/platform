@@ -1,0 +1,15 @@
+{
+  "$schema": "https://docs.tolgee.io/cli-schema.json",
+  "format": "JSON_ICU",
+  "patterns": ["./src/**/*.ts?(x)"],
+  "push": {
+    "filesTemplate": "./messages/{languageTag}/{namespace}.json",
+    "languages": ["en", "de"]
+  },
+  "pull": {
+    "path": "./messages",
+    "fileStructureTemplate": "/{languageTag}/{namespace}.{extension}",
+    "supportArrays": true,
+    "emptyDir": false
+  }
+}

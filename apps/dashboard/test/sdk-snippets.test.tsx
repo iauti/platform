@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { createTranslator } from 'next-intl';
 import { renderToString as render } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import en from '../messages/en.json';
-import de from '../messages/de.json';
+import en from '../messages/en';
+import de from '../messages/de';
 import sdk from '../../../sdks/js-core/package.json';
 import { SdkSnippets } from '../src/components/sdk-snippets';
+import { withIntl } from './support/intl';
 import { HERO_SNIPPETS } from '../src/lib/landing';
 import { DEFAULT_API_HOST, initialSdk, SDK_VERSION, setupSnippets } from '../src/lib/snippets';
 
@@ -80,11 +81,18 @@ describe('landing hero snippets', () => {
 
 describe('setup tabs', () => {
   it('show install and code with copy buttons, opening the chosen SDK', () => {
-    const html = renderToString(<SdkSnippets snippets={setup} initial="kotlin" />);
+    const html = renderToString(withIntl(<SdkSnippets snippets={setup} initial="kotlin" />));
     expect(html).toMatch(/id="[^"]*-tab-kotlin" aria-selected="true"/);
     expect(html).toMatch(/id="[^"]*-panel-react-native"[^>]*hidden/);
     expect(html.match(/Copy snippet/g)).toHaveLength(3);
     expect(html).toContain('npm install @iauti/platform');
     expect(html).toContain('PlatformCloud(key = &quot;' + key);
+  });
+
+  it('label install and copy in German', () => {
+    const html = renderToString(withIntl(<SdkSnippets snippets={setup} />, 'de'));
+    expect(html.match(/Code kopieren/g)).toHaveLength(3);
+    expect(html).toContain('>Installieren<');
+    expect(html).not.toContain('Copy');
   });
 });

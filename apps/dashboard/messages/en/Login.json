@@ -1,0 +1,27 @@
+{
+  "title": "Sign in",
+  "headline": "Updates, notices and feedback for <accent>every app you ship.</accent>",
+  "subline": "One manifest decides what each version sees. One inbox collects what users tell you.",
+  "byline": "by IAUTI Labs · iautilabs.com",
+  "intro": "We email you a code. No password.",
+  "introInvite": "Sign in with the address the invite was sent to. We email you a code, then you can accept.",
+  "terms": "By signing in you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>.",
+  "email": "Email",
+  "emailPlaceholder": "you@company.com",
+  "sendCode": "Email me a sign-in code",
+  "sending": "Sending…",
+  "sent": "We sent a code to <b>{email}</b>. Type it here, or open the link in the mail on any device.",
+  "code": "Sign-in code",
+  "signIn": "Sign in",
+  "signingIn": "Signing in…",
+  "otherEmail": "Use another email",
+  "newCode": "Send a new code",
+  "wrongCode": "That code is wrong or has expired. Check the latest mail or send a new code.",
+  "linkExpired": "That code or link has expired or was already used. Ask for a new one.",
+  "linkMissing": "The link is missing its code.",
+  "confirm": {
+    "body": "Continue to sign in to IAUTI Platform in this browser.",
+    "continue": "Continue",
+    "incomplete": "This link is incomplete. <link>Ask for a new code</link>."
+  }
+}

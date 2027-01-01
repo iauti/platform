@@ -1,5 +1,6 @@
 'use client';
 import { useId, useMemo, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Chip, fieldShell } from './ui';
 
 export interface PickerOption {
@@ -39,10 +40,11 @@ interface MenuProps {
   onPick: (v: string) => void;
   onHover: (i: number) => void;
   custom?: string | null;
-  empty: string;
+  empty?: string;
 }
 
 function Menu({ id, list, active, onPick, onHover, custom, empty }: MenuProps) {
+  const t = useTranslations('Common');
   return (
     <ul id={id} role="listbox" className="absolute top-full right-0 left-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-field border border-line bg-surface p-1 shadow-menu">
       {list.map((o, i) => (
@@ -67,10 +69,10 @@ function Menu({ id, list, active, onPick, onHover, custom, empty }: MenuProps) {
           onMouseEnter={() => onHover(list.length)}
           className={`cursor-pointer rounded-control px-3 py-2 text-control ${active === list.length ? 'bg-accent-soft text-accent-text' : 'text-body-2'}`}
         >
-          Use <span className="font-mono">{custom}</span>
+          {t.rich('useValue', { value: custom, code: (c) => <span className="font-mono">{c}</span> })}
         </li>
       ) : null}
-      {!list.length && !custom ? <li className="px-3 py-2 text-control text-muted">{empty}</li> : null}
+      {!list.length && !custom ? <li className="px-3 py-2 text-control text-muted">{empty ?? t('noMatch')}</li> : null}
     </ul>
   );
 }
@@ -135,7 +137,7 @@ export function Picker({ value, onChange, ...props }: BaseProps & { value: strin
         {current?.hint && !c.open ? <span className="pr-2 font-mono text-meta text-muted">{current.hint}</span> : null}
         <span aria-hidden className="pointer-events-none pr-3.5 text-label text-muted">▾</span>
       </div>
-      {c.open ? <Menu id={id} list={c.list} active={c.active} onPick={c.pick} onHover={c.setActive} custom={c.custom} empty={props.empty ?? 'No match'} /> : null}
+      {c.open ? <Menu id={id} list={c.list} active={c.active} onPick={c.pick} onHover={c.setActive} custom={c.custom} empty={props.empty} /> : null}
     </div>
   );
 }
@@ -143,6 +145,7 @@ export function Picker({ value, onChange, ...props }: BaseProps & { value: strin
 /** Choose several values; chosen ones show as removable chips. Backspace in the empty box removes the last. */
 export function MultiPicker({ value, onChange, ...props }: BaseProps & { value: readonly string[]; onChange: (v: string[]) => void }) {
   const id = useId();
+  const t = useTranslations('Common');
   const c = useCombobox({ ...props, exclude: value, onPick: (v) => onChange([...value, v]) });
   const byValue = new Map(props.options.map((o) => [o.value, o]));
   return (
@@ -151,7 +154,7 @@ export function MultiPicker({ value, onChange, ...props }: BaseProps & { value: 
         {value.map((v) => {
           const o = byValue.get(v);
           return (
-            <Chip key={v} onRemove={() => onChange(value.filter((x) => x !== v))} removeLabel={`Remove ${o?.label ?? v}`}>
+            <Chip key={v} onRemove={() => onChange(value.filter((x) => x !== v))} removeLabel={t('remove', { label: o?.label ?? v })}>
               {o?.icon ? <span>{o.icon}</span> : null}
               {o?.label ?? v}
             </Chip>
@@ -173,7 +176,7 @@ export function MultiPicker({ value, onChange, ...props }: BaseProps & { value: 
           className="min-w-[6rem] flex-1 bg-transparent px-1.5 py-0.5 text-control font-medium text-ink outline-none placeholder:font-normal placeholder:text-faint"
         />
       </div>
-      {c.open ? <Menu id={id} list={c.list} active={c.active} onPick={c.pick} onHover={c.setActive} custom={c.custom} empty={props.empty ?? 'No match'} /> : null}
+      {c.open ? <Menu id={id} list={c.list} active={c.active} onPick={c.pick} onHover={c.setActive} custom={c.custom} empty={props.empty} /> : null}
     </div>
   );
 }

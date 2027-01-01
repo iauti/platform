@@ -1,0 +1,28 @@
+{
+  "title": "Invite",
+  "missingTitle": "This invite does not exist",
+  "missingBody": "Check that you opened the whole link from the mail, or ask the owner to invite you again.",
+  "usedTitle": "Already used",
+  "usedBody": "This invite to {app} was accepted.",
+  "open": "Open {app}",
+  "revokedTitle": "This invite was withdrawn",
+  "expiredTitle": "This invite has expired",
+  "askNew": "Ask the owner of {app} for a new one.",
+  "join": "Join {app}",
+  "wrongAddress": "This invite is for <b>{invited}</b>, but you are signed in as <b>{current}</b>. Sign in with the invited address to accept it.",
+  "anotherAddress": "another address",
+  "signInOther": "Sign in with another address",
+  "body": "You were invited to see this app's feedback, installs and update rules on IAUTI Platform.",
+  "accept": "Accept and open {app}",
+  "validUntil": "The link works until {date}.",
+  "errors": {
+    "PT402": "Team members are part of Pro and Studio. Ask the owner to upgrade.",
+    "PT403": "Only an owner of this app can do that.",
+    "PT404": "This invite does not exist.",
+    "PT409": "You are already a member of this app.",
+    "PT410": "This invite has expired or was withdrawn. Ask the owner for a new one.",
+    "PT429": "Too many open invites. Ask the owner to withdraw some.",
+    "22023": "This invite is not valid.",
+    "unknown": "Could not join. Try again."
+  }
+}

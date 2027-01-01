@@ -1,0 +1,31 @@
+{
+  "copy": "Kopieren",
+  "copied": "Kopiert",
+  "copySnippet": "Code kopieren",
+  "install": "Installieren",
+  "setUp": "Einrichten",
+  "noMatch": "Kein Treffer",
+  "useValue": "<code>{value}</code> verwenden",
+  "remove": "{label} entfernen",
+  "nothingYet": "Noch nichts.",
+  "noCheckIns": "Keine Check-ins in diesem Zeitraum.",
+  "timeRange": "Zeitraum",
+  "platform": "Plattform",
+  "allPlatforms": "Alle",
+  "loading": "Wird geladen",
+  "back": "Zurück",
+  "continue": "Weiter",
+  "tryAgain": "Erneut versuchen",
+  "signOut": "Abmelden",
+  "file": {
+    "upload": "Datei hochladen",
+    "hint": "oder die Datei auf das Feld ziehen oder ihren Text einfügen",
+    "read": "{name} gelesen",
+    "tooLarge": "{name} ist größer als {kb, number} KB. Wählen Sie die Schlüssel- oder JSON-Datei selbst.",
+    "notText": "{name} ist keine Textdatei."
+  },
+  "globalError": {
+    "title": "Etwas ist schiefgelaufen.",
+    "body": "Der Fehler wurde gemeldet. Versuchen Sie es erneut oder kommen Sie in einer Minute wieder."
+  }
+}

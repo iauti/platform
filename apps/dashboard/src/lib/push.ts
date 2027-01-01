@@ -1,17 +1,25 @@
 /**
- * Push reminders in the dashboard: form parsing, sentences for refusals, and the calls to the
+ * Push reminders in the dashboard: form parsing, message keys for refusals (texts in Push.json), and the calls to the
  * `push` edge function (credentials and sends go there, never through the browser's Supabase
  * client). The rules (text limits, manifest message, token types) come from @iauti/platform-push.
  */
+import type { createTranslator, Messages } from 'next-intl';
 import { messageFromManifest, messageProblem, type Audience, type Provider, type PushMessage, type Via } from '@iauti/platform-push';
 
 export { messageFromManifest } from '@iauti/platform-push';
 export type { Audience, Provider, PushMessage, Via } from '@iauti/platform-push';
 
+/** The Push messages (English in messages/en/Push.json): getTranslations('Push') or useTranslations('Push'). */
+export type PushT = ReturnType<typeof createTranslator<Messages, 'Push'>>;
+
+/** Field names double as message keys: `Push.fields.<name>`, and `Push.fieldHints.<hint>`. */
+export type ProviderFieldName = 'url' | 'appId' | 'restApiKey' | 'keyId' | 'teamId' | 'bundleId' | 'p8' | 'serviceAccount' | 'accessToken';
+export type ProviderFieldHint = 'url' | 'p8' | 'serviceAccount' | 'accessToken';
+
 export interface ProviderField {
-  name: string;
-  label: string;
-  hint?: string;
+  name: ProviderFieldName;
+  /** Has a hint under `Push.fieldHints`. */
+  hint?: ProviderFieldHint;
   kind: 'text' | 'secret' | 'textarea';
   placeholder?: string;
   optional?: boolean;
@@ -20,9 +28,9 @@ export interface ProviderField {
 }
 
 export interface ProviderInfo {
+  /** A product name, the same in every language. The blurb is `Push.providers.blurb.<provider>`. */
   label: string;
   cloud: boolean;
-  blurb: string;
   fields: ProviderField[];
 }
 
@@ -31,40 +39,35 @@ export const PROVIDER_INFO: Record<Provider, ProviderInfo> = {
   webhook: {
     label: 'Webhook',
     cloud: false,
-    blurb: 'We pick the installs and POST them to your endpoint, signed. You send the pushes.',
-    fields: [{ name: 'url', label: 'Endpoint URL', kind: 'text', placeholder: 'https://example.com/hooks/iauti', hint: 'HTTPS only. You get a signing secret once, after saving.' }],
+    fields: [{ name: 'url', kind: 'text', placeholder: 'https://example.com/hooks/iauti', hint: 'url' }],
   },
   onesignal: {
     label: 'OneSignal',
     cloud: false,
-    blurb: 'Sends through your OneSignal app to external_id = your user id, or to the push token.',
     fields: [
-      { name: 'appId', label: 'App ID', kind: 'text', placeholder: '00000000-0000-0000-0000-000000000000' },
-      { name: 'restApiKey', label: 'REST API key', kind: 'secret' },
+      { name: 'appId', kind: 'text', placeholder: '00000000-0000-0000-0000-000000000000' },
+      { name: 'restApiKey', kind: 'secret' },
     ],
   },
   apns: {
     label: 'Apple (APNs)',
     cloud: true,
-    blurb: 'Straight to iPhones and iPads with your .p8 key. App Store and TestFlight installs go to production, dev builds to the sandbox.',
     fields: [
-      { name: 'keyId', label: 'Key ID', kind: 'text', placeholder: 'ABC123DEFG' },
-      { name: 'teamId', label: 'Team ID', kind: 'text', placeholder: 'TEAM123456' },
-      { name: 'bundleId', label: 'Bundle ID', kind: 'text', placeholder: 'com.example.app' },
-      { name: 'p8', label: 'Key file (.p8)', kind: 'textarea', accept: '.p8,.pem,text/plain', placeholder: '-----BEGIN PRIVATE KEY-----', hint: 'Upload the AuthKey_….p8 file (fills in the key ID) or paste its text.' },
+      { name: 'keyId', kind: 'text', placeholder: 'ABC123DEFG' },
+      { name: 'teamId', kind: 'text', placeholder: 'TEAM123456' },
+      { name: 'bundleId', kind: 'text', placeholder: 'com.example.app' },
+      { name: 'p8', kind: 'textarea', accept: '.p8,.pem,text/plain', placeholder: '-----BEGIN PRIVATE KEY-----', hint: 'p8' },
     ],
   },
   fcm: {
     label: 'Firebase (FCM)',
     cloud: true,
-    blurb: 'Android devices through FCM HTTP v1 with a service account.',
-    fields: [{ name: 'serviceAccount', label: 'Service account JSON', kind: 'textarea', accept: '.json,application/json', placeholder: '{ "type": "service_account", … }', hint: 'Firebase console → Project settings → Service accounts → Generate new private key, then upload the JSON file or paste it.' }],
+    fields: [{ name: 'serviceAccount', kind: 'textarea', accept: '.json,application/json', placeholder: '{ "type": "service_account", … }', hint: 'serviceAccount' }],
   },
   expo: {
     label: 'Expo push',
     cloud: true,
-    blurb: 'For ExponentPushToken[…] tokens from expo-notifications.',
-    fields: [{ name: 'accessToken', label: 'Access token', kind: 'secret', optional: true, hint: 'Only if you turned on enhanced push security in Expo.' }],
+    fields: [{ name: 'accessToken', kind: 'secret', optional: true, hint: 'accessToken' }],
   },
 };
 
@@ -83,71 +86,83 @@ export function providerConfigFromForm(provider: Provider, form: FormData): Reco
 export const keyIdFromP8Name = (name: string) => /^AuthKey_([A-Z0-9]{10})\.p8$/i.exec(name.trim())?.[1]?.toUpperCase() ?? null;
 
 /** "Configured: key id ABC123DEFG, team TEAM123456": never a secret, only what the summary holds. */
-export function summaryLine(provider: Provider, summary: Record<string, unknown> | null | undefined): string {
+export function summaryLine(t: PushT, provider: Provider, summary: Record<string, unknown> | null | undefined): string {
   const s = summary ?? {};
   const v = (k: string) => (typeof s[k] === 'string' ? (s[k] as string) : '');
   switch (provider) {
     case 'webhook':
-      return v('host') ? `Configured: posts to ${v('host')}` : 'Configured';
+      return v('host') ? t('summary.webhook', { host: v('host') }) : t('summary.configured');
     case 'onesignal':
-      return v('appId') ? `Configured: app ${v('appId')}` : 'Configured';
+      return v('appId') ? t('summary.onesignal', { appId: v('appId') }) : t('summary.configured');
     case 'apns':
-      return `Configured: key id ${v('keyId') || '…'}, team ${v('teamId') || '…'}, ${v('bundleId') || '…'}`;
+      return t('summary.apns', { keyId: v('keyId') || '…', teamId: v('teamId') || '…', bundleId: v('bundleId') || '…' });
     case 'fcm':
-      return `Configured: project ${v('projectId') || '…'}${v('clientEmail') ? `, ${v('clientEmail')}` : ''}`;
+      return v('clientEmail')
+        ? t('summary.fcmEmail', { projectId: v('projectId') || '…', clientEmail: v('clientEmail') })
+        : t('summary.fcm', { projectId: v('projectId') || '…' });
     case 'expo':
-      return s.accessToken === true ? 'Configured, with an access token' : 'Configured';
+      return s.accessToken === true ? t('summary.expoToken') : t('summary.configured');
   }
 }
 
-const REASONS: Record<string, string> = {
-  audience: 'Pick who gets the reminder.',
-  'audience.platform': 'Pick a platform.',
-  'audience.outcomes': 'Pick “should update”, “must update” or both.',
-  'audience.below': 'Version: numbers like 2.4 or 2.4.1.',
-  'audience.below_above_latest': 'That version is above the latest and the minimum in your rules. Reminders only go to installs that can update.',
-  'audience.empty': 'Pick “should update”, “must update” or a version.',
-  message: 'Write a title and a text.',
-  'message.locales': 'Write the text in 1 to 30 languages.',
-  'message.locale': 'A language code is not valid (use en, de, pt-BR …).',
-  'message.text': 'Each language needs a title (up to 80 characters) and a text (up to 240).',
-  'webhook.url': 'Endpoint: a full https:// URL, without a user name or password.',
-  'onesignal.appId': 'App ID: the UUID from OneSignal → Settings → Keys & IDs.',
-  'onesignal.restApiKey': 'REST API key: paste the whole key.',
-  'apns.keyId': 'Key ID: the 10 characters next to the key in Apple Developer.',
-  'apns.teamId': 'Team ID: the 10 characters from Apple Developer → Membership.',
-  'apns.bundleId': 'Bundle ID: the app’s identifier, like com.example.app.',
-  'apns.p8': 'That is not an APNs key. Upload the .p8 file or paste all of it, BEGIN and END lines included.',
-  'fcm.serviceAccount': 'That is not a Firebase service account JSON.',
-  'fcm.privateKey': 'The service account’s private_key could not be read.',
-  'expo.accessToken': 'Access token: too long.',
-};
+/** Reasons and codes from the push function and the push RPCs, as keys under `Push.errors`. */
+const REASONS = {
+  audience: 'audience',
+  'audience.platform': 'audiencePlatform',
+  'audience.outcomes': 'audienceOutcomes',
+  'audience.below': 'audienceBelow',
+  'audience.below_above_latest': 'audienceBelowAboveLatest',
+  'audience.empty': 'audienceEmpty',
+  message: 'message',
+  'message.locales': 'messageLocales',
+  'message.locale': 'messageLocale',
+  'message.text': 'messageText',
+  'webhook.url': 'webhookUrl',
+  'onesignal.appId': 'onesignalAppId',
+  'onesignal.restApiKey': 'onesignalRestApiKey',
+  'apns.keyId': 'apnsKeyId',
+  'apns.teamId': 'apnsTeamId',
+  'apns.bundleId': 'apnsBundleId',
+  'apns.p8': 'apnsP8',
+  'fcm.serviceAccount': 'fcmServiceAccount',
+  'fcm.privateKey': 'fcmPrivateKey',
+  'expo.accessToken': 'expoAccessToken',
+  PT402: 'cloudPlan',
+  PT403: 'ownerOnly',
+  PT409: 'providerFirst',
+  '28000': 'signIn',
+  not_configured: 'notConfigured',
+  unreachable: 'unreachable',
+} as const;
+
+const OTHER_ERRORS = ['generic', 'unavailable', 'notRemoved', 'pickProvider', 'days'] as const;
+export type PushErrorKey = (typeof REASONS)[keyof typeof REASONS] | (typeof OTHER_ERRORS)[number];
+const ERROR_KEYS = new Set<string>([...Object.values(REASONS), ...OTHER_ERRORS]);
+/** For a key that came back in a URL (`?push_error=`). */
+export const isPushErrorKey = (v: unknown): v is PushErrorKey => typeof v === 'string' && ERROR_KEYS.has(v);
+
+const reasonKey = (v: unknown): PushErrorKey | null =>
+  typeof v === 'string' && Object.hasOwn(REASONS, v) ? REASONS[v as keyof typeof REASONS] : null;
+
+/** The key (under `Push.errors`) for a refusal: HTTP error code or SQLSTATE, and the short reason. */
+export function pushErrorKey(code: unknown, reason?: unknown, fallback: PushErrorKey = 'generic'): PushErrorKey {
+  return reasonKey(reason) ?? reasonKey(code) ?? fallback;
+}
 
 /** A refusal (HTTP error code or SQLSTATE, and the short reason) as a sentence. */
-export function pushErrorMessage(code: unknown, reason?: unknown, fallback = 'That did not work. Try again.'): string {
-  if (typeof reason === 'string' && REASONS[reason]) return REASONS[reason];
-  if (typeof code === 'string' && REASONS[code]) return REASONS[code];
-  switch (code) {
-    case 'PT402':
-      return 'IAUTI Cloud delivery and automatic reminders are part of Pro. Send through your webhook or OneSignal, or upgrade.';
-    case 'PT403':
-      return 'Only an owner of this app can do that.';
-    case 'PT409':
-      return 'Set up that provider first.';
-    case '28000':
-      return 'Sign in again.';
-    case 'not_configured':
-      return 'Push is not set up on this server yet.';
-    default:
-      return fallback;
-  }
+export function pushErrorMessage(t: PushT, code: unknown, reason?: unknown, fallback: PushErrorKey = 'generic'): string {
+  return t(`errors.${pushErrorKey(code, reason, fallback)}`);
 }
 
 /** A PostgREST error from the push RPCs: the SQLSTATE is `code`, the reason the message. */
-export const pushDbError = (error: { code?: string; message?: string } | null | undefined, fallback?: string) =>
-  error ? pushErrorMessage(error.code, error.message, fallback) : null;
+export const pushDbError = (t: PushT, error: { code?: string; message?: string } | null | undefined, fallback?: PushErrorKey) =>
+  error ? pushErrorMessage(t, error.code, error.message, fallback) : null;
 
-export type PushCall<T> = { ok: true; data: T } | { ok: false; error: string };
+/** A failed call: its code and reason, read with pushErrorMessage (fallback: "unavailable"). */
+export type PushCall<T> = { ok: true; data: T } | { ok: false; code: unknown; reason?: unknown };
+
+/** The sentence for a failed callPush. */
+export const callError = (t: PushT, r: { code: unknown; reason?: unknown }) => pushErrorMessage(t, r.code, r.reason, 'unavailable');
 
 /** POST /functions/v1/push/<path> as the signed-in user. */
 export async function callPush<T>(
@@ -164,12 +179,12 @@ export async function callPush<T>(
       cache: 'no-store',
     });
   } catch {
-    return { ok: false, error: 'Could not reach the server. Try again.' };
+    return { ok: false, code: 'unreachable' };
   }
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (res.ok) return { ok: true, data: json as T };
-  if (res.status === 401) return { ok: false, error: 'Sign in again.' };
-  return { ok: false, error: pushErrorMessage(json.error, json.reason, 'Push is unavailable right now. Try again.') };
+  if (res.status === 401) return { ok: false, code: '28000' };
+  return { ok: false, code: json.error, reason: json.reason };
 }
 
 /** platform, should/must update, and/or below a version. */
@@ -200,22 +215,24 @@ export function defaultMessage(manifest: unknown, platform: string): PushMessage
 export const manifestPlatforms = (manifest: unknown): string[] =>
   Object.keys((manifest as { platforms?: Record<string, unknown> } | null)?.platforms ?? {}).sort();
 
-/** Delivery routes the project can use now: its free providers, and cloud when it has the plan and a cloud provider. */
-export function viaOptions(cloudPush: boolean, providers: Provider[]): { value: Via; label: string }[] {
-  const out: { value: Via; label: string }[] = [];
-  if (cloudPush && providers.some((p) => PROVIDER_INFO[p].cloud)) out.push({ value: 'cloud', label: 'IAUTI Cloud (APNs, FCM, Expo)' });
-  if (providers.includes('webhook')) out.push({ value: 'webhook', label: 'Your webhook' });
-  if (providers.includes('onesignal')) out.push({ value: 'onesignal', label: 'OneSignal' });
+/** Delivery routes the project can use now: its free providers, and cloud when it has the plan and a cloud provider. Labels: `Push.via.<via>`. */
+export function viaOptions(cloudPush: boolean, providers: Provider[]): Via[] {
+  const out: Via[] = [];
+  if (cloudPush && providers.some((p) => PROVIDER_INFO[p].cloud)) out.push('cloud');
+  if (providers.includes('webhook')) out.push('webhook');
+  if (providers.includes('onesignal')) out.push('onesignal');
   return out;
 }
 
 /** "iOS · should or must update", "Android · below 2.4". */
-export function audienceLabel(audience: unknown): string {
+export function audienceLabel(t: PushT, audience: unknown): string {
   const a = (audience ?? {}) as { platform?: unknown; outcomes?: unknown; below?: unknown };
   const parts: string[] = [];
   const outcomes = Array.isArray(a.outcomes) ? a.outcomes : [];
-  if (outcomes.length) parts.push(outcomes.map((o) => (o === 'required' ? 'must' : 'should')).join(' or ') + ' update');
-  if (typeof a.below === 'string' && a.below) parts.push(`below ${a.below}`);
+  const must = outcomes.includes('required');
+  const should = outcomes.some((o) => o !== 'required');
+  if (should || must) parts.push(t(should && must ? 'audience.both' : must ? 'audience.required' : 'audience.recommended'));
+  if (typeof a.below === 'string' && a.below) parts.push(t('audience.below', { version: a.below }));
   return [typeof a.platform === 'string' ? a.platform : '?', parts.join(', ') || '—'].join(' · ');
 }
 
@@ -254,17 +271,19 @@ export function countOf(data: unknown): AudienceCount {
 }
 
 /** "42 will get it" plus what holds the rest back. */
-export function countLine(c: AudienceCount, via: Via): string {
-  if (!c.matched) return 'No installs match right now.';
+export function countLine(t: PushT, c: AudienceCount, via: Via): string {
+  if (!c.matched) return t('count.none');
   const held: string[] = [];
-  if (c.capped) held.push(`${c.capped} had a reminder in the last 7 days`);
+  if (c.capped) held.push(t('count.capped', { count: c.capped }));
   const noRoute = c.matched - c.capped - c.ready;
-  if (via === 'cloud' && noRoute > 0) held.push(`${noRoute} use a provider you have not set up`);
-  return `${c.ready} of ${c.matched} will get it${held.length ? ` (${held.join('; ')})` : ''}.`;
+  if (via === 'cloud' && noRoute > 0) held.push(t('count.noRoute', { count: noRoute }));
+  return held.length
+    ? t('count.lineHeld', { ready: c.ready, matched: c.matched, held: held.join('; ') })
+    : t('count.line', { ready: c.ready, matched: c.matched });
 }
 
-/** The automatic reminder settings form: empty or unchecked switches a reminder off. */
-export function autoSettingsFromForm(form: FormData): { newVersionDays: number | null; belowMinimumDays: number | null; problem: string | null } {
+/** The automatic reminder settings form: empty or unchecked switches a reminder off. `problem` is a `Push.errors` key. */
+export function autoSettingsFromForm(form: FormData): { newVersionDays: number | null; belowMinimumDays: number | null; problem: 'days' | null } {
   const read = (on: string, days: string, min: number) => {
     if (form.get(on) !== 'on') return { v: null, bad: false };
     const n = Number(String(form.get(days) ?? '').trim());
@@ -272,5 +291,5 @@ export function autoSettingsFromForm(form: FormData): { newVersionDays: number |
   };
   const a = read('newVersion', 'newVersionDays', 1);
   const b = read('belowMinimum', 'belowMinimumDays', 0);
-  return { newVersionDays: a.v, belowMinimumDays: b.v, problem: a.bad || b.bad ? 'Days: a whole number, 1–60 for a new version, 0–60 below the minimum.' : null };
+  return { newVersionDays: a.v, belowMinimumDays: b.v, problem: a.bad || b.bad ? 'days' : null };
 }

@@ -1,34 +1,31 @@
 'use client';
 import { useActionState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button, ErrorNote, checkbox, hintClass, labelClass, successClass } from '@/components/ui';
+import type { Topic } from '@/lib/notification-prefs';
 import { savePreferences, type PreferencesState } from './actions';
 
-interface Option {
-  id: string;
-  label: string;
-  hint: string;
-}
-
-export function NotificationsForm({ project, slug, options, values }: { project: string; slug: string; options: Option[]; values: Record<string, boolean> }) {
+export function NotificationsForm({ project, slug, topics, values }: { project: string; slug: string; topics: Topic[]; values: Record<string, boolean> }) {
+  const t = useTranslations('Settings');
   const [state, action, pending] = useActionState<PreferencesState, FormData>(savePreferences, { error: null, saved: false });
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="project" value={project} />
       <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="topics" value={options.map((o) => o.id).join(',')} />
+      <input type="hidden" name="topics" value={topics.join(',')} />
       {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
-      {options.map((o) => (
-        <label key={o.id} className="flex cursor-pointer items-start gap-3">
-          <input type="checkbox" name={o.id} defaultChecked={values[o.id] ?? true} className={`${checkbox} mt-0.5`} />
+      {topics.map((id) => (
+        <label key={id} className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" name={id} defaultChecked={values[id] ?? true} className={`${checkbox} mt-0.5`} />
           <span className="flex flex-col gap-0.5">
-            <span className={labelClass}>{o.label}</span>
-            <span className={hintClass}>{o.hint}</span>
+            <span className={labelClass}>{t(`notifications.topics.${id}.label`)}</span>
+            <span className={hintClass}>{t(`notifications.topics.${id}.hint`)}</span>
           </span>
         </label>
       ))}
       <div className="flex items-center gap-3">
-        <Button type="submit" size="sm" disabled={pending}>{pending ? 'Saving…' : 'Save'}</Button>
-        {state.saved ? <span className={successClass} role="status">Saved.</span> : null}
+        <Button type="submit" size="sm" disabled={pending}>{pending ? t('saving') : t('save')}</Button>
+        {state.saved ? <span className={successClass} role="status">{t('saved')}</span> : null}
       </div>
     </form>
   );

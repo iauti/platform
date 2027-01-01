@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useId } from 'react';
+import { useTranslations } from 'next-intl';
 import { Field, Input, checkbox, panelClass } from '@/components/ui';
-import { androidStoreUrl, iosStoreUrl, type Errors, type NewAppInput } from '@/lib/new-app';
+import { androidStoreUrl, iosStoreUrl, type Errors, type FieldError, type NewAppInput } from '@/lib/new-app';
 import { SLUG_RE, slugify, type StoreApp } from '@/lib/stores';
 import { checkSlug, type SlugCheck } from './actions';
 import { StoreIcon } from './find-step';
@@ -19,7 +20,10 @@ interface Props {
   onSlugState: (s: SlugCheck | null) => void;
 }
 
-export function ConfirmStep({ value, onChange, errors, sources, playChecking, slugEdited, onSlugEdited, slugState, onSlugState }: Props) {
+export function ConfirmStep({ value, onChange, errors: codes, sources, playChecking, slugEdited, onSlugEdited, slugState, onSlugState }: Props) {
+  const t = useTranslations('NewApp.confirm');
+  const te = useTranslations('NewApp.errors');
+  const errors = Object.fromEntries(Object.entries(codes).map(([k, c]) => [k, te(c as FieldError)])) as Partial<Record<keyof Errors, string>>;
   const set = <K extends keyof NewAppInput>(k: K, v: NewAppInput[K]) => onChange({ ...value, [k]: v });
   const setIos = (patch: Partial<NewAppInput['ios']>) => set('ios', { ...value.ios, ...patch });
   const setAndroid = (patch: Partial<NewAppInput['android']>) => set('android', { ...value.android, ...patch });
@@ -43,20 +47,20 @@ export function ConfirmStep({ value, onChange, errors, sources, playChecking, sl
   }, [slug]);
 
   const slugHint = !SLUG_RE.test(slug)
-    ? 'Lower-case letters, digits and dashes. The manifest’s app id; it cannot change later.'
+    ? t('slugHint')
     : slugState?.slug !== slug
-      ? 'Checking…'
+      ? t('checking')
       : slugState.available === true
-        ? '✓ Available. It cannot change later.'
+        ? t('available')
         : slugState.available === false
-          ? 'Taken: pick another.'
-          : 'Could not check; creating will tell.';
-  const slugBad = errors.slug ?? (slugState?.slug === slug && slugState.available === false ? 'Taken: pick another.' : undefined);
+          ? te('taken')
+          : t('uncheckable');
+  const slugBad = errors.slug ?? (slugState?.slug === slug && slugState.available === false ? te('taken') : undefined);
 
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" error={errors.name}>
+        <Field label={t('name')} error={errors.name}>
           {(id, describedBy) => (
             <Input
               id={id}
@@ -71,7 +75,7 @@ export function ConfirmStep({ value, onChange, errors, sources, playChecking, sl
             />
           )}
         </Field>
-        <Field label="Slug (app id)" error={slugBad} hint={slugBad ? undefined : slugHint} good={slugState?.slug === slug && Boolean(slugState.available)}>
+        <Field label={t('slug')} error={slugBad} hint={slugBad ? undefined : slugHint} good={slugState?.slug === slug && Boolean(slugState.available)}>
           {(id, describedBy) => (
             <Input
               id={id}
@@ -96,13 +100,13 @@ export function ConfirmStep({ value, onChange, errors, sources, playChecking, sl
         source={sources.ios}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Text label="Bundle id" mono value={value.ios.bundleId} error={errors['ios.bundleId']} placeholder="com.example.app" onChange={(v) => setIos({ bundleId: v })} />
-          <Text label="App Store id" mono value={value.ios.storeId} error={errors['ios.storeId']} placeholder="6836793095" inputMode="numeric"
-            hint="The number in the store link (…/id6836793095)." onChange={(v) => setIos({ storeId: v.replace(/^id/i, '') })} />
-          <Text label="Store URL" mono value={value.ios.storeUrl} error={errors['ios.storeUrl']} placeholder={iosStoreUrl({ ...value.ios, storeUrl: '' }) || 'https://apps.apple.com/app/id…'}
-            hint="Empty: built from the App Store id." onChange={(v) => setIos({ storeUrl: v })} className="sm:col-span-2" />
-          <Text label="Current version" mono value={value.ios.version} error={errors['ios.version']} placeholder="1.0.0" onChange={(v) => setIos({ version: v })} />
-          <Text label="Minimum iOS" mono value={value.ios.minOs} error={errors['ios.minOs']} placeholder="16.0" onChange={(v) => setIos({ minOs: v })} />
+          <Text label={t('bundleId')} mono value={value.ios.bundleId} error={errors['ios.bundleId']} placeholder="com.example.app" onChange={(v) => setIos({ bundleId: v })} />
+          <Text label={t('storeId')} mono value={value.ios.storeId} error={errors['ios.storeId']} placeholder="6836793095" inputMode="numeric"
+            hint={t('storeIdHint')} onChange={(v) => setIos({ storeId: v.replace(/^id/i, '') })} />
+          <Text label={t('storeUrl')} mono value={value.ios.storeUrl} error={errors['ios.storeUrl']} placeholder={iosStoreUrl({ ...value.ios, storeUrl: '' }) || 'https://apps.apple.com/app/id…'}
+            hint={t('storeUrlHint')} onChange={(v) => setIos({ storeUrl: v })} className="sm:col-span-2" />
+          <Text label={t('version')} mono value={value.ios.version} error={errors['ios.version']} placeholder="1.0.0" onChange={(v) => setIos({ version: v })} />
+          <Text label={t('minIos')} mono value={value.ios.minOs} error={errors['ios.minOs']} placeholder="16.0" onChange={(v) => setIos({ minOs: v })} />
         </div>
       </PlatformBox>
 
@@ -112,14 +116,14 @@ export function ConfirmStep({ value, onChange, errors, sources, playChecking, sl
         enabled={value.android.enabled}
         onToggle={(on) => setAndroid({ enabled: on })}
         source={sources.android}
-        status={playChecking ? 'Looking for it on Google Play…' : undefined}
+        status={playChecking ? t('lookingOnPlay') : undefined}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Text label="Package name" mono value={value.android.packageName} error={errors['android.packageName']} placeholder="com.example.app" onChange={(v) => setAndroid({ packageName: v })} />
-          <Text label="Current version" mono value={value.android.version} error={errors['android.version']} placeholder="1.0.0"
-            hint="Google Play does not publish it; type it if you want a baseline." onChange={(v) => setAndroid({ version: v })} />
-          <Text label="Play URL" mono value={value.android.storeUrl} error={errors['android.storeUrl']} placeholder={androidStoreUrl({ ...value.android, storeUrl: '' }) || 'https://play.google.com/store/apps/details?id=…'}
-            hint="Empty: built from the package name." onChange={(v) => setAndroid({ storeUrl: v })} className="sm:col-span-2" />
+          <Text label={t('packageName')} mono value={value.android.packageName} error={errors['android.packageName']} placeholder="com.example.app" onChange={(v) => setAndroid({ packageName: v })} />
+          <Text label={t('version')} mono value={value.android.version} error={errors['android.version']} placeholder="1.0.0"
+            hint={t('androidVersionHint')} onChange={(v) => setAndroid({ version: v })} />
+          <Text label={t('playUrl')} mono value={value.android.storeUrl} error={errors['android.storeUrl']} placeholder={androidStoreUrl({ ...value.android, storeUrl: '' }) || 'https://play.google.com/store/apps/details?id=…'}
+            hint={t('playUrlHint')} onChange={(v) => setAndroid({ storeUrl: v })} className="sm:col-span-2" />
         </div>
       </PlatformBox>
     </div>
@@ -128,6 +132,7 @@ export function ConfirmStep({ value, onChange, errors, sources, playChecking, sl
 
 function PlatformBox({ title, store, enabled, onToggle, source, status, children }: { title: string; store: string; enabled: boolean; onToggle: (on: boolean) => void; source?: StoreApp; status?: string; children: React.ReactNode }) {
   const id = useId();
+  const t = useTranslations('NewApp.confirm');
   return (
     <fieldset className={enabled ? panelClass : 'rounded-field border border-dashed border-line-strong bg-ground'}>
       <legend className="sr-only">{title}</legend>
@@ -140,7 +145,7 @@ function PlatformBox({ title, store, enabled, onToggle, source, status, children
         {source ? (
           <span className="flex min-w-0 items-center gap-2 text-label text-muted">
             <StoreIcon app={source} size={24} />
-            <span className="truncate">From {store}: <b className="font-semibold text-ink">{source.name}</b></span>
+            <span className="truncate">{t.rich('from', { store, name: source.name, b: (c) => <b className="font-semibold text-ink">{c}</b> })}</span>
           </span>
         ) : status ? <span className="text-label text-muted" aria-live="polite">{status}</span> : null}
       </div>

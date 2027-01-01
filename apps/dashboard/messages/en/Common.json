@@ -1,0 +1,31 @@
+{
+  "copy": "Copy",
+  "copied": "Copied",
+  "copySnippet": "Copy snippet",
+  "install": "Install",
+  "setUp": "Set up",
+  "noMatch": "No match",
+  "useValue": "Use <code>{value}</code>",
+  "remove": "Remove {label}",
+  "nothingYet": "Nothing yet.",
+  "noCheckIns": "No check-ins in this range.",
+  "timeRange": "Time range",
+  "platform": "Platform",
+  "allPlatforms": "All",
+  "loading": "Loading",
+  "back": "Back",
+  "continue": "Continue",
+  "tryAgain": "Try again",
+  "signOut": "Sign out",
+  "file": {
+    "upload": "Upload file",
+    "hint": "or drop the file on the field, or paste its text",
+    "read": "Read {name}",
+    "tooLarge": "{name} is larger than {kb, number} KB. Pick the key or JSON file itself.",
+    "notText": "{name} is not a text file."
+  },
+  "globalError": {
+    "title": "Something went wrong.",
+    "body": "The error was reported. Try again, or come back in a minute."
+  }
+}

@@ -6,13 +6,9 @@ import { routing } from './routing';
 export default getRequestConfig(async ({ requestLocale }) => {
   const requested = await requestLocale;
   const locale = hasLocale(routing.locales, requested) ? requested : routing.defaultLocale;
-  const [site, dashboard] = await Promise.all([
-    import(`../../messages/${locale}.json`),
-    import(`../../messages/dashboard/${locale}.ts`),
-  ]);
   return {
     locale,
-    messages: { ...site.default, ...dashboard.default },
+    messages: (await import(`../../messages/${locale}.ts`)).default,
     timeZone: 'Europe/Vienna',
   };
 });

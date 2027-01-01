@@ -1,5 +1,6 @@
 'use client';
 import { useId, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { CopyButton } from './copy-button';
 import { CodeBlock, labelClass, segmentedGroup, segmentedOption } from './ui';
 
@@ -72,27 +73,35 @@ export function SdkSnippets({ snippets, initial, tabsLabel = 'SDK', variant = 's
           {variant === 'hero' ? (
             <CodeBlock tabIndex={0} className={codeClassName} aria-label={s.codeLabel}>{s.code}</CodeBlock>
           ) : (
-            <>
-              {s.install ? (
-                <div>
-                  <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
-                    <span>Install</span>
-                    <CopyButton text={s.install} />
-                  </div>
-                  <CodeBlock tone="light">{s.install}</CodeBlock>
-                </div>
-              ) : null}
-              <div>
-                <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
-                  <span>Set up</span>
-                  <CopyButton text={s.code} label="Copy snippet" />
-                </div>
-                <CodeBlock tabIndex={0} className={codeClassName} aria-label={s.codeLabel}>{s.code}</CodeBlock>
-              </div>
-            </>
+            <SetupPanel snippet={s} codeClassName={codeClassName} />
           )}
         </div>
       ))}
     </div>
+  );
+}
+
+/** Install line and code with copy buttons. Its own component so the hero (no messages) skips it. */
+function SetupPanel({ snippet: s, codeClassName }: { snippet: SdkSnippet; codeClassName: string }) {
+  const t = useTranslations('Common');
+  return (
+    <>
+      {s.install ? (
+        <div>
+          <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
+            <span>{t('install')}</span>
+            <CopyButton text={s.install} />
+          </div>
+          <CodeBlock tone="light">{s.install}</CodeBlock>
+        </div>
+      ) : null}
+      <div>
+        <div className={`${labelClass} mb-1.5 flex flex-wrap items-center justify-between gap-2`}>
+          <span>{t('setUp')}</span>
+          <CopyButton text={s.code} label={t('copySnippet')} />
+        </div>
+        <CodeBlock tabIndex={0} className={codeClassName} aria-label={s.codeLabel}>{s.code}</CodeBlock>
+      </div>
+    </>
   );
 }

@@ -105,7 +105,7 @@ describe('findApps', () => {
     const r = await findApps('Spotify', { fetch: fetcher, country: 'at', limit: 5 });
     expect(r.ok && r.apps.map((a) => a.bundleId)).toEqual(['com.spotify.client', expect.any(String)]);
     expect(calls[0]!.url).toBe('https://itunes.apple.com/search?entity=software&term=Spotify&country=at&limit=5');
-    expect(r.ok && r.notes.join(' ')).toMatch(/Google Play has no search API/);
+    expect(r.ok && r.notes).toEqual([{ kind: 'playNoSearch' }]);
   });
   it('asks both stores for a bundle id; one failing still returns the other', async () => {
     const { fetcher, calls } = fakeFetch({
@@ -128,7 +128,10 @@ describe('findApps', () => {
     const r = await findApps('com.example.app', { fetch: fetcher });
     expect(r.ok).toBe(true);
     expect(r.ok && r.apps).toEqual([]);
-    expect(r.ok && r.notes.sort()).toEqual(['App Store: timed out.', 'Google Play: Google Play answered 503.']);
+    expect(r.ok && r.notes).toEqual(expect.arrayContaining([
+      { kind: 'failed', store: 'App Store', reason: 'timeout' },
+      { kind: 'failed', store: 'Google Play', reason: 503 },
+    ]));
   });
   it('a Play 404 is "not there", not an error', async () => {
     const { fetcher } = fakeFetch({ 'https://play.google.com/': () => new Response('', { status: 404 }) });
@@ -150,6 +153,6 @@ describe('findApps', () => {
     expect(calls[0]!.init?.signal).toBeInstanceOf(AbortSignal);
   });
   it('rejects an empty query', async () => {
-    expect(await findApps('  ')).toEqual({ ok: false, error: expect.stringMatching(/name/) });
+    expect(await findApps('  ')).toEqual({ ok: false, error: 'empty' });
   });
 });
