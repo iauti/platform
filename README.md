@@ -4,6 +4,8 @@ Decide which app versions may run, tell users about it, hear back from them, and
 review at the right moment. One SDK for React Native, iOS and Android, and **every backend
 piece is a plugin**: IAUTI Platform cloud, your own Supabase or Firebase, Sentry, a static file, a webhook.
 
+**[platform.iautilabs.com](https://platform.iautilabs.com/?utm_source=github&utm_medium=readme&utm_campaign=repo)**: the hosted dashboard, free for one app. Or keep everything in your own files and backend; the SDKs work without it.
+
 ```ts
 import { createPlatform, reactNativePlatform, staticConfig, mailSink, storeReview,
          updates, notices, feedback, review } from '@iauti/platform-react-native';
