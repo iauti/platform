@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { LanguageSwitcher } from '@/components/language-switch-server';
 import { LegalLinks } from '@/components/legal-links';
 import { SdkSnippets } from '@/components/sdk-snippets';
+import { highlightSnippets } from '@/lib/highlight';
 import { ButtonLink, Card, CardBody, Logo } from '@/components/ui';
 import { Link } from '@/i18n/navigation';
 import { DOCS_URL, FIREBASE_GUIDE_URL, QUICKSTART_URL, REPO_URL, RETENTION_MONTHS, HERO_SNIPPETS, START_TIMEOUT_SECONDS } from '@/lib/landing';
@@ -111,7 +112,7 @@ export async function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <SdkSnippets
               variant="hero"
               tabsLabel={t('hero.sdkTabs')}
-              snippets={HERO_SNIPPETS.map((s) => ({ ...s, codeLabel: t('hero.snippetLabel', { sdk: s.label }) }))}
+              snippets={(await highlightSnippets(HERO_SNIPPETS)).map((s) => ({ ...s, codeLabel: t('hero.snippetLabel', { sdk: s.label }) }))}
               codeClassName="text-[13px] leading-[1.6]"
             />
           </div>

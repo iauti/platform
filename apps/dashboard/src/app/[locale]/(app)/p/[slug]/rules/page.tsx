@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { Card, CardBody, Code, PageHeader, labelClass } from '@/components/ui';
 import { CopyButton } from '@/components/copy-button';
 import { SdkSnippets } from '@/components/sdk-snippets';
+import { highlightSnippets } from '@/lib/highlight';
 import { projectBySlug } from '@/lib/projects';
 import { apiHostFor, initialSdk, setupSnippets } from '@/lib/snippets';
 import { compareVersions } from '@/lib/versions';
@@ -32,7 +33,7 @@ export default async function Rules({ params }: { params: Promise<{ slug: string
   // Newest first, per platform: suggestions in the version fields.
   const versions = Object.fromEntries([...byPlatform].map(([p, list]) => [p, [...new Set(list)].sort((a, b) => compareVersions(b, a))]));
 
-  const snippets = setupSnippets({ slug, publicKey: project.public_key, apiHost: apiHostFor(process.env.NEXT_PUBLIC_SUPABASE_URL) });
+  const snippets = await highlightSnippets(setupSnippets({ slug, publicKey: project.public_key, apiHost: apiHostFor(process.env.NEXT_PUBLIC_SUPABASE_URL) }));
   // The platforms the rules cover or that have checked in pick the first tab.
   const platforms = [...Object.keys((live.manifest as { platforms?: object }).platforms ?? {}), ...byPlatform.keys()];
 

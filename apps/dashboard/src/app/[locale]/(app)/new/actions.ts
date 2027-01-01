@@ -8,6 +8,8 @@ import { funnel } from '@/lib/observability';
 import { supabaseServer } from '@/lib/supabase/server';
 import type { Json } from '@/lib/database.types';
 import { findApps as searchStores, lookupPlay, type FindResult, type StoreApp } from '@/lib/stores';
+import { highlightSnippets } from '@/lib/highlight';
+import { setupSnippets, type SnippetInput } from '@/lib/snippets';
 import { normalize, seedManifest, validate, type Errors, type NewAppInput } from '@/lib/new-app';
 
 /** The plan's app limit in the reader's language (the gate's own message is English). */
@@ -88,4 +90,9 @@ export async function createApp(input: NewAppInput): Promise<CreateResult> {
   funnel('app_created', { platforms: [clean.ios.enabled ? 'ios' : '', clean.android.enabled ? 'android' : ''].filter(Boolean).join(',') || 'none' });
   revalidateLocalized('/', 'layout');
   return { ok: true, slug: data.slug, name: data.name, publicKey: data.public_key };
+}
+
+/** The Done step's setup snippets with syntax colours (highlighting runs on the server only). */
+export async function highlightSetup(input: SnippetInput) {
+  return highlightSnippets(setupSnippets(input));
 }

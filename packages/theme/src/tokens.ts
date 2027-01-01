@@ -78,6 +78,19 @@ export const chart = {
   cursor: '#0E0E14',
 } as const;
 
+/** Syntax colours on the dark code block (code-bg), each at least 7:1 against it. Used by Shiki. */
+export const syntax = {
+  text: '#E6E6EE',
+  comment: '#A0A0B6',
+  keyword: '#C4A8FF',
+  string: '#86E5B8',
+  number: '#F7BF85',
+  function: '#8CC2FF',
+  type: '#FFD98A',
+  tag: '#FF9EBD',
+  punctuation: '#B4B4C8',
+} as const;
+
 /** Tailwind `rounded-<name>`. Buttons, pills and segmented controls use `rounded-full`. */
 export const radii = {
   card: '16px',

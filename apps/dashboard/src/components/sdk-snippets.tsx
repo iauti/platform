@@ -2,7 +2,7 @@
 import { useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CopyButton } from './copy-button';
-import { CodeBlock, labelClass, segmentedGroup, segmentedOption } from './ui';
+import { CodeBlock, labelClass, segmentedGroup, segmentedOption, type CodeTokens } from './ui';
 
 export interface SdkSnippet {
   id: string;
@@ -12,6 +12,9 @@ export interface SdkSnippet {
   code: string;
   /** Accessible name of the code block, e.g. "Setup in a Swift app". */
   codeLabel?: string;
+  /** Colours for `code` and `install` (highlightSnippets, on the server); plain without. */
+  codeTokens?: CodeTokens;
+  installTokens?: CodeTokens;
 }
 
 interface Props {
@@ -71,7 +74,7 @@ export function SdkSnippets({ snippets, initial, tabsLabel = 'SDK', variant = 's
       {snippets.map((s) => (
         <div key={s.id} role="tabpanel" id={`${base}-panel-${s.id}`} aria-labelledby={`${base}-tab-${s.id}`} hidden={s.id !== tab} className="mt-3 space-y-3">
           {variant === 'hero' ? (
-            <CodeBlock tabIndex={0} className={codeClassName} aria-label={s.codeLabel}>{s.code}</CodeBlock>
+            <CodeBlock tabIndex={0} className={codeClassName} aria-label={s.codeLabel} tokens={s.codeTokens}>{s.code}</CodeBlock>
           ) : (
             <SetupPanel snippet={s} codeClassName={codeClassName} />
           )}
@@ -92,7 +95,7 @@ function SetupPanel({ snippet: s, codeClassName }: { snippet: SdkSnippet; codeCl
             <span>{t('install')}</span>
             <CopyButton text={s.install} />
           </div>
-          <CodeBlock tone="light">{s.install}</CodeBlock>
+          <CodeBlock tokens={s.installTokens}>{s.install}</CodeBlock>
         </div>
       ) : null}
       <div>
@@ -100,7 +103,7 @@ function SetupPanel({ snippet: s, codeClassName }: { snippet: SdkSnippet; codeCl
           <span>{t('setUp')}</span>
           <CopyButton text={s.code} label={t('copySnippet')} />
         </div>
-        <CodeBlock tabIndex={0} className={codeClassName} aria-label={s.codeLabel}>{s.code}</CodeBlock>
+        <CodeBlock tabIndex={0} className={codeClassName} aria-label={s.codeLabel} tokens={s.codeTokens}>{s.code}</CodeBlock>
       </div>
     </>
   );
