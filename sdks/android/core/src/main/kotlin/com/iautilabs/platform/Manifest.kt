@@ -124,6 +124,8 @@ public data class PlatformEntry(
     val exempt: List<String> = emptyList(),
     val message: LocalizedText? = null,
     val format: TextFormat = TextFormat.PLAIN,
+    /** An https URL shown above the update prompt's title (spec §6.0). */
+    val image: String? = null,
 )
 
 public data class Rule(
@@ -133,6 +135,8 @@ public data class Rule(
     val target: String? = null,
     val message: LocalizedText? = null,
     val format: TextFormat = TextFormat.PLAIN,
+    /** An https URL shown above the update prompt's title (spec §6.0); wins over the platform's. */
+    val image: String? = null,
     val url: String? = null,
 )
 

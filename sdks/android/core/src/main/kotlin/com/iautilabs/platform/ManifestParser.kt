@@ -61,6 +61,7 @@ internal object ManifestParser {
         exempt = o.strings("exempt") ?: emptyList(),
         message = (o["message"] as? JsonObject)?.let { localized(it) },
         format = TextFormat.fromWire(o.string("format")),
+        image = o.string("image"),
     )
 
     private fun rule(e: JsonElement): Rule {
@@ -74,6 +75,7 @@ internal object ManifestParser {
             target = o.string("target"),
             message = (o["message"] as? JsonObject)?.let { localized(it) },
             format = TextFormat.fromWire(o.string("format")),
+            image = o.string("image"),
             url = o.string("url"),
         )
     }

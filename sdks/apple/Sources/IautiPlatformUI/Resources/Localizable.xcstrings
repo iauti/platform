@@ -929,6 +929,35 @@
         }
       }
     },
+    "update.blockedBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Version funktioniert nicht mehr. Bitte aktualisieren Sie, um fortzufahren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This version has stopped working. Please update to continue."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Această versiune nu mai funcționează. Actualizați pentru a continua."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта версия больше не работает. Обновите приложение, чтобы продолжить."
+          }
+        }
+      }
+    },
     "update.blockedTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -987,6 +1016,35 @@
         }
       }
     },
+    "update.recommendedBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine neue Version mit den neuesten Korrekturen und Verbesserungen ist verfügbar."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A new version is available with the latest fixes and improvements."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este disponibilă o versiune nouă, cu cele mai recente corecturi și îmbunătățiri."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступна новая версия с последними исправлениями и улучшениями."
+          }
+        }
+      }
+    },
     "update.recommendedTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -1012,6 +1070,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Доступно обновление"
+          }
+        }
+      }
+    },
+    "update.requiredBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Version wird nicht mehr unterstützt. Bitte aktualisieren Sie, um die App weiter zu nutzen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This version is no longer supported. Please update to keep using the app."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Această versiune nu mai este acceptată. Actualizați pentru a folosi în continuare aplicația."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта версия больше не поддерживается. Обновите приложение, чтобы продолжить им пользоваться."
           }
         }
       }

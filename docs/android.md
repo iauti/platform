@@ -43,7 +43,7 @@ you everything, including `format` (spec §10) and `parseText` for formatted bod
 setContent {
     AppTheme {
         PlatformNotices(ops) { AppContent() }          // banners above, sheet notices as dialogs
-        PlatformUpdatePrompt(ops)                      // or strings = UpdatePromptStrings(…)
+        PlatformUpdatePrompt(ops)                      // or strings = UpdatePromptStrings(…), image = painterResource(R.drawable.update)
     }
 }
 ```

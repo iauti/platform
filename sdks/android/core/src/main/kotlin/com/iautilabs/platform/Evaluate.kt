@@ -114,6 +114,8 @@ public data class UpdateResult(
     val message: LocalizedText? = null,
     /** How to show [message]; set whenever [message] is (spec §10). */
     val format: TextFormat? = null,
+    /** An https URL for the update screen's image (spec §6.0). */
+    val image: String? = null,
 ) {
     public companion object {
         public val NO_MANIFEST: UpdateResult = UpdateResult(Outcome.NONE, UpdateReason.NO_MANIFEST)
@@ -150,6 +152,7 @@ public fun evaluateUpdate(
                 p?.message != null -> p.format
                 else -> null
             },
+            image = imageOf(rule.image) ?: imageOf(p?.image),
         )
     } else {
         if (p == null) return UpdateResult(Outcome.NONE, UpdateReason.NO_PLATFORM)
@@ -166,6 +169,7 @@ public fun evaluateUpdate(
             storeUrl = storeUrl,
             message = if (outcome != Outcome.NONE) p.message else null,
             format = if (outcome != Outcome.NONE && p.message != null) p.format else null,
+            image = if (outcome != Outcome.NONE) imageOf(p.image) else null,
         )
     }
 
@@ -194,6 +198,11 @@ public fun evaluateUpdate(
     }
     return result
 }
+
+private val HTTPS_IMAGE = Regex("(?U)^https://\\S+$", RegexOption.IGNORE_CASE)
+
+/** Spec §6: only an `https://` URL counts as an image; anything else is left out. */
+internal fun imageOf(value: String?): String? = value?.takeIf { HTTPS_IMAGE.matches(it) }
 
 /** Spec §7. */
 public fun evaluateNotices(

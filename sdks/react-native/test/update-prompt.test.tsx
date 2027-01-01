@@ -162,9 +162,28 @@ describe('updatePromptContent and the view', () => {
       recommendedTitle: 'Доступно обновление',
       requiredTitle: 'Требуется обновление',
       blockedTitle: 'Эта версия больше не работает',
+      recommendedBody: 'Доступна новая версия с последними исправлениями и улучшениями.',
+      requiredBody: 'Эта версия больше не поддерживается. Обновите приложение, чтобы продолжить им пользоваться.',
+      blockedBody: 'Эта версия больше не работает. Обновите приложение, чтобы продолжить.',
       update: 'Обновить',
       later: 'Позже',
     });
     expect(updatePromptStrings(undefined).update).toBe('Update');
+  });
+  it('explains with the SDK body when the manifest gives no title and no body (spec §6.0)', () => {
+    const en = UPDATE_PROMPT_STRINGS.en;
+    const required = updatePromptContent({ ...state, outcome: 'required' }, undefined, en);
+    expect(required).toMatchObject({ title: en.requiredTitle, body: en.requiredBody, format: 'plain' });
+    const titled = updatePromptContent({ ...state, outcome: 'required' }, { title: 'Please update' }, en);
+    expect(titled?.title).toBe('Please update');
+    expect(titled).not.toHaveProperty('body');
+    const bodyOnly = updatePromptContent({ ...state, format: 'markdown' }, { body: '**Faster** sync' }, en);
+    expect(bodyOnly).toMatchObject({ title: en.recommendedTitle, body: '**Faster** sync', format: 'markdown' });
+  });
+  it("shows the manifest's image, else the app's own (spec §6.0)", () => {
+    const en = UPDATE_PROMPT_STRINGS.en;
+    expect(updatePromptContent(state, undefined, en)).not.toHaveProperty('image');
+    expect(updatePromptContent(state, undefined, en, 7)?.image).toBe(7);
+    expect(updatePromptContent({ ...state, image: 'https://cdn.example.com/u.png' }, undefined, en, 7)?.image).toEqual({ uri: 'https://cdn.example.com/u.png' });
   });
 });

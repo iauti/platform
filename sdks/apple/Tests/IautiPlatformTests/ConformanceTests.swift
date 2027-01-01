@@ -148,6 +148,7 @@ struct ConformanceTests {
         case "storeUrl": result.storeUrl
         case "url": result.url
         case "format": result.format?.rawValue
+        case "image": result.image
         default: "<unknown key \(key)>"
         }
       #expect(actual == expected.stringValue, "\(key)")

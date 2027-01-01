@@ -5,7 +5,7 @@ import {
   isObj, KNOWN_PLATFORMS, platformName, setKey, storeIdFrom, storeIdLabel, storeIdPlaceholder, storeUrlFor, VERSION_RE, type Obj,
 } from '@/lib/manifest-form';
 import { lookupAppStore, type StoreLookup } from '../actions';
-import { Field, ListInput, LocalizedFields, TextInput } from './fields';
+import { Field, ImageField, ListInput, LocalizedFields, TextInput } from './fields';
 
 interface Props {
   platforms: Obj;
@@ -164,6 +164,8 @@ function PlatformCard({ platform, value, onChange, onRemove, locale, seen, versi
         <div className="@2xl:col-span-2">
           <div className={`${eyebrow} mb-2`}>Update prompt text</div>
           <LocalizedFields value={value.message} locale={locale} onChange={(t) => set('message', t)} labels={{ action: 'Button (default: Update)' }} format={value.format} onFormat={(f) => set('format', f === 'plain' ? undefined : f)} />
+          <p className="mt-2 text-label text-muted">Left empty, the apps show their own title and a short line explaining why, in the user&apos;s language.</p>
+          <div className="mt-4"><ImageField value={value.image} onChange={(v) => set('image', v)} /></div>
         </div>
       </div></div>
     </Card>

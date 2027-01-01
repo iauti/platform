@@ -34,6 +34,9 @@
     <string name="iauti_platform_update_recommended_title">Update verfügbar</string>
     <string name="iauti_platform_update_required_title">Update erforderlich</string>
     <string name="iauti_platform_update_blocked_title">Diese Version funktioniert nicht mehr</string>
+    <string name="iauti_platform_update_recommended_body">Eine neue Version mit den neuesten Korrekturen und Verbesserungen ist verfügbar.</string>
+    <string name="iauti_platform_update_required_body">Diese Version wird nicht mehr unterstützt. Bitte aktualisieren Sie, um die App weiter zu nutzen.</string>
+    <string name="iauti_platform_update_blocked_body">Diese Version funktioniert nicht mehr. Bitte aktualisieren Sie, um fortzufahren.</string>
     <string name="iauti_platform_update_update">Aktualisieren</string>
     <string name="iauti_platform_update_later">Später</string>
 </resources>

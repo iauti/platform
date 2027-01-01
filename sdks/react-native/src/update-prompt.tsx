@@ -8,18 +8,25 @@
  * - `required` and `block`: a full-screen modal that cannot be dismissed, with Update only.
  * - `none` (and update `notice`s): nothing.
  *
+ * The screen (spec §6.0): an optional image (the manifest's `image`, else the `image` prop), the
+ * title, the message and the buttons. With no title and no body in the manifest, the SDK's own
+ * title and body for the outcome explain why.
+ *
  * Update opens the rule's link, the manifest's `storeUrl`, or the app's own store page
  * (`ops.updates.openStore()`). After Update on a recommended prompt it stays hidden until its
  * prompt key changes or the app launches again, like the native SDKs.
  */
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
   Text,
   useColorScheme,
   View,
+  type ImageSourcePropType,
+  type ImageStyle,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -33,6 +40,10 @@ export interface UpdatePromptStrings {
   recommendedTitle: string;
   requiredTitle: string;
   blockedTitle: string;
+  /** Shown under the SDK's own title when the manifest gives no title and no body. */
+  recommendedBody: string;
+  requiredBody: string;
+  blockedBody: string;
   update: string;
   later: string;
 }
@@ -43,6 +54,9 @@ export const UPDATE_PROMPT_STRINGS: Readonly<Record<'en' | 'de' | 'ro' | 'ru', U
     recommendedTitle: 'Update available',
     requiredTitle: 'Update required',
     blockedTitle: 'This version no longer works',
+    recommendedBody: 'A new version is available with the latest fixes and improvements.',
+    requiredBody: 'This version is no longer supported. Please update to keep using the app.',
+    blockedBody: 'This version has stopped working. Please update to continue.',
     update: 'Update',
     later: 'Later',
   },
@@ -50,6 +64,9 @@ export const UPDATE_PROMPT_STRINGS: Readonly<Record<'en' | 'de' | 'ro' | 'ru', U
     recommendedTitle: 'Update verfügbar',
     requiredTitle: 'Update erforderlich',
     blockedTitle: 'Diese Version funktioniert nicht mehr',
+    recommendedBody: 'Eine neue Version mit den neuesten Korrekturen und Verbesserungen ist verfügbar.',
+    requiredBody: 'Diese Version wird nicht mehr unterstützt. Bitte aktualisieren Sie, um die App weiter zu nutzen.',
+    blockedBody: 'Diese Version funktioniert nicht mehr. Bitte aktualisieren Sie, um fortzufahren.',
     update: 'Aktualisieren',
     later: 'Später',
   },
@@ -57,6 +74,9 @@ export const UPDATE_PROMPT_STRINGS: Readonly<Record<'en' | 'de' | 'ro' | 'ru', U
     recommendedTitle: 'Actualizare disponibilă',
     requiredTitle: 'Actualizare necesară',
     blockedTitle: 'Această versiune nu mai funcționează',
+    recommendedBody: 'Este disponibilă o versiune nouă, cu cele mai recente corecturi și îmbunătățiri.',
+    requiredBody: 'Această versiune nu mai este acceptată. Actualizați pentru a folosi în continuare aplicația.',
+    blockedBody: 'Această versiune nu mai funcționează. Actualizați pentru a continua.',
     update: 'Actualizați',
     later: 'Mai târziu',
   },
@@ -64,6 +84,9 @@ export const UPDATE_PROMPT_STRINGS: Readonly<Record<'en' | 'de' | 'ro' | 'ru', U
     recommendedTitle: 'Доступно обновление',
     requiredTitle: 'Требуется обновление',
     blockedTitle: 'Эта версия больше не работает',
+    recommendedBody: 'Доступна новая версия с последними исправлениями и улучшениями.',
+    requiredBody: 'Эта версия больше не поддерживается. Обновите приложение, чтобы продолжить им пользоваться.',
+    blockedBody: 'Эта версия больше не работает. Обновите приложение, чтобы продолжить.',
     update: 'Обновить',
     later: 'Позже',
   },
@@ -104,6 +127,8 @@ export interface UpdatePromptStyles {
   container: StyleProp<ViewStyle>;
   /** The dialog / the content column. */
   card: StyleProp<ViewStyle>;
+  /** The image above the title. */
+  image: StyleProp<ImageStyle>;
   title: StyleProp<TextStyle>;
   body: StyleProp<TextStyle>;
   link: StyleProp<TextStyle>;
@@ -116,6 +141,11 @@ export interface UpdatePromptStyles {
 export interface UpdatePromptProps {
   /** Your own words for any field; the manifest's title and action still win. */
   strings?: Partial<UpdatePromptStrings>;
+  /**
+   * An image above the title (`require('./update.png')` or `{ uri }`), for when the manifest sets
+   * none. The manifest's `image` wins, so the dashboard can swap it per rule.
+   */
+  image?: ImageSourcePropType;
   /** Colours; by default light or dark after the system appearance. */
   theme?: Partial<UpdatePromptTheme>;
   styles?: Partial<UpdatePromptStyles>;
@@ -132,6 +162,8 @@ export interface UpdatePromptProps {
 /** What one prompt shows. */
 export interface UpdatePromptContent {
   kind: 'recommended' | 'required' | 'block';
+  /** The manifest's image URL, else the app's own image. */
+  image?: ImageSourcePropType;
   title: string;
   body?: string;
   format: TextFormat;
@@ -145,16 +177,23 @@ export function updatePromptContent(
   state: UpdateState,
   text: { title?: string; body?: string; action?: string } | undefined,
   strings: UpdatePromptStrings,
+  appImage?: ImageSourcePropType,
 ): UpdatePromptContent | null {
   const kind = state.outcome;
   if (kind !== 'recommended' && kind !== 'required' && kind !== 'block') return null;
   if (!state.visible) return null;
-  const title = text?.title ?? (kind === 'block' ? strings.blockedTitle : kind === 'required' ? strings.requiredTitle : strings.recommendedTitle);
+  const own = kind === 'block' ? 'blocked' : kind;
+  // Spec §6.0: no title and no body in the manifest → the SDK's own title and body say why.
+  const bare = !text?.title && !text?.body;
+  const title = text?.title || strings[`${own}Title`];
+  const body = text?.body || (bare ? strings[`${own}Body`] : undefined);
+  const image: ImageSourcePropType | undefined = state.image ? { uri: state.image } : appImage;
   return {
     kind,
+    ...(image !== undefined ? { image } : {}),
     title,
-    ...(text?.body ? { body: text.body } : {}),
-    format: state.format ?? 'plain',
+    ...(body ? { body } : {}),
+    format: text?.body ? (state.format ?? 'plain') : 'plain',
     action: text?.action ?? strings.update,
     ...(kind === 'recommended' ? { later: strings.later } : {}),
   };
@@ -186,6 +225,7 @@ export function UpdatePromptView({ content, onUpdate, onLater, theme: t, styles:
         s.card,
       ]}
     >
+      {content.image !== undefined ? <PromptImage source={content.image} style={s.image} testID={`${testID}-image`} /> : null}
       <Text testID={`${testID}-title`} accessibilityRole="header" style={[{ color: t.text, fontSize: mandatory ? 26 : 20, fontWeight: '700' }, s.title]}>
         {content.title}
       </Text>
@@ -238,6 +278,41 @@ export function UpdatePromptView({ content, onUpdate, onLater, theme: t, styles:
 }
 
 /**
+ * The image above the title (spec §6.0): fitted, at most 180 points high, never cropped. It shows
+ * once its size is known; until then, or when it fails to load, the prompt shows without it.
+ */
+function PromptImage({ source, style, testID }: { source: ImageSourcePropType; style?: StyleProp<ImageStyle>; testID: string }): ReactElement | null {
+  const [ratio, setRatio] = useState<number | null>(() => {
+    const local = typeof source === 'number' ? Image.resolveAssetSource(source) : null;
+    return local?.width && local.height ? local.width / local.height : null;
+  });
+  const uri = typeof source === 'object' && source !== null && !Array.isArray(source) ? (source as { uri?: string }).uri : undefined;
+  useEffect(() => {
+    if (!uri) return;
+    let live = true;
+    Image.getSize(
+      uri,
+      (w, h) => { if (live && w > 0 && h > 0) setRatio(w / h); },
+      () => { if (live) setRatio(null); },
+    );
+    return () => { live = false; };
+  }, [uri]);
+  if (ratio === null) return null;
+  return (
+    <Image
+      testID={testID}
+      source={source}
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      resizeMode="contain"
+      onError={() => setRatio(null)}
+      style={[{ width: '100%', aspectRatio: ratio, maxHeight: 180, alignSelf: 'center' }, style]}
+    />
+  );
+}
+
+/**
  * Shows the update decision. Put it once inside `<PlatformProvider>`, near the root:
  *
  * ```tsx
@@ -247,7 +322,7 @@ export function UpdatePromptView({ content, onUpdate, onLater, theme: t, styles:
  * </PlatformProvider>
  * ```
  */
-export function UpdatePrompt({ strings, theme, styles, onLink, onUpdate, onLater, testID }: UpdatePromptProps = {}): ReactElement | null {
+export function UpdatePrompt({ strings, image, theme, styles, onLink, onUpdate, onLater, testID }: UpdatePromptProps = {}): ReactElement | null {
   const ops = usePlatform();
   const updates = ops.updates as UpdatesApi | undefined;
   if (!updates) throw new Error('IAUTI Platform: add .with(updates()) to use <UpdatePrompt />.');
@@ -258,7 +333,7 @@ export function UpdatePrompt({ strings, theme, styles, onLink, onUpdate, onLater
   if (state.outcome === 'recommended' && handledKey !== undefined && handledKey === state.promptKey) return null;
 
   const locale = ops.runtime.started$.get() ? ops.runtime.info().locale : undefined;
-  const content = updatePromptContent(state, updates.text(), updatePromptStrings(locale, strings));
+  const content = updatePromptContent(state, updates.text(), updatePromptStrings(locale, strings), image);
   return (
     <UpdatePromptView
       content={content}

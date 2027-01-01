@@ -34,6 +34,9 @@
     <string name="iauti_platform_update_recommended_title">Actualizare disponibilă</string>
     <string name="iauti_platform_update_required_title">Actualizare necesară</string>
     <string name="iauti_platform_update_blocked_title">Această versiune nu mai funcționează</string>
+    <string name="iauti_platform_update_recommended_body">Este disponibilă o versiune nouă, cu cele mai recente corecturi și îmbunătățiri.</string>
+    <string name="iauti_platform_update_required_body">Această versiune nu mai este acceptată. Actualizați pentru a folosi în continuare aplicația.</string>
+    <string name="iauti_platform_update_blocked_body">Această versiune nu mai funcționează. Actualizați pentru a continua.</string>
     <string name="iauti_platform_update_update">Actualizați</string>
     <string name="iauti_platform_update_later">Mai târziu</string>
 </resources>

@@ -99,6 +99,12 @@
         }
       }
     },
+    "image": {
+      "description": "An https URL of a PNG, JPEG or WebP shown above the update prompt's title (spec §6.0).",
+      "type": "string",
+      "pattern": "^https://",
+      "maxLength": 2048
+    },
     "textFormat": { "enum": ["plain", "markdown"], "default": "plain" },
     "outcome": { "enum": ["none", "notice", "recommended", "required", "block"] },
     "platform": {
@@ -111,7 +117,8 @@
         "skip": { "type": "array", "items": { "$ref": "#/$defs/version" } },
         "exempt": { "type": "array", "items": { "$ref": "#/$defs/version" } },
         "message": { "$ref": "#/$defs/text" },
-        "format": { "$ref": "#/$defs/textFormat" }
+        "format": { "$ref": "#/$defs/textFormat" },
+        "image": { "$ref": "#/$defs/image" }
       }
     },
     "rule": {
@@ -124,6 +131,7 @@
         "target": { "$ref": "#/$defs/version" },
         "message": { "$ref": "#/$defs/text" },
         "format": { "$ref": "#/$defs/textFormat" },
+        "image": { "$ref": "#/$defs/image" },
         "url": { "type": "string" }
       }
     },

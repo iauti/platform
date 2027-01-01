@@ -19,6 +19,13 @@ const REASON: Record<string, string> = {
   no_platform: 'No entry for this platform and no rule matched.',
   no_manifest: 'The manifest could not be read.',
 };
+/** The SDKs' own English text (spec §6.0), shown when the manifest gives no title and no body. */
+const DEFAULT_TITLE: Record<string, string> = { recommended: 'Update available', required: 'Update required', block: 'This version no longer works' };
+const DEFAULT_BODY: Record<string, string> = {
+  recommended: 'A new version is available with the latest fixes and improvements.',
+  required: 'This version is no longer supported. Please update to keep using the app.',
+  block: 'This version has stopped working. Please update to continue.',
+};
 const TONE = { none: 'success', notice: 'info', recommended: 'warn', required: 'danger', block: 'danger' } as const;
 
 /** "What does a user on 0.1.4 in Austria see?", answered by the same code the SDKs run. */
@@ -90,8 +97,12 @@ export function Preview({ draft, platforms, locales, versions = {} }: { draft: O
             {result.update.target ? <div className="text-label text-muted">Update to <span className="font-mono">{result.update.target}</span></div> : null}
             {result.update.outcome !== 'none' ? (
               <div className={`${insetClass} p-4`}>
-                <div className="font-bold text-ink">{result.text?.title ?? <span className="font-normal text-muted">App&apos;s default title</span>}</div>
-                <div className="mt-1 text-control text-body-2">{result.text?.body ? <Body source={result.text.body} format={result.update.format} /> : <span className="text-muted">App&apos;s default text</span>}</div>
+                {result.update.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- any host the app team uses
+                  <img src={result.update.image} alt="" className="mb-3 max-h-[120px] w-full object-contain" />
+                ) : null}
+                <div className="font-bold text-ink">{result.text?.title ?? <span className="font-normal text-muted">{DEFAULT_TITLE[result.update.outcome] ?? 'App\u2019s default title'} <span className="text-label">(app default)</span></span>}</div>
+                <div className="mt-1 text-control text-body-2">{result.text?.body ? <Body source={result.text.body} format={result.update.format} /> : result.text?.title ? null : <span className="text-muted">{DEFAULT_BODY[result.update.outcome]} <span className="text-label">(app default, in the user&apos;s language)</span></span>}</div>
                 <div className="mt-3 inline-block rounded-full bg-ink px-4 py-1.5 text-label font-bold text-on-accent">{result.text?.action ?? 'Update'}</div>
                 <div className="mt-2 truncate text-label text-muted">{result.update.url ?? result.update.storeUrl ?? <span className="font-semibold text-danger-fg">No store link for {platformName(platform)}: the button has nowhere to go</span>}</div>
               </div>

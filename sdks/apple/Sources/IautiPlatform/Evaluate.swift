@@ -154,13 +154,16 @@ public struct UpdateResult: Sendable, Hashable, Codable {
   public var message: LocalizedText?
   /// How to show `message`; set whenever `message` is (spec §10).
   public var format: TextFormat?
+  /// An https URL for the update screen's image (spec §6.0).
+  public var image: String?
 
   public init(
     outcome: Outcome, reason: UpdateReason, ruleId: String? = nil, target: String? = nil,
     storeUrl: String? = nil, url: String? = nil, message: LocalizedText? = nil,
-    format: TextFormat? = nil
+    format: TextFormat? = nil, image: String? = nil
   ) {
     self.format = format
+    self.image = image
     self.outcome = outcome
     self.reason = reason
     self.ruleId = ruleId
@@ -191,7 +194,8 @@ public func evaluateUpdate(
     result = UpdateResult(
       outcome: rule.outcome, reason: .rule, ruleId: rule.id, target: rule.target ?? p?.latest,
       storeUrl: storeUrl, url: rule.url, message: rule.message ?? p?.message,
-      format: rule.message != nil ? rule.format : p?.message != nil ? p?.format : nil)
+      format: rule.message != nil ? rule.format : p?.message != nil ? p?.format : nil,
+      image: imageOf(rule.image) ?? imageOf(p?.image))
   } else {
     guard let p else { return UpdateResult(outcome: .none, reason: .noPlatform) }
     if let minimum = p.minimum, cmp(minimum) < 0 {
@@ -207,6 +211,7 @@ public func evaluateUpdate(
       result.message = message
       result.format = p.format
     }
+    if result.outcome != .none { result.image = imageOf(p.image) }
   }
 
   // Floor: the minimum version is a hard line no rule can soften.
@@ -228,6 +233,13 @@ public func evaluateUpdate(
     }
   }
   return result
+}
+
+/// Spec §6: only an `https://` URL counts as an image; anything else is left out.
+public func imageOf(_ value: String?) -> String? {
+  guard let value, value.range(of: #"^https://\S+\z"#, options: [.regularExpression, .caseInsensitive]) != nil
+  else { return nil }
+  return value
 }
 
 /// Spec §7.

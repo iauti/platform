@@ -34,6 +34,9 @@
     <string name="iauti_platform_update_recommended_title">Доступно обновление</string>
     <string name="iauti_platform_update_required_title">Требуется обновление</string>
     <string name="iauti_platform_update_blocked_title">Эта версия больше не работает</string>
+    <string name="iauti_platform_update_recommended_body">Доступна новая версия с последними исправлениями и улучшениями.</string>
+    <string name="iauti_platform_update_required_body">Эта версия больше не поддерживается. Обновите приложение, чтобы продолжить им пользоваться.</string>
+    <string name="iauti_platform_update_blocked_body">Эта версия больше не работает. Обновите приложение, чтобы продолжить.</string>
     <string name="iauti_platform_update_update">Обновить</string>
     <string name="iauti_platform_update_later">Позже</string>
 </resources>

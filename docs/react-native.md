@@ -146,20 +146,27 @@ uses only React Native views (Modal, View, Text, Pressable), so it works in Expo
 Update calls `openStore()` and, on a recommended update, hides the dialog until its `promptKey`
 changes or the next launch. The manifest's title, body (plain or formatted) and action win; the
 rest is the SDK's own text in the device language (en, de, ro, ru, the same words as the native
-SDKs), and `strings` replaces any of it:
+SDKs), and `strings` replaces any of it. With no title and no body in the manifest, the prompt shows
+the SDK's title and a short line saying why (`requiredBody` and so on).
+
+**Image.** Set an image link on a platform or a rule in the dashboard (`image` in the manifest, an
+`https://` URL) and it shows above the title, at most 180 points high. Pass `image` for your own
+default (a bundled `require(...)` or `{ uri }`); the dashboard's image wins. It loads in the
+background: the prompt never waits for it, and a failed load leaves it out.
 
 ```tsx
 <UpdatePrompt
+  image={require('./assets/update.png')}
   strings={{ later: 'Not now' }}
   theme={{ accent: '#ff5a1f', onAccent: '#fff', radius: 8 }}   // default: light / dark after the system
-  styles={{ title: { fontFamily: 'Inter-Bold' } }}             // container, card, title, body, link, button, buttonText, later, laterText
+  styles={{ title: { fontFamily: 'Inter-Bold' } }}             // container, card, image, title, body, link, button, buttonText, later, laterText
   onUpdate={(state) => track('update_tapped', { target: state.target })}
 />
 ```
 
 Buttons have the `button` role and their label, the title is a header, and the modal content is
-`accessibilityViewIsModal`. testIDs: `update-prompt`, `-title`, `-body`, `-update`, `-later`
-(`testID` sets the prefix). For your own layout, `updatePromptContent(state, text, strings)`
+`accessibilityViewIsModal`. testIDs: `update-prompt`, `-image`, `-title`, `-body`, `-update`, `-later`
+(`testID` sets the prefix). For your own layout, `updatePromptContent(state, text, strings, image?)`
 gives what to show and `UpdatePromptView` the layout without state.
 
 Update opens the rule's `url`, else the platform's `storeUrl` from the manifest, else the app's

@@ -65,6 +65,8 @@ export interface PlatformEntry {
   exempt?: string[];
   message?: LocalizedText;
   format?: TextFormat;
+  /** An https URL shown above the update prompt's title (spec §6.0). */
+  image?: string;
 }
 export interface Rule {
   id: string;
@@ -73,6 +75,8 @@ export interface Rule {
   target?: string;
   message?: LocalizedText;
   format?: TextFormat;
+  /** An https URL shown above the update prompt's title (spec §6.0); wins over the platform's. */
+  image?: string;
   url?: string;
 }
 export interface Notice {

@@ -60,6 +60,9 @@ internal fun UpdatePromptStrings.resolve(lookup: Lookup): UpdatePromptStrings = 
     blockedTitle = blockedTitle.or(R.string.iauti_platform_update_blocked_title, lookup),
     update = update.or(R.string.iauti_platform_update_update, lookup),
     later = later.or(R.string.iauti_platform_update_later, lookup),
+    recommendedBody = recommendedBody.or(R.string.iauti_platform_update_recommended_body, lookup),
+    requiredBody = requiredBody.or(R.string.iauti_platform_update_required_body, lookup),
+    blockedBody = blockedBody.or(R.string.iauti_platform_update_blocked_body, lookup),
 )
 
 internal fun closeText(close: String, lookup: Lookup): String = close.or(R.string.iauti_platform_notices_close, lookup)

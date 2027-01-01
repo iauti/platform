@@ -164,6 +164,8 @@ export interface UpdateResult {
   message?: LocalizedText;
   /** How to show `message`: set whenever `message` is (spec §10). */
   format?: TextFormat;
+  /** An https URL for the update screen's image (spec §6.0). */
+  image?: string;
 }
 
 /** Builds every `UpdateResult` the evaluator returns (spec §6), one method per meaning. */
@@ -234,6 +236,8 @@ export function evaluateUpdate(
       result.format = formatOf(rule.message ? rule : p);
     }
     if (rule.url) result.url = rule.url;
+    const image = imageOf(rule) ?? imageOf(p);
+    if (image) result.image = image;
   } else {
     if (!p) return UpdateResultFactory.none('no_platform');
     if (p.minimum && cmp(p.minimum) < 0) result = UpdateResultFactory.belowMinimum(storeUrl);
@@ -246,6 +250,8 @@ export function evaluateUpdate(
       result.message = p.message;
       result.format = formatOf(p);
     }
+    const image = imageOf(p);
+    if (image && result.outcome !== 'none') result.image = image;
   }
 
   // Floor: the minimum version is a hard line no rule can soften.
@@ -271,6 +277,12 @@ export function evaluateUpdate(
       return UpdateResultFactory.none('store_not_ready', storeUrl);
   }
   return result;
+}
+
+/** Spec §6: only an `https://` URL counts as an image; anything else is left out. */
+export function imageOf(item: { image?: unknown } | undefined | null): string | undefined {
+  const v = item?.image;
+  return typeof v === 'string' && /^https:\/\/\S+$/i.test(v) ? v : undefined;
 }
 
 /** Spec §10: anything but `markdown` reads as `plain`, so an unknown future value stays safe. */

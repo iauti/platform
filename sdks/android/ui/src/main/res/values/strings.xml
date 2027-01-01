@@ -36,6 +36,9 @@
     <string name="iauti_platform_update_recommended_title">Update available</string>
     <string name="iauti_platform_update_required_title">Update required</string>
     <string name="iauti_platform_update_blocked_title">This version no longer works</string>
+    <string name="iauti_platform_update_recommended_body">A new version is available with the latest fixes and improvements.</string>
+    <string name="iauti_platform_update_required_body">This version is no longer supported. Please update to keep using the app.</string>
+    <string name="iauti_platform_update_blocked_body">This version has stopped working. Please update to continue.</string>
     <string name="iauti_platform_update_update">Update</string>
     <string name="iauti_platform_update_later">Later</string>
 </resources>

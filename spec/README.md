@@ -147,9 +147,11 @@ p = platforms[context.platform]                         (may be absent)
      target and version ≥ target                        → none "up_to_date"
      p.minOs and osVersion < p.minOs                    → none "os_unsupported"
      storeVersion known and storeVersion < target       → none "store_not_ready"
-6. result = { outcome, reason, ruleId?, target?, storeUrl: p.storeUrl, message, format }
+6. result = { outcome, reason, ruleId?, target?, storeUrl: p.storeUrl, message, format, image }
    message = rule.message ?? p.message (for rule outcomes); p.message for baseline outcomes;
    format = the format of whichever entry gave the message (§10)
+   image   = rule.image ?? p.image (for rule outcomes); p.image for baseline outcomes other
+             than none; only an `https://` URL counts, anything else is left out
 ```
 
 `block` is never softened by steps 4–5: a killed build stays killed even when the store or the OS
@@ -157,6 +159,23 @@ cannot offer the fix. `storeVersion` is optional input (the `StoreVersionSource`
 lookup fails it is unknown and step 5's store check is skipped.
 
 `no_platform` is returned (`none`) when there is neither a platform entry nor a matching rule.
+
+### 6.0 The update screen
+
+What the ready-made prompt of every SDK shows (React Native `<UpdatePrompt />`, SwiftUI
+`.platformUpdatePrompt(ops)`, Compose `PlatformUpdatePrompt(ops)`):
+
+- **Image**: the result's `image` (a URL), else the image the app passes in code, else none. It sits
+  above the title, at most 180 points high, scaled to fit, never cropped. It loads in the
+  background: the prompt shows at once without it, and a failed load leaves it out. The image is
+  decoration: the prompt never waits for it and it is hidden from screen readers.
+- **Title, body, button**: the message's text for the locale (§10). When the message gives neither
+  a title nor a body, the SDK shows its own title **and** its own body for the outcome
+  (`recommendedBody`, `requiredBody`, `blockedBody`, in en, de, ro and ru), so the screen always says
+  why. A message with a title and no body shows no body.
+- A `recommended` prompt with an image uses the SDK's own dialog, not a system alert (a system
+  alert cannot show one).
+- The image is not part of the prompt key (§6.1): changing only the image does not prompt again.
 
 ### 6.1 Prompt identity and dismissals
 

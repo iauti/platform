@@ -193,3 +193,25 @@ export function move<T>(list: T[], from: number, to: number): T[] {
   next.splice(to, 0, item as T);
   return next;
 }
+
+/** The update screen's image (spec §6.0): an https URL, shown above the prompt's title. */
+export function ImageField({ value, onChange, hint }: { value: unknown; onChange: (v: string) => void; hint?: string }) {
+  const url = typeof value === 'string' ? value : '';
+  const bad = url !== '' && !/^https:\/\/\S+$/i.test(url);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [url]);
+  return (
+    <Field
+      label="Image (optional)"
+      hint={bad ? <span className="text-danger-fg">Use an https:// link; the apps ignore anything else.</span> : broken ? <span className="text-danger-fg">This link does not load as an image.</span> : (hint ?? 'A PNG, JPEG or WebP link, shown above the title. At most 180 points high; wide images work best.')}
+    >
+      <div className="flex items-start gap-3">
+        <TextInput mono value={url} invalid={bad || broken} placeholder="https://cdn.example.com/update.png" onChange={onChange} />
+        {url && !bad && !broken ? (
+          // eslint-disable-next-line @next/next/no-img-element -- any host the app team uses
+          <img src={url} alt="" onError={() => setBroken(true)} className="h-10 w-16 shrink-0 rounded-field border border-line object-contain" />
+        ) : null}
+      </div>
+    </Field>
+  );
+}

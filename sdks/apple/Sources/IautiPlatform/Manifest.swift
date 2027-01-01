@@ -226,12 +226,16 @@ public struct PlatformEntry: Sendable, Hashable, Codable {
   public var skip, exempt: [String]?
   public var message: LocalizedText?
   public var format: TextFormat
+  /// An https URL shown above the update prompt's title (spec §6.0). Kept as written; the
+  /// evaluator uses it only when it is an `https://` URL.
+  public var image: String?
   public init(
     minimum: String? = nil, latest: String? = nil, minOs: String? = nil, storeUrl: String? = nil,
     skip: [String]? = nil, exempt: [String]? = nil, message: LocalizedText? = nil,
-    format: TextFormat = .plain
+    format: TextFormat = .plain, image: String? = nil
   ) {
     self.format = format
+    self.image = image
     self.minimum = minimum
     self.latest = latest
     self.minOs = minOs
@@ -249,12 +253,15 @@ public struct Rule: Sendable, Hashable, Codable {
   public var target: String?
   public var message: LocalizedText?
   public var format: TextFormat
+  /// An https URL shown above the update prompt's title (spec §6.0); wins over the platform's.
+  public var image: String?
   public var url: String?
   public init(
     id: String, when: Condition? = nil, outcome: Outcome, target: String? = nil,
-    message: LocalizedText? = nil, format: TextFormat = .plain, url: String? = nil
+    message: LocalizedText? = nil, format: TextFormat = .plain, image: String? = nil, url: String? = nil
   ) {
     self.format = format
+    self.image = image
     self.id = id
     self.when = when
     self.outcome = outcome
@@ -460,7 +467,7 @@ enum ManifestReader {
       minimum: v["minimum"]?.stringValue, latest: v["latest"]?.stringValue,
       minOs: v["minOs"]?.stringValue, storeUrl: v["storeUrl"]?.stringValue,
       skip: strings(v["skip"]), exempt: strings(v["exempt"]), message: v["message"].flatMap(text),
-      format: TextFormat.read(v["format"]))
+      format: TextFormat.read(v["format"]), image: v["image"]?.stringValue)
   }
 
   static func readWhen(_ v: JSONValue?) -> Condition?? {
@@ -477,7 +484,7 @@ enum ManifestReader {
     return Rule(
       id: id, when: when, outcome: outcome, target: v["target"]?.stringValue,
       message: v["message"].flatMap(text), format: TextFormat.read(v["format"]),
-      url: v["url"]?.stringValue)
+      image: v["image"]?.stringValue, url: v["url"]?.stringValue)
   }
 
   static func notice(_ v: JSONValue) -> Notice? {

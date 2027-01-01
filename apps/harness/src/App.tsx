@@ -10,6 +10,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { nextLinkCount, parseLink, parseLiveLink, type Route } from './links';
 import { scenario as findScenario } from './scenarios/catalogue';
 import { LiveScreen } from './ui/live';
+import { DemoScreen } from './ui/demo';
 import { LOCALES, ScenarioList, ScenarioScreen, type Settings } from './ui/screens';
 import { ThemeContext, themes } from './ui/theme';
 
@@ -48,6 +49,9 @@ export function App() {
   // `-harnessLiveKey ipk_…` points it at another project (the live e2e test's own).
   const [live, setLive] = useState(() => launchArgument('harnessLive') === '1');
   const [liveKey, setLiveKey] = useState(() => launchArgument('harnessLiveKey'));
+  // `-harnessDemo 1` or iauti-harness://demo opens the "My Notes" demo app (launch video).
+  const [demo, setDemo] = useState(() => launchArgument('harnessDemo') === '1');
+  const demoVersion = launchArgument('harnessDemoVersion');
   const theme = themes[settings.theme === 'system' ? (system === 'dark' ? 'dark' : 'light') : settings.theme];
 
   useEffect(() => {
@@ -57,6 +61,7 @@ export function App() {
       setRoute(r);
     };
     const onUrl = (url: string) => {
+      if (/^iauti-harness:\/\/demo\/?$/.test(url)) return setDemo(true);
       const l = parseLiveLink(url);
       if (!l) return open(parseLink(url));
       if (l.key) setLiveKey(l.key);
@@ -74,7 +79,9 @@ export function App() {
         <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'left', 'right']}>
           <View style={{ flex: 1 }} testID={`theme-is-${theme.scheme}`}>
-            {live ? (
+            {demo ? (
+              <DemoScreen {...(demoVersion ? { version: demoVersion } : {})} />
+            ) : live ? (
               <LiveScreen onBack={() => setLive(false)} key={liveKey ?? 'default'} liveKey={liveKey} />
             ) : scenario && route ? (
               <ScenarioScreen

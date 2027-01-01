@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button, Pill, eyebrow, panelClass } from '@/components/ui';
 import { describeWhen, isObj, OUTCOME_HELP, setKey, VERSION_RE, type Obj } from '@/lib/manifest-form';
 import { ConditionEditor } from './condition-editor';
-import { Field, ItemActions, LocalizedFields, move, Select, TextInput, Toggle } from './fields';
+import { Field, ImageField, ItemActions, LocalizedFields, move, Select, TextInput, Toggle } from './fields';
 
 const OUTCOME_TONE = { none: 'neutral', notice: 'info', recommended: 'warn', required: 'danger', block: 'danger' } as const;
 
@@ -79,6 +79,7 @@ export function RulesSection({ rules, onChange, locale, platforms, versions = []
               <div className={`${eyebrow} mb-2`}>Message (optional; otherwise the platform&apos;s)</div>
               <LocalizedFields value={r.message} locale={locale} onChange={(t) => set(i, setKey(r, 'message', t))} format={r.format} onFormat={(f) => set(i, setKey(r, 'format', f === 'plain' ? undefined : f))} />
             </div>
+            <ImageField value={r.image} onChange={(v) => set(i, setKey(r, 'image', v))} hint="Shown above the title instead of the platform's image." />
           </Item>
         );
       })}

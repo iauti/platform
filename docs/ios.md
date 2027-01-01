@@ -56,7 +56,7 @@ everything, including `format` (spec §10) and `parseText` for formatted bodies.
 import IautiPlatformUI
 
 ContentView()
-  .platformUpdatePrompt(ops)  // or strings: UpdatePromptStrings with your own text
+  .platformUpdatePrompt(ops)  // or strings: UpdatePromptStrings with your own text, image: Image("update")
   .platformNotices(ops)
 ```
 
