@@ -1,5 +1,17 @@
 # @iauti/platform
 
+## 0.8.0
+
+### Minor Changes
+
+- [#19](https://github.com/iauti/platform/pull/19) [`f02e735`](https://github.com/iauti/platform/commit/f02e735fffde836e8d22f1afb3cd366a470ff49d) Thanks [@gugell](https://github.com/gugell)! - Android no longer has to ask for an update Google Play does not have yet. `playUpdates()` (React Native, with `expo-in-app-updates`) and `playUpdatePlugin(context)` (Kotlin, new artifact `com.iautilabs.platform:update`) ask Play In-App Updates, and a recommended or required update waits until Play has one for this device and account. When Play cannot tell, the manifest decides alone. `updates.check()` now asks the store again while an update is held back; before, the first "not ready" answer stuck until the next launch.
+  
+  With a store source installed, a recommended or required update now waits for the store's first answer (at most 3 s in TypeScript) in every SDK, so a prompt no longer shows and vanishes. `block` still shows at once. TypeScript also asks the store when the manifest comes from the cache (not modified), and Swift asks again on refresh while an update is held back.
+
+- [#17](https://github.com/iauti/platform/pull/17) [`a828a58`](https://github.com/iauti/platform/commit/a828a586955a9afd67a8261dcb9188a93fbe7a8f) Thanks [@gugell](https://github.com/gugell)! - React Native hooks: one shake calls `useShakeToReport` once even with an inline callback, hooks that need a missing module say which `.with()` to add, and `useThreads()` keeps the same empty array without the feedback module. Declare your client once in `Register` and `usePlatform()` is typed without a type argument (`usePlatform<T>()` is deprecated). New `useUpdatesModule()`, `useNoticesModule()` and `useFeedbackModule()`, and named types for what the hooks return. `PlatformErrorBoundary` passes an error thrown by its `onError` to the client's `onError`.
+  
+  **Breaking:** `useNotices()` returns `getText(notice)` instead of `text(notice)`, so it no longer clashes with `useUpdate().text`, which is a value.
+
 ## 0.7.0
 
 ### Minor Changes
