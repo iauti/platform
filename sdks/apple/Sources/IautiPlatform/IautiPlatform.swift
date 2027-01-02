@@ -283,7 +283,8 @@ public final class IautiPlatform {
 
   private func evaluateAndCheckStore() async {
     evaluate()
-    if state.update.outcome == .recommended || state.update.outcome == .required, storeSource != nil {
+    // Without the last answer: an update it held back may be in the store by now.
+    if storeSource != nil, isDue(evaluateUpdate(manifest, context, facts: facts)) {
       await lookUpStoreVersion()
       evaluate()
     }
@@ -333,8 +334,16 @@ public final class IautiPlatform {
     }
   }
 
+  /// The store source answered (or failed) at least once this launch.
+  private var storeAnswered = false
+
+  private func isDue(_ update: UpdateResult) -> Bool {
+    update.outcome == .recommended || update.outcome == .required
+  }
+
   private func lookUpStoreVersion() async {
     guard let source = storeSource else { return }
+    defer { storeAnswered = true }
     let info = self.info
     if let listingSource = source as? any StoreListingSource {
       switch await withTimeout(Self.storeTimeout, { try await listingSource.listing(info: info) }) {
@@ -372,9 +381,24 @@ public final class IautiPlatform {
       now: now())
   }
 
+  /// A lookup started by `evaluate()` is on its way.
+  private var storeAsked = false
+
   private func evaluate() {
     let ctx = context
-    let update = evaluateUpdate(manifest, ctx, facts: facts, storeVersion: storeVersion)
+    var update = evaluateUpdate(manifest, ctx, facts: facts, storeVersion: storeVersion)
+    if isDue(update), storeSource != nil, !storeAnswered {
+      // Keep the decision until the store's first answer, so a prompt never shows and vanishes
+      // again (spec §6.1). A load asks the store itself; a fact set after it has to ask here.
+      update = state.update
+      if state.started, !storeAsked {
+        storeAsked = true
+        Task {
+          await self.lookUpStoreVersion()
+          self.evaluate()
+        }
+      }
+    }
     state.update = update
     let promptKey = updatePromptKey(update)
     state.updatePromptKey = promptKey

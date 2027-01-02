@@ -6,7 +6,7 @@ Types are from `@iauti/platform` (`src/plugin.ts`). Swift and Kotlin use the sam
 |---|---|---|---|
 | `platform` | one | everything | `reactNativePlatform()`, `memoryPlatform()` |
 | `configSource` | one | all modules | `staticConfig`, `bundledConfig`, `supabase`, `firebaseRemoteConfig` |
-| `storeVersion` | one | `updates` | `itunesLookup` |
+| `storeVersion` | one | `updates` | `itunesLookup`, `playUpdates()` |
 | `feedbackSink` | many (first = primary) | `feedback` | `webhookSink`, `mailSink`, `memorySink`, `supabase`, `firestoreSink`, `sentry` (mirror) |
 | `attachmentStore` | one | `feedback` | `supabase`, `firebaseStorageAttachments` |
 | `threadSource` | one | `feedback` replies | `supabase` |

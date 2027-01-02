@@ -241,6 +241,25 @@ class RuntimeTest {
     }
 
     @Test
+    fun aDueUpdateIsNeverPublishedBeforeTheStoreAnswers() = runBlocking {
+        val manifest = """{ "schemaVersion": 1, "platforms": { "android": { "minimum": "1.5.0" } } }"""
+        val storage = MemoryStorage()
+        builder(storage = storage).use(BundledConfig(manifest)).build().start() // cached for the next launch
+        var live = "1.4.0"
+        val recorder = Recorder()
+        val ops = builder(storage = storage).use(BundledConfig(manifest)).use(object : StoreVersionSource {
+            override suspend fun latestVersion(info: AppInfo) = live
+        }).use(Plugin(name = "recorder", hooks = recorder.hooks)).build()
+        ops.start()
+        ops.start() // back in the foreground
+        assertFalse("update:required" in recorder.events, recorder.events.toString())
+        assertEquals(UpdateReason.STORE_NOT_READY, ops.updates.state.value.reason)
+        live = "1.5.0"
+        ops.start()
+        assertEquals(Outcome.REQUIRED, ops.updates.state.value.outcome)
+    }
+
+    @Test
     fun dismissRecommendedPersistsPerTarget() = runBlocking {
         val storage = MemoryStorage()
         val ops = builder(storage = storage).use(BundledConfig(MANIFEST)).build()

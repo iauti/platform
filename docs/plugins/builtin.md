@@ -19,7 +19,8 @@ From `@iauti/platform-react-native`:
 | `reactNativePlatform({ storage?, info?, shakeThreshold? })` | platform | See [react-native.md](../react-native.md) for which Expo modules it uses. |
 | `mmkvStorage(mmkv)`, `asyncStorage(AsyncStorage)` | — | Storage adapters. |
 | `storeReview()` | reviewPresenter | `expo-store-review`. |
+| `playUpdates()` | storeVersion | Google Play In-App Updates through `expo-in-app-updates`. Android only; add it after `itunesLookup()`. |
 | `mailSink({ to, subject?, name? })` | feedbackSink | Opens the mail composer with the report as text. No attachments. |
 
-Native equivalents: `StaticConfig`, `BundledConfig`, `WebhookSink`, `ITunesLookup`,
+Native equivalents: `StaticConfig`, `BundledConfig`, `WebhookSink`, `ITunesLookup` / `PlayUpdateSource`,
 `UserDefaultsStorage` / `SharedPreferencesStorage`, `StoreKitReview` / `PlayReviewPresenter`.

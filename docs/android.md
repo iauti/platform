@@ -4,14 +4,15 @@ The Kotlin SDK. It reads your manifest on launch and decides on the device:
 update outcome, notices, feedback form, review prompt. It follows [the spec](../spec/README.md)
 and passes every case in `spec/conformance`.
 
-Six artifacts, group `com.iautilabs.platform`, version `0.7.0`:
+Seven artifacts, group `com.iautilabs.platform`, version `0.7.0`:
 
 | Artifact | What it is |
 |---|---|
 | `com.iautilabs.platform:core` | Pure Kotlin/JVM. Rules, plugin API, runtime, built-in plugins. |
 | `com.iautilabs.platform:cloud` | Pure Kotlin/JVM. `PlatformCloud(key)`: manifest, feedback, check-ins and reply threads from IAUTI Platform Cloud. |
 | `com.iautilabs.platform:android` | App info from `PackageManager`, `SharedPreferencesStorage`, Play Store links, `AccelerometerShake`. |
-| `com.iautilabs.platform:review` | Google Play in-app review. The only module that pulls Play libraries. |
+| `com.iautilabs.platform:review` | Google Play in-app review. Pulls the Play review library. |
+| `com.iautilabs.platform:update` | Asks Google Play whether it has an update for this device (In-App Updates). Pulls the Play app-update library. |
 | `com.iautilabs.platform:sentry` | Sentry glue. No dependency on `io.sentry`; you pass three calls in. |
 | `com.iautilabs.platform:ui` | Optional Compose UI: update prompt, notices, feedback form and prompt, formatted text. Pulls Compose Material 3. |
 
@@ -29,6 +30,7 @@ dependencies {
     implementation("com.iautilabs.platform:cloud:0.7.0")   // IAUTI Platform Cloud (or your own server)
     implementation("com.iautilabs.platform:android:0.7.0")
     implementation("com.iautilabs.platform:review:0.7.0")  // optional: Play in-app review
+    implementation("com.iautilabs.platform:update:0.7.0")  // optional: no prompt before Play has the update
     implementation("com.iautilabs.platform:sentry:0.7.0")  // optional: Sentry tags and feedback mirror
     implementation("com.iautilabs.platform:ui:0.7.0")      // optional: ready-made Compose prompts
 }
@@ -108,6 +110,7 @@ class App : Application() {
             .use(storage)
             .use(PlatformCloud(key = "ipk_…", storage = storage))  // manifest, feedback, check-ins
             .use(playReviewPlugin { currentActivity })   // from com.iautilabs.platform:review
+            .use(playUpdatePlugin(this))                 // from com.iautilabs.platform:update
             .facts { factsOf("plan" to billing.plan()) }  // optional, 300 ms budget
             .build()
 
@@ -365,6 +368,7 @@ whether the sheet really appears.
 | `MemoryStorage()` | `KeyValueStorage` | The default. Nothing survives a restart. |
 | `SharedPreferencesStorage(context)` | `KeyValueStorage` | `com.iautilabs.platform:android`. Private file `iauti-platform`. |
 | `PlayReviewPresenter { activity }` / `playReviewPlugin { activity }` | `ReviewPresenter` | `com.iautilabs.platform:review`. Play In-App Review. |
+| `PlayUpdateSource(context)` / `playUpdatePlugin(context)` | `StoreVersionSource` | `com.iautilabs.platform:update`. See [Is the update on Play yet?](#is-the-update-on-play-yet) |
 | `sentryPlugin(...)` | hooks, context, sink, error source | `com.iautilabs.platform:sentry`. See below. |
 | `AccelerometerShake(context, thresholdG, minIntervalMs)` | `ShakeSource` | `com.iautilabs.platform:android`. Shakes for the feedback prompt, sensor on only while the prompt is collected. |
 
@@ -376,6 +380,19 @@ mapping as the React Native SDK).
 
 `PlayStoreUrl.web(packageName)` gives the `storeUrl` for your manifest.
 `PlayStoreUrl.open(context, url)` opens the Play app, or the browser.
+
+### Is the update on Play yet?
+
+With `playUpdatePlugin(context)` a recommended or required update shows only once Google Play has
+an update **for this device and account**: not while the release is in review, and not before a
+staged rollout reaches the user (`store_not_ready` until then). It only asks Play; it never starts
+Play's own update flow. `block` is never held back.
+
+- Play says whether there is an update, not its version name. If it serves an update older than
+  your manifest's target, the prompt shows.
+- The Play app caches its answer, so a prompt can come some hours after the release is live.
+- When Play cannot tell (no Play Store, a sideloaded or debug build) or does not answer in time,
+  the manifest decides alone, as without the plugin.
 
 ## Plugins
 

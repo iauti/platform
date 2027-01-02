@@ -12,6 +12,7 @@ const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const OPTIONAL_PEERS = [
   'expo-application',
   'expo-constants',
+  'expo-in-app-updates',
   'expo-localization',
   'expo-screen-capture',
   'expo-sensors',
@@ -62,6 +63,7 @@ describe('optional peers are safe for Metro', () => {
   // it without linking should pass `storage`).
   it.each([
     ['expo-application', "expoLinked('ExpoApplication')"],
+    ['expo-in-app-updates', "expoLinked('ExpoInAppUpdates')"],
     ['expo-localization', "expoLinked('ExpoLocalization')"],
     ['expo-screen-capture', "expoLinked('ExpoScreenCapture')"],
     ['expo-sensors', "expoLinked('ExponentAccelerometer')"],

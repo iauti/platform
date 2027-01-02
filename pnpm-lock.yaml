@@ -530,7 +530,10 @@ importers:
         version: 58.1.2(expo@58.1.4)
       expo-constants:
         specifier: '*'
-        version: 58.0.16(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.21)(@types/react@19.3.0)(react@19.3.0))(typescript@7.0.2)
+        version: 58.0.16(expo@58.1.4)(react-native@0.88.1(@babel/core@7.29.21)(@types/react@19.3.0)(react@19.3.0))(typescript@7.0.2)
+      expo-in-app-updates:
+        specifier: '*'
+        version: 0.14.0(expo@58.1.4)(react-native@0.88.1(@babel/core@7.29.21)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       expo-localization:
         specifier: '*'
         version: 58.0.5(expo@58.1.4)(react@19.3.0)
@@ -567,7 +570,7 @@ importers:
         version: 19.3.0
       babel-preset-expo:
         specifier: 58.0.31
-        version: 58.0.31(@babel/core@7.29.21)(@babel/runtime@7.29.20)(expo@58.0.26)(react-refresh@0.14.2)
+        version: 58.0.31(@babel/core@7.29.21)(@babel/runtime@7.29.20)(expo@58.1.4)(react-refresh@0.14.2)
       react:
         specifier: 'catalog:'
         version: 19.3.0
@@ -4131,6 +4134,13 @@ packages:
 
   expo-font@58.0.12:
     resolution: {integrity: sha512-5m8TJrQ27DT1815P066HBtcHINgD8yuIqH4ca2ZyYwCsPa4QZ8UzOBDtrHnAMWMAlAgol+PGVj9aKeoYov70JA==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
+
+  expo-in-app-updates@0.14.0:
+    resolution: {integrity: sha512-xuydmLulu4avTB0/I+aCs5Tnh/kKdJyZGwnP8jmr5+IwcV49xtw+I66BbNlZfc2Al8dRKkrj5kUBzil+C5btmA==}
     peerDependencies:
       expo: '*'
       react: '*'
@@ -9566,6 +9576,12 @@ snapshots:
       react-native: 0.88.1(@babel/core@7.29.21)(@types/react@19.3.0)(react@19.3.0)
 
   expo-font@58.0.12(expo@58.1.4)(react-native@0.88.1(@babel/core@7.29.21)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
+    dependencies:
+      expo: 58.1.4(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)(typescript@7.0.2)
+      react: 19.3.0
+      react-native: 0.88.1(@babel/core@7.29.21)(@types/react@19.3.0)(react@19.3.0)
+
+  expo-in-app-updates@0.14.0(expo@58.1.4)(react-native@0.88.1(@babel/core@7.29.21)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
     dependencies:
       expo: 58.1.4(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)(typescript@7.0.2)
       react: 19.3.0

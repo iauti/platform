@@ -200,6 +200,9 @@ key     = outcome + ":" + (ruleId ?? "") + ":" + (target ?? "") + ":" + hex8(fnv
   `block` show immediately. Anything else is shown only after this launch's config load finished
   (fresh, not modified, failed or timed out), so a prompt never shows text a fresher manifest is
   about to replace.
+- **The store's answer first.** With a store source installed, `required` and `recommended` wait
+  for its first answer of this launch (an answer, a failure or a timeout), so a prompt never shows
+  and then vanishes as `store_not_ready`. `block` never waits.
 
 ## 7. Notices
 

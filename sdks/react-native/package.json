@@ -70,6 +70,7 @@
     "react-native": ">=0.74",
     "expo-application": "*",
     "expo-constants": "*",
+    "expo-in-app-updates": "*",
     "expo-localization": "*",
     "expo-screen-capture": "*",
     "expo-sensors": "*",
@@ -83,6 +84,9 @@
       "optional": true
     },
     "expo-constants": {
+      "optional": true
+    },
+    "expo-in-app-updates": {
       "optional": true
     },
     "expo-localization": {

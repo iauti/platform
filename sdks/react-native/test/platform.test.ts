@@ -1,12 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { opened, Platform } from './react-native.mock';
 import {
+  bundledConfig,
   createPlatform,
   feedback,
   installSourceFromInstaller,
+  itunesLookup,
   mailSink,
   memoryStorage,
   mmkvStorage,
+  playUpdates,
   reactNativePlatform,
   updates,
   type ReactNativeModules,
@@ -41,6 +44,41 @@ describe('react native platform', () => {
     expect(v4.get('a')).toBe('1');
     v4.remove('a');
     expect(v4.get('a')).toBeNull();
+  });
+});
+
+describe('playUpdates', () => {
+  afterEach(() => {
+    Platform.OS = 'ios';
+  });
+  const check = async (os: string, checkForUpdate: () => Promise<{ updateAvailable: boolean }>) => {
+    Platform.OS = os;
+    const itunes = vi.fn(async () => new Response(JSON.stringify({ results: [{ version: '1.4.5' }] })));
+    const ops = createPlatform({ app: 'suitcase', onError: () => {} })
+      .use(reactNativePlatform({ storage: memoryStorage(), info: { version: '1.4.0', bundleId: 'com.x' } }))
+      .use(bundledConfig({ schemaVersion: 1, platforms: { ios: { latest: '1.5.0' }, android: { latest: '1.5.0' } } }))
+      .use(itunesLookup({ fetch: itunes as never }))
+      .use(playUpdates({ checkForUpdate }))
+      .with(updates());
+    await ops.start();
+    return { state: await ops.updates.check(), itunes };
+  };
+
+  it('holds the prompt back while Play has no update for this device', async () => {
+    expect((await check('android', async () => ({ updateAvailable: false }))).state.reason).toBe('store_not_ready');
+  });
+
+  it('lets the manifest decide when Play has one or cannot tell', async () => {
+    expect((await check('android', async () => ({ updateAvailable: true }))).state.outcome).toBe('recommended');
+    expect((await check('android', () => Promise.reject(new Error('not owned')))).state.outcome).toBe('recommended');
+  });
+
+  it('leaves iOS to itunesLookup', async () => {
+    const play = vi.fn(async () => ({ updateAvailable: true }));
+    const { state, itunes } = await check('ios', play);
+    expect(state.reason).toBe('store_not_ready');
+    expect(itunes).toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
   });
 });
 

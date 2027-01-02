@@ -15,7 +15,7 @@ same JSON in a static file (`StaticConfig(url:)`, see [hosting.md](hosting.md)).
 | Recommended update with "Later" | write it | built in, "Later" remembered until the rule or text changes |
 | Kill switch for one broken build | write it | a rule with `"outcome": "block"` |
 | Target by OS version, region, TestFlight, rollout % | write it | rules in the same JSON |
-| Don't ask for an update the store doesn't serve yet, or that the OS can't install | rarely | yes: `minOs`, and on iOS the App Store version with `.use(itunesLookup())` |
+| Don't ask for an update the store doesn't serve yet, or that the OS can't install | rarely | yes: `minOs`, and the store's answer with `.use(itunesLookup())` (iOS) and `.use(playUpdates())` (Android) |
 | Offline or slow network | depends | cached on the device, never blocks more than 1.5 s at start |
 | Text in the user's language | write it | per locale in the manifest, SDK text in en, de, ro, ru |
 
