@@ -73,6 +73,11 @@ export function usePlatformModule<K extends keyof PlatformModules>(key: K): NonN
   return api;
 }
 
+/** The feedback module. Throws, naming the fix, when the client was built without it. */
+export function useFeedbackModule(): FeedbackApi {
+  return usePlatformModule('feedback');
+}
+
 export function useStore<T>(store: Store<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
@@ -106,11 +111,11 @@ export function useNotices(): UseNoticesResult {
 }
 
 export function useFeedbackConfig(): FeedbackConfig {
-  return useStore(usePlatformModule('feedback').config$);
+  return useStore(useFeedbackModule().config$);
 }
 
 export function usePendingReports(): number {
-  return useStore(usePlatformModule('feedback').pending$);
+  return useStore(useFeedbackModule().pending$);
 }
 
 /** The user's conversations with the team. Empty, not an error, when the client has no feedback module. */
@@ -121,7 +126,7 @@ export function useThreads(): Thread[] {
 
 /** Calls `onShake` when the manifest turns shake-to-report on. */
 export function useShakeToReport(onShake: () => void): void {
-  const feedback = usePlatformModule('feedback');
+  const feedback = useFeedbackModule();
   const latest = useLatest(onShake);
   // Subscribed once: a new subscription also restarts the sensor's debounce, and one shake would call twice.
   useEffect(() => feedback.onShake(() => latest.current()), [feedback, latest]);
@@ -129,7 +134,7 @@ export function useShakeToReport(onShake: () => void): void {
 
 /** The current feedback prompt (after a shake or an error), or null. */
 export function useFeedbackPrompt(): FeedbackPrompt | null {
-  return useStore(usePlatformModule('feedback').prompt$);
+  return useStore(useFeedbackModule().prompt$);
 }
 
 /** What `useFeedbackSwitches()` gives. */
@@ -143,7 +148,7 @@ export interface UseFeedbackSwitchesResult {
  * the manifest turns on with `userCanDisable`. `set` keeps the choice on the device.
  */
 export function useFeedbackSwitches(): UseFeedbackSwitchesResult {
-  const feedback = usePlatformModule('feedback');
+  const feedback = useFeedbackModule();
   return { switches: useStore(feedback.switches$), set: feedback.setTriggerEnabled };
 }
 
@@ -159,7 +164,7 @@ const opened = new WeakSet<FeedbackPrompt>();
  * Use it instead of `useShakeToReport`, not with it, or a shake opens the form twice.
  */
 export function useFeedbackTrigger(open: (prompt: FeedbackPrompt) => void): void {
-  const feedback = usePlatformModule('feedback');
+  const feedback = useFeedbackModule();
   const latest = useLatest(open);
   useEffect(() => {
     const handle = (prompt: FeedbackPrompt | null) => {

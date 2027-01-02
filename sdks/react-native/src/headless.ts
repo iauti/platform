@@ -26,12 +26,12 @@ import { NO_THREADS, useLatest, useOptionalStore } from './internal';
 import {
   PlatformContext,
   useFeedbackConfig,
+  useFeedbackModule,
   useFeedbackPrompt,
   useFeedbackSwitches,
   useFeedbackTrigger,
   useNotices,
   usePendingReports,
-  usePlatformModule,
   useStore,
 } from './react';
 
@@ -81,7 +81,7 @@ export interface FeedbackPromptsOptions {
  * 'offer'` the screen is captured before anything covers it. Mount once, near the root.
  */
 export function useFeedbackPrompts(options: FeedbackPromptsOptions): void {
-  const feedback = usePlatformModule('feedback');
+  const feedback = useFeedbackModule();
   const latest = useLatest(options);
   useFeedbackTrigger((prompt) => {
     if (latest.current.isFormOpen()) return;
@@ -136,7 +136,7 @@ export interface FeedbackFormState {
  * its outcome. Leaving without sending answers the prompt and drops the screenshot.
  */
 export function useFeedbackForm(): FeedbackFormState {
-  const feedback = usePlatformModule('feedback');
+  const feedback = useFeedbackModule();
   const config = useFeedbackConfig();
   const pending = usePendingReports();
   const prompt = useFeedbackPrompt();
@@ -228,7 +228,7 @@ const byTime = (a: ThreadMessage, b: ThreadMessage) => a.at.localeCompare(b.at);
 
 /** One conversation: loaded again when new replies arrive, marked read once loaded. */
 export function useFeedbackThread(thread: Thread): FeedbackThreadState {
-  const feedback = usePlatformModule('feedback');
+  const feedback = useFeedbackModule();
   const [messages, setMessages] = useState<ThreadMessage[] | null>(null);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
