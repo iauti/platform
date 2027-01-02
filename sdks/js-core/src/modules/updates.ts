@@ -1,4 +1,5 @@
 import { evaluateUpdate, pickText, updatePromptKey, UpdateResultFactory, type UpdateResult } from '../evaluate';
+import type { MessageText } from '../manifest';
 import type { AppInfo } from '../plugin';
 import { derived, type Module, type Runtime } from '../runtime';
 import { createStore, type Store } from '../store';
@@ -39,7 +40,7 @@ export interface UpdatesApi {
    */
   openStore(): Promise<void>;
   /** Title / body / action in the device locale. */
-  text(): { title?: string; body?: string; action?: string } | undefined;
+  text(): MessageText | undefined;
 }
 
 /**

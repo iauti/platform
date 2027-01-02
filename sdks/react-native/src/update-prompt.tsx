@@ -22,6 +22,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   useColorScheme,
   View,
@@ -31,8 +32,8 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import type { TextFormat, UpdateState, UpdatesApi } from '@iauti/platform';
-import { usePlatform, useStore } from './react';
+import type { MessageText, TextFormat, UpdateState } from '@iauti/platform';
+import { usePlatform, usePlatformModule, useStore } from './react';
 import { PlatformText } from './text';
 
 /** The words the prompt uses when the manifest gives none. */
@@ -175,7 +176,7 @@ export interface UpdatePromptContent {
 /** What the prompt shows for `state`, or null for nothing. Pure, for your own layout or tests. */
 export function updatePromptContent(
   state: UpdateState,
-  text: { title?: string; body?: string; action?: string } | undefined,
+  text: MessageText | undefined,
   strings: UpdatePromptStrings,
   appImage?: ImageSourcePropType,
 ): UpdatePromptContent | null {
@@ -210,6 +211,24 @@ export interface UpdatePromptViewProps {
   testID?: string;
 }
 
+/** The fixed part of the layout; colours and radius come from the theme, `styles` goes on top. */
+const base = StyleSheet.create({
+  screen: { flex: 1 },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  page: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', justifyContent: 'center', padding: 24, paddingVertical: 48, gap: 16 },
+  dialog: { width: '100%', maxWidth: 420, maxHeight: '85%', padding: 24, gap: 16 },
+  image: { width: '100%', maxHeight: 180, alignSelf: 'center' },
+  title: { fontSize: 20, fontWeight: '700' },
+  pageTitle: { fontSize: 26 },
+  bodyScroll: { flexGrow: 0, flexShrink: 1 },
+  body: { fontSize: 16, lineHeight: 22 },
+  button: { paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center', minHeight: 48, justifyContent: 'center' },
+  buttonText: { fontSize: 17, fontWeight: '600' },
+  later: { paddingVertical: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
+  laterPressed: { opacity: 0.6 },
+  laterText: { fontSize: 16 },
+});
+
 /** The prompt's layout, without state: the modal for `content`, or null. */
 export function UpdatePromptView({ content, onUpdate, onLater, theme: t, styles: s = {}, onLink, testID = 'update-prompt' }: UpdatePromptViewProps): ReactElement | null {
   if (!content) return null;
@@ -219,22 +238,20 @@ export function UpdatePromptView({ content, onUpdate, onLater, theme: t, styles:
       testID={testID}
       accessibilityViewIsModal
       style={[
-        mandatory
-          ? { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', justifyContent: 'center', padding: 24, paddingVertical: 48, gap: 16 }
-          : { width: '100%', maxWidth: 420, maxHeight: '85%', backgroundColor: t.background, borderRadius: t.radius, padding: 24, gap: 16 },
+        mandatory ? base.page : [base.dialog, { backgroundColor: t.background, borderRadius: t.radius }],
         s.card,
       ]}
     >
       {content.image !== undefined ? <PromptImage source={content.image} style={s.image} testID={`${testID}-image`} /> : null}
-      <Text testID={`${testID}-title`} accessibilityRole="header" style={[{ color: t.text, fontSize: mandatory ? 26 : 20, fontWeight: '700' }, s.title]}>
+      <Text testID={`${testID}-title`} accessibilityRole="header" style={[base.title, mandatory && base.pageTitle, { color: t.text }, s.title]}>
         {content.title}
       </Text>
       {content.body ? (
-        <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} testID={`${testID}-body`}>
+        <ScrollView style={base.bodyScroll} testID={`${testID}-body`}>
           <PlatformText
             source={content.body}
             format={content.format}
-            style={[{ color: t.text, fontSize: 16, lineHeight: 22 }, s.body]}
+            style={[base.body, { color: t.text }, s.body]}
             linkStyle={[{ color: t.accent }, s.link]}
             {...(onLink ? { onLink } : {})}
           />
@@ -246,11 +263,12 @@ export function UpdatePromptView({ content, onUpdate, onLater, theme: t, styles:
         accessibilityLabel={content.action}
         onPress={onUpdate}
         style={({ pressed }) => [
-          { backgroundColor: t.accent, borderRadius: t.radius, paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center', minHeight: 48, justifyContent: 'center', opacity: pressed ? 0.8 : 1 },
+          base.button,
+          { backgroundColor: t.accent, borderRadius: t.radius, opacity: pressed ? 0.8 : 1 },
           s.button,
         ]}
       >
-        <Text style={[{ color: t.onAccent, fontSize: 17, fontWeight: '600' }, s.buttonText]}>{content.action}</Text>
+        <Text style={[base.buttonText, { color: t.onAccent }, s.buttonText]}>{content.action}</Text>
       </Pressable>
       {content.later ? (
         <Pressable
@@ -258,9 +276,9 @@ export function UpdatePromptView({ content, onUpdate, onLater, theme: t, styles:
           accessibilityRole="button"
           accessibilityLabel={content.later}
           onPress={onLater}
-          style={({ pressed }) => [{ paddingVertical: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 }, s.later]}
+          style={({ pressed }) => [base.later, pressed && base.laterPressed, s.later]}
         >
-          <Text style={[{ color: t.muted, fontSize: 16 }, s.laterText]}>{content.later}</Text>
+          <Text style={[base.laterText, { color: t.muted }, s.laterText]}>{content.later}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -268,11 +286,11 @@ export function UpdatePromptView({ content, onUpdate, onLater, theme: t, styles:
   return mandatory ? (
     // Back on Android does nothing: the app must not continue.
     <Modal visible animationType="fade" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={() => {}}>
-      <View style={[{ flex: 1, backgroundColor: t.background }, s.container]}>{column}</View>
+      <View style={[base.screen, { backgroundColor: t.background }, s.container]}>{column}</View>
     </Modal>
   ) : (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onLater}>
-      <View style={[{ flex: 1, backgroundColor: t.backdrop, alignItems: 'center', justifyContent: 'center', padding: 24 }, s.container]}>{column}</View>
+      <View style={[base.backdrop, { backgroundColor: t.backdrop }, s.container]}>{column}</View>
     </Modal>
   );
 }
@@ -307,7 +325,7 @@ function PromptImage({ source, style, testID }: { source: ImageSourcePropType; s
       importantForAccessibility="no-hide-descendants"
       resizeMode="contain"
       onError={() => setRatio(null)}
-      style={[{ width: '100%', aspectRatio: ratio, maxHeight: 180, alignSelf: 'center' }, style]}
+      style={[base.image, { aspectRatio: ratio }, style]}
     />
   );
 }
@@ -324,8 +342,7 @@ function PromptImage({ source, style, testID }: { source: ImageSourcePropType; s
  */
 export function UpdatePrompt({ strings, image, theme, styles, onLink, onUpdate, onLater, testID }: UpdatePromptProps = {}): ReactElement | null {
   const ops = usePlatform();
-  const updates = ops.updates as UpdatesApi | undefined;
-  if (!updates) throw new Error('IAUTI Platform: add .with(updates()) to use <UpdatePrompt />.');
+  const updates = usePlatformModule('updates');
   const state = useStore(updates.state$);
   const scheme = useColorScheme();
   // Fetch the manifest's image as soon as it is known, so it is usually ready when the prompt opens.

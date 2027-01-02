@@ -12,6 +12,7 @@ vi.mock('react', async (original) => {
     useRef: <T,>(value: T) => ({ current: value }),
     useState: <T,>(init: T | (() => T)) => [typeof init === 'function' ? (init as () => T)() : init, () => {}],
     useCallback: <T,>(fn: T) => fn,
+    useLayoutEffect: (effect: () => void) => effect(),
     useSyncExternalStore: <T,>(_subscribe: unknown, get: () => T) => get(),
     useEffect: (effect: () => void | (() => void)) => {
       const cleanup = effect();

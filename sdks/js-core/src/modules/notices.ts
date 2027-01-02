@@ -1,5 +1,5 @@
 import { evaluateNotices, pickText } from '../evaluate';
-import type { Notice } from '../manifest';
+import type { MessageText, Notice } from '../manifest';
 import { derived, type Module } from '../runtime';
 import { createStore, type Store } from '../store';
 
@@ -8,7 +8,7 @@ export interface NoticesApi {
   get(): Notice[];
   dismiss(id: string): Promise<void>;
   /** A notice's text in the device locale. */
-  text(notice: Notice): { title?: string; body?: string; action?: string } | undefined;
+  text(notice: Notice): MessageText | undefined;
 }
 
 export function notices(): Module<'notices', NoticesApi> {

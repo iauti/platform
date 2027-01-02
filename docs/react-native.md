@@ -105,6 +105,11 @@ export const ops = createPlatform({ app: 'suitcase' })
   .with(notices())
   .with(feedback())
   .with(review());
+
+// Once: `usePlatform()` then returns this client's type everywhere.
+declare module '@iauti/platform-react-native' {
+  interface Register { ops: typeof ops }
+}
 ```
 
 ```tsx
@@ -232,8 +237,8 @@ Add `itunesLookup()` so iOS users are never sent to a version the App Store does
 ## Notices
 
 ```tsx
-const { notices, dismiss, text } = useNotices();
-return notices.map((n) => <Banner key={n.id} {...text(n)} onDismiss={n.dismissible === false ? undefined : () => dismiss(n.id)} />);
+const { notices, dismiss, getText } = useNotices();
+return notices.map((n) => <Banner key={n.id} {...getText(n)} onDismiss={n.dismissible === false ? undefined : () => dismiss(n.id)} />);
 ```
 
 ## Feedback
@@ -242,7 +247,7 @@ return notices.map((n) => <Banner key={n.id} {...text(n)} onDismiss={n.dismissib
 import { usePlatform, useFeedbackConfig, useShakeToReport } from '@iauti/platform-react-native';
 
 function FeedbackScreen() {
-  const ops = usePlatform<typeof import('@/platform').ops>();
+  const ops = usePlatform();
   const config = useFeedbackConfig();
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState<FeedbackReport | null>(null);
@@ -271,7 +276,7 @@ and open the form from one place:
 import { PlatformErrorBoundary, useFeedbackTrigger } from '@iauti/platform-react-native';
 
 function FeedbackTrigger() {
-  const ops = usePlatform<typeof import('@/platform').ops>();
+  const ops = usePlatform();
   useFeedbackTrigger((prompt) => {
     if (prompt.trigger === 'shake') return openFeedbackForm();
     // 'error': ask first; the report sent next carries the error's type and Sentry event id.

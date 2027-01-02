@@ -11,6 +11,7 @@ import {
   type Facts,
   type LocalizedText,
   type Manifest,
+  type MessageText,
   type Notice,
   type NumberRange,
   type Outcome,
@@ -475,7 +476,7 @@ export function updatePromptKey(result: UpdateResult): string | undefined {
 export function pickText(
   text: LocalizedText | undefined,
   locale: string | undefined,
-): { title?: string; body?: string; action?: string } | undefined {
+): MessageText | undefined {
   if (!text) return undefined;
   const keys = Object.keys(text);
   if (!keys.length) return undefined;
