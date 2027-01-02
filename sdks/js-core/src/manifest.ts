@@ -49,7 +49,14 @@ export interface Condition {
   facts?: FactCondition[];
 }
 
-export type LocalizedText = Record<string, { title?: string; body?: string; action?: string }>;
+/** A message's words in one language. */
+export interface MessageText {
+  title?: string;
+  body?: string;
+  action?: string;
+}
+/** A message per language (`en`, `de-AT`). */
+export type LocalizedText = Record<string, MessageText>;
 /**
  * How an app shows a message's `body` (spec §10). `plain`: as it is, so a native alert will do.
  * `markdown`: rendered, which needs the app's own dialog. Default `plain`.

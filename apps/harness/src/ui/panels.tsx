@@ -12,7 +12,7 @@ import { useHarness, useOpenLink } from './update';
 export function NoticesPanel() {
   const t = useTheme();
   const { session } = useHarness();
-  const { notices, dismiss, text } = useNotices();
+  const { notices, dismiss, getText } = useNotices();
   const openLink = useOpenLink();
   const ids = notices.map((n) => n.id);
   const want = session.case.expect.notices;
@@ -29,7 +29,7 @@ export function NoticesPanel() {
         <VerdictText testID="verdict-notices" verdict={verdict} />
       </View>
       {notices.map((n) => {
-        const tx = text(n);
+        const tx = getText(n);
         const sheet = n.style === 'sheet';
         return (
           <View

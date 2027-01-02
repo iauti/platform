@@ -3,7 +3,7 @@
  * the notice overlays need, with no UI and no copy. Draw them in your own components and words;
  * every rule (which screenshot, which kind, unread replies, who may dismiss) lives here.
  */
-import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Linking } from 'react-native';
 import {
   capturesScreenForOffer,
@@ -13,26 +13,25 @@ import {
   SubmitResultFactory,
   unreadReplies,
   type Attachment,
-  type FeedbackApi,
   type FeedbackConfig,
   type FeedbackKind,
   type FeedbackPrompt,
+  type MessageText,
   type Notice,
-  type NoticesApi,
-  type Store,
   type SubmitResult,
   type Thread,
   type ThreadMessage,
 } from '@iauti/platform';
+import { NO_THREADS, useLatest, useOptionalStore } from './internal';
 import {
   PlatformContext,
   useFeedbackConfig,
+  useFeedbackModule,
   useFeedbackPrompt,
   useFeedbackSwitches,
   useFeedbackTrigger,
   useNotices,
   usePendingReports,
-  usePlatform,
   useStore,
 } from './react';
 
@@ -42,15 +41,6 @@ import {
  * switches it on. (`attach` captures come with the prompt itself.)
  */
 export const offeredScreenshot$ = createStore<Attachment | null>(null);
-
-const NO_THREADS: Thread[] = [];
-const noop = () => () => undefined;
-
-/** A store's value, or `fallback` while there is none (no provider, no feedback module). */
-function useOptionalStore<T>(store: Store<T> | null | undefined, fallback: T): T {
-  const subscribe = useCallback((listener: () => void) => (store ? store.subscribe(() => listener()) : noop()), [store]);
-  return useSyncExternalStore(subscribe, () => (store ? store.get() : fallback), () => (store ? store.get() : fallback));
-}
 
 /** The app's "Send feedback" entry. */
 export interface FeedbackEntry {
@@ -65,7 +55,7 @@ export interface FeedbackEntry {
  * outside `PlatformProvider` and without the feedback module (then nothing is available).
  */
 export function useFeedbackEntry(): FeedbackEntry {
-  const feedback = (useContext(PlatformContext) as { feedback?: FeedbackApi } | null)?.feedback;
+  const feedback = useContext(PlatformContext)?.feedback;
   const config = useOptionalStore<FeedbackConfig | null>(feedback?.config$, null);
   const threads = useOptionalStore(feedback?.threads$, NO_THREADS);
   // Past conversations stay reachable even when the manifest stops taking new reports.
@@ -91,11 +81,10 @@ export interface FeedbackPromptsOptions {
  * 'offer'` the screen is captured before anything covers it. Mount once, near the root.
  */
 export function useFeedbackPrompts(options: FeedbackPromptsOptions): void {
-  const feedback = usePlatform().feedback as FeedbackApi | undefined;
-  const latest = useRef(options);
-  latest.current = options;
+  const feedback = useFeedbackModule();
+  const latest = useLatest(options);
   useFeedbackTrigger((prompt) => {
-    if (!feedback || latest.current.isFormOpen()) return;
+    if (latest.current.isFormOpen()) return;
     void (async () => {
       const offered = capturesScreenForOffer(prompt) ? await feedback.captureScreen().catch(() => null) : null;
       const open = () => {
@@ -147,7 +136,7 @@ export interface FeedbackFormState {
  * its outcome. Leaving without sending answers the prompt and drops the screenshot.
  */
 export function useFeedbackForm(): FeedbackFormState {
-  const feedback = usePlatform().feedback as FeedbackApi;
+  const feedback = useFeedbackModule();
   const config = useFeedbackConfig();
   const pending = usePendingReports();
   const prompt = useFeedbackPrompt();
@@ -239,7 +228,7 @@ const byTime = (a: ThreadMessage, b: ThreadMessage) => a.at.localeCompare(b.at);
 
 /** One conversation: loaded again when new replies arrive, marked read once loaded. */
 export function useFeedbackThread(thread: Thread): FeedbackThreadState {
-  const feedback = usePlatform().feedback as FeedbackApi;
+  const feedback = useFeedbackModule();
   const [messages, setMessages] = useState<ThreadMessage[] | null>(null);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
@@ -279,7 +268,7 @@ export function useFeedbackThread(thread: Thread): FeedbackThreadState {
 /** A notice ready to draw: its text in the app's language and what the user may do with it. */
 export interface NoticeItem {
   notice: Notice;
-  text: ReturnType<NoticesApi['text']>;
+  text: MessageText | undefined;
   /** Opens its link; absent when it has none. */
   open?(): void;
   /** Absent when the manifest says it may not be dismissed. */
@@ -305,13 +294,13 @@ const openLink = (url: string) => void Linking.openURL(url).catch(() => undefine
  * sheet. A notice that may not be dismissed gets no `dismiss`; as a sheet it closes for this run only.
  */
 export function useNoticeOverlays(): NoticeOverlays {
-  const { notices, dismiss, text } = useNotices();
+  const { notices, dismiss, getText } = useNotices();
   const [hiddenSheet, setHiddenSheet] = useState<string | null>(null);
   const toItem = (notice: Notice): NoticeItem => {
     const url = notice.url;
     return {
       notice,
-      text: text(notice),
+      text: getText(notice),
       ...(url ? { open: () => openLink(url) } : {}),
       ...(notice.dismissible === false ? {} : { dismiss: () => void dismiss(notice.id) }),
     };

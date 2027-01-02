@@ -79,12 +79,12 @@ function LiveUpdate() {
 
 function LiveNotices() {
   const t = useTheme();
-  const { notices, text } = useNotices();
+  const { notices, getText } = useNotices();
   return (
     <Card title="Notices" testID="live-notices">
       <Label testID="live-notices-count" muted>{`${notices.length} notice${notices.length === 1 ? '' : 's'}`}</Label>
       {notices.map((n) => {
-        const tx = text(n);
+        const tx = getText(n);
         return (
           <View key={n.id} testID={`live-notice-${n.id}`} style={{ borderWidth: 1, borderColor: t.border, backgroundColor: t.banner, borderRadius: 10, padding: 12, gap: 6 }}>
             <Text testID={`live-notice-${n.id}-title`} style={{ color: t.text, fontWeight: '700', fontSize: 16 }}>{tx?.title ?? n.id}</Text>

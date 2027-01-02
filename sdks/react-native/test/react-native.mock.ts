@@ -9,6 +9,7 @@ export const View = 'View';
 export const Modal = 'Modal';
 export const Pressable = 'Pressable';
 export const ScrollView = 'ScrollView';
+export const StyleSheet = { create: <T,>(styles: T): T => styles };
 export const prefetched: string[] = [];
 export const Image = Object.assign(() => null, {
   prefetch: async (uri: string) => void prefetched.push(uri),
