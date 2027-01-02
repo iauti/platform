@@ -66,11 +66,21 @@ export function usePlatform(): AnyPlatform {
 }
 
 /** One module of the provider's client. Throws, naming the fix, when the client was built without it. */
-export function usePlatformModule<K extends keyof PlatformModules>(key: K): NonNullable<AnyPlatform[K]> {
+function usePlatformModule<K extends keyof PlatformModules>(key: K): NonNullable<AnyPlatform[K]> {
   const ops: AnyPlatform = usePlatform();
   const api = ops[key];
   if (!api) throw new Error(`IAUTI Platform: add .with(${key}()) to the client to use this.`);
   return api;
+}
+
+/** The updates module. Throws, naming the fix, when the client was built without it. */
+export function useUpdatesModule(): UpdatesApi {
+  return usePlatformModule('updates');
+}
+
+/** The notices module. Throws, naming the fix, when the client was built without it. */
+export function useNoticesModule(): NoticesApi {
+  return usePlatformModule('notices');
 }
 
 /** The feedback module. Throws, naming the fix, when the client was built without it. */
@@ -91,7 +101,7 @@ export interface UseUpdateResult extends UpdateState {
 
 /** The current update decision. Re-renders when it changes. */
 export function useUpdate(): UseUpdateResult {
-  const updates = usePlatformModule('updates');
+  const updates = useUpdatesModule();
   const state = useStore(updates.state$);
   return { ...state, dismiss: updates.dismiss, openStore: updates.openStore, text: updates.text() };
 }
@@ -106,7 +116,7 @@ export interface UseNoticesResult {
 
 /** The notices to show now. Re-renders when they change. */
 export function useNotices(): UseNoticesResult {
-  const notices = usePlatformModule('notices');
+  const notices = useNoticesModule();
   return { notices: useStore(notices.active$), dismiss: notices.dismiss, getText: notices.text };
 }
 

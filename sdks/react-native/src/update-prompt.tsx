@@ -33,7 +33,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { MessageText, TextFormat, UpdateState } from '@iauti/platform';
-import { usePlatform, usePlatformModule, useStore } from './react';
+import { usePlatform, useStore, useUpdatesModule } from './react';
 import { PlatformText } from './text';
 
 /** The words the prompt uses when the manifest gives none. */
@@ -342,7 +342,7 @@ function PromptImage({ source, style, testID }: { source: ImageSourcePropType; s
  */
 export function UpdatePrompt({ strings, image, theme, styles, onLink, onUpdate, onLater, testID }: UpdatePromptProps = {}): ReactElement | null {
   const ops = usePlatform();
-  const updates = usePlatformModule('updates');
+  const updates = useUpdatesModule();
   const state = useStore(updates.state$);
   const scheme = useColorScheme();
   // Fetch the manifest's image as soon as it is known, so it is usually ready when the prompt opens.
