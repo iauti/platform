@@ -12,7 +12,10 @@ export interface UpdateState extends UpdateResult {
   promptKey?: string;
   /** The user chose "later" on this prompt (same rule, target and text). */
   dismissed: boolean;
-  /** `required` or `block`: the app should not continue. */
+  /**
+   * `required` or `block`: the app should not continue. With a store source, `required` waits for
+   * the store's first answer (at most the store timeout), which may hold it back.
+   */
   blocking: boolean;
   /**
    * This launch's manifest load has finished (fresh, not modified, failed or timed out), so the
@@ -22,7 +25,8 @@ export interface UpdateState extends UpdateResult {
   /**
    * Whether to show something now: blocking at once (from the cached manifest too); anything
    * else once `settled` and not dismissed, so a prompt never shows text a fresher manifest is
-   * about to replace.
+   * about to replace. With a store source, `required` and `recommended` also wait for its first
+   * answer, so a prompt does not show and vanish again.
    */
   visible: boolean;
 }
@@ -73,6 +77,9 @@ export function updates(): Module<'updates', UpdatesApi> {
     create(rt: Runtime) {
       const storeVersion$ = createStore<string | null | undefined>(undefined);
       const dismissed$ = createStore<string[]>([]);
+      const isDue = (r: UpdateResult) => r.outcome === 'recommended' || r.outcome === 'required';
+      /** The decision still waits for the store's first answer (`undefined` until then). */
+      const awaitsStore = (r: UpdateResult) => isDue(r) && storeVersion$.get() === undefined && !!rt.port('storeVersion');
       let lastOutcome: string | undefined;
       const compute = (): UpdateState => {
         const result = rt.started$.get()
@@ -80,7 +87,8 @@ export function updates(): Module<'updates', UpdatesApi> {
               storeVersion: storeVersion$.get() ?? null,
             })
           : NOT_STARTED;
-        const blocking = result.outcome === 'required' || result.outcome === 'block';
+        const waiting = awaitsStore(result);
+        const blocking = result.outcome === 'block' || (result.outcome === 'required' && !waiting);
         const promptKey = updatePromptKey(result);
         const dismissed = result.outcome === 'recommended' && !!promptKey && dismissed$.get().includes(promptKey);
         const settled = rt.configSettled$.get();
@@ -90,7 +98,7 @@ export function updates(): Module<'updates', UpdatesApi> {
           dismissed,
           blocking,
           settled,
-          visible: blocking || (result.outcome !== 'none' && !dismissed && settled),
+          visible: blocking || (result.outcome !== 'none' && !dismissed && settled && !waiting),
         };
       };
       const state$ = derived(
@@ -104,10 +112,11 @@ export function updates(): Module<'updates', UpdatesApi> {
         if (rt.started$.get()) rt.emit('onUpdateOutcome', s);
       });
 
-      const lookUpStore = async () => {
+      const askStore = async () => {
         const source = rt.port('storeVersion');
         const s = state$.get();
-        if (!source || (s.outcome !== 'recommended' && s.outcome !== 'required')) return;
+        // Held back by the last answer: ask again, the store may serve the update by now.
+        if (!source || !(isDue(s) || s.reason === 'store_not_ready')) return;
         const version = await rt.within(
           rt.timeouts.storeVersion,
           (async () => source.latestVersion(rt.info()))(),
@@ -117,6 +126,18 @@ export function updates(): Module<'updates', UpdatesApi> {
         );
         storeVersion$.set(version);
       };
+      let lookup: Promise<void> | null = null;
+      /** One lookup at a time; callers during it share its answer. */
+      const lookUpStore = () => {
+        lookup ??= askStore().finally(() => {
+          lookup = null;
+        });
+        return lookup;
+      };
+      // Covers the cached manifest too (none follows a 304), and facts that make an update due.
+      state$.subscribe((s) => {
+        if (awaitsStore(s)) void lookUpStore();
+      });
 
       return {
         state$,

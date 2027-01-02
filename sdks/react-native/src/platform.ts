@@ -120,6 +120,15 @@ function loadStoreReview(): unknown {
   }
 }
 
+function loadInAppUpdates(): unknown {
+  if (!expoLinked('ExpoInAppUpdates')) return undefined;
+  try {
+    return require('expo-in-app-updates');
+  } catch {
+    return undefined;
+  }
+}
+
 /** An injected module wins; `null` turns the feature off; `undefined` looks the module up. */
 function pick<T>(injected: T | null | undefined, load: () => unknown): T | undefined {
   if (injected === null) return undefined;
@@ -480,6 +489,37 @@ export function storeReview(injected?: ExpoStoreReviewModule | null): Plugin {
         name: 'expo-store-review',
         isAvailable: async () => (module?.isAvailableAsync ? module.isAvailableAsync() : false),
         request: async () => module?.requestReview?.(),
+      },
+    },
+  });
+}
+
+export interface ExpoInAppUpdatesModule {
+  checkForUpdate(): Promise<{ updateAvailable: boolean }>;
+}
+
+/**
+ * Android: asks Google Play (In-App Updates, via expo-in-app-updates) whether it has an update for
+ * this device and account, so nobody is sent to a version still in review or not rolled out to them.
+ * It only asks: it never starts Play's own update flow. Play gives no version name, so with nothing
+ * newer the store's version is the installed one, and with an update the manifest decides alone.
+ *
+ * Does nothing on other platforms. Add it after `itunesLookup()`: the last store source wins. Pass
+ * the module or leave it out to use it when installed.
+ */
+export function playUpdates(injected?: ExpoInAppUpdatesModule | null): Plugin {
+  const name = 'play-updates';
+  if (Platform.OS !== 'android') return definePlugin({ name });
+  const module = unwrap<ExpoInAppUpdatesModule>(pick(injected, loadInAppUpdates), 'checkForUpdate');
+  return definePlugin({
+    name,
+    provides: {
+      storeVersion: {
+        name,
+        async latestVersion(info) {
+          const play = await module?.checkForUpdate();
+          return play?.updateAvailable === false ? info.version : null;
+        },
       },
     },
   });

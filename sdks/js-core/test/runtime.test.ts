@@ -249,6 +249,62 @@ describe('start', () => {
     await ops.start();
     expect((await ops.updates.check()).reason).toBe('store_not_ready');
   });
+
+  it.each([
+    ['recommended', { latest: '1.5.0' }],
+    ['required', { minimum: '1.5.0' }],
+  ])('%s shows only after the store answers, so it never shows and vanishes', async (_outcome, ios) => {
+    for (const [answer, shown] of [['1.4.5', false], [null, true], ['1.5.0', true]] as const) {
+      let release: (v: string | null) => void = () => {};
+      const latestVersion = () => new Promise<string | null>((r) => (release = r));
+      const store = definePlugin({ name: 'store', provides: { storeVersion: { name: 'store', latestVersion } } });
+      const ops = base().use(bundledConfig({ schemaVersion: 1, platforms: { ios } })).use(store).with(updates());
+      const seen: boolean[] = [];
+      ops.updates.state$.subscribe((s) => seen.push(s.visible || s.blocking));
+      await ops.start();
+      expect(ops.updates.get()).toMatchObject({ settled: true, visible: false, blocking: false });
+      release(answer);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(ops.updates.get().visible).toBe(shown);
+      expect(seen.filter(Boolean)).toHaveLength(shown ? 1 : 0);
+    }
+  });
+
+  it('asks the store about a cached manifest when the source says not modified', async () => {
+    const storage = memoryStorage({ 'platform:test:manifest': JSON.stringify(MANIFEST) });
+    const latestVersion = vi.fn(async () => '1.4.5');
+    const ops = createPlatform({ app: 'test', onError: () => {} })
+      .use(memoryPlatform(INFO, { storage }))
+      .use(definePlugin({ name: 'config', provides: { configSource: { name: 'config', load: async () => undefined } } }))
+      .use(definePlugin({ name: 'store', provides: { storeVersion: { name: 'store', latestVersion } } }))
+      .with(updates());
+    await ops.start();
+    await vi.waitFor(() => expect(ops.updates.get().reason).toBe('store_not_ready'));
+    expect(latestVersion).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a block at once, without waiting for the store', async () => {
+    const latestVersion = () => new Promise<string>(() => {});
+    const ops = base()
+      .use(bundledConfig({ schemaVersion: 1, rules: [{ id: 'kill', outcome: 'block' }] }))
+      .use(definePlugin({ name: 'store', provides: { storeVersion: { name: 'store', latestVersion } } }))
+      .with(updates());
+    await ops.start();
+    expect(ops.updates.get()).toMatchObject({ outcome: 'block', blocking: true, visible: true });
+  });
+
+  it('check() asks the store again while the update is held back', async () => {
+    let live = '1.4.5';
+    const store = definePlugin({
+      name: 'store',
+      provides: { storeVersion: { name: 'store', latestVersion: async () => live } },
+    });
+    const ops = base().use(bundledConfig(MANIFEST)).use(store).with(updates());
+    await ops.start();
+    expect((await ops.updates.check()).reason).toBe('store_not_ready');
+    live = '1.5.0';
+    expect(await ops.updates.check()).toMatchObject({ outcome: 'recommended', target: '1.5.0' });
+  });
 });
 
 describe('feedback', () => {

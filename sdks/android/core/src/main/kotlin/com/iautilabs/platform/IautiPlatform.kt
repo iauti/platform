@@ -251,7 +251,7 @@ public class IautiPlatform private constructor(
     }
 
     private suspend fun loadConfig() {
-        val source = configSource ?: return
+        val source = configSource ?: return evaluate(lookupStore = true)
         val seq = configSeq.incrementAndGet()
         // Detached from the caller so a source that ignores cancellation cannot hold start() up,
         // and not cancelled at the budget: a slow link still gets a new rule or kill switch, applied
@@ -362,12 +362,21 @@ public class IautiPlatform private constructor(
         return merged
     }
 
+    /**
+     * With a store source, a due update is published only with the store's answer: until then the
+     * decision stays as it was, so a prompt never shows and vanishes again (spec §6.1).
+     */
     private suspend fun evaluate(lookupStore: Boolean) {
         val m = _manifest.value
         val ctx = context()
         var result = evaluateUpdate(m, ctx, facts)
         val source = storeVersionSource
-        if (lookupStore && source != null && (result.outcome == Outcome.REQUIRED || result.outcome == Outcome.RECOMMENDED)) {
+        if (source != null && (result.outcome == Outcome.REQUIRED || result.outcome == Outcome.RECOMMENDED)) {
+            if (!lookupStore) {
+                notices.publish(m, ctx)
+                feedback.publishConfig(m, ctx)
+                return
+            }
             val store = bounded("storeVersion", configTimeoutMs) { source.latestVersion(info) }
             if (store != null) result = evaluateUpdate(m, ctx, facts, store)
         }
@@ -418,7 +427,8 @@ public class IautiPlatform private constructor(
         /**
          * This launch's first config load finished (fresh, failed or timed out). Show a
          * recommended prompt only then, so it never shows text a fresher manifest replaces
-         * (spec §6.1); `required` and `block` show at once.
+         * (spec §6.1); `required` and `block` show at once (`required` after the store's answer,
+         * when a [StoreVersionSource] is installed).
          */
         public val settled: StateFlow<Boolean> = _settled.asStateFlow()
 

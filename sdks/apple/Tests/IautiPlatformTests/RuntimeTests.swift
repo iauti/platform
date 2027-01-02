@@ -158,6 +158,35 @@ struct RuntimeTests {
     #expect(await ops.updates.check().reason == .storeNotReady)
   }
 
+  @Test func aDueUpdateIsNeverPublishedBeforeTheStoreAnswers() async {
+    final class Store: StoreVersionSource, PlatformPlugin, @unchecked Sendable {
+      var live = "1.1.0"
+      func latestVersion(info: AppInfo) async throws -> String? { live }
+      func asPlugin() -> Plugin { Plugin(name: "store", storeVersion: self) }
+    }
+    let json = #"{ "schemaVersion": 1, "platforms": { "ios": { "minimum": "9.0.0" } } }"#
+    let storage = MemoryStorage()
+    await makeOps(storage: storage).use(DataConfig(json: json)).start()  // cached for the next launch
+    let store = Store()
+    let seen = Recorder<Outcome>()
+    let ops = makeOps(storage: storage).use(DataConfig(json: json)).use(store)
+      .use(Plugin(name: "spy", hooks: Hooks(onUpdateOutcome: { seen.append($0.outcome) })))
+    await ops.start()
+    #expect(!seen.all.contains(.required))
+    #expect(ops.updates.current.reason == .storeNotReady)
+    store.live = "9.0.0"
+    await ops.refresh()
+    #expect(ops.updates.current.outcome == .required)
+  }
+
+  @Test func aFactThatMakesAnUpdateDueAsksTheStore() async {
+    let json = #"{ "schemaVersion": 1, "rules": [{ "id": "pro", "when": { "facts": [{ "fact": "plan", "eq": "pro" }] }, "outcome": "recommended", "target": "9.9.9" }] }"#
+    let ops = makeOps().use(DataConfig(json: json)).use(VersionOnlyStore())
+    await ops.start()
+    ops.setFact("plan", "pro")
+    #expect(await eventually(3) { ops.updates.current.ruleId == "pro" })
+  }
+
   @Test func noticeDismissalIsPersistedAndStickyNoticesStay() async {
     let storage = MemoryStorage()
     let ops = makeOps(storage: storage).use(DataConfig(json: baseManifest))

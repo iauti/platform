@@ -1,13 +1,13 @@
 # IAUTI Platform Android / Kotlin SDK
 
-Modules: `:core` (pure Kotlin/JVM), `:cloud` (IAUTI Platform Cloud client, JVM), `:android`, `:review` (Play In-App Review), `:sentry`,
+Modules: `:core` (pure Kotlin/JVM), `:cloud` (IAUTI Platform Cloud client, JVM), `:android`, `:review` (Play In-App Review), `:update` (Play In-App Updates check), `:sentry`,
 `:ui` (Compose prompts, feedback form and formatted text).
 Docs: [docs/android.md](../../docs/android.md). Contract: [spec/README.md](../../spec/README.md).
 
 ```sh
 ./gradlew :core:test :cloud:test :sentry:test   # conformance + runtime + cloud tests (JVM)
-./gradlew test                                   # all of them, plus :android and :ui unit tests
-./gradlew :android:assembleRelease :review:assembleRelease
+./gradlew test                                   # all of them, plus :android, :update and :ui unit tests
+./gradlew :android:assembleRelease :review:assembleRelease :update:assembleRelease
 ./gradlew publishToMavenLocal            # com.iautilabs.platform:*:<version> into ~/.m2, for local testing
 ./gradlew centralBundle                  # signed Maven Central bundle, see PUBLISHING.md
 ```

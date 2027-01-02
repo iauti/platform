@@ -14,6 +14,7 @@ so it runs in Expo Go, dev clients and bare apps.
 | Screenshot | `react-native-view-shot` | `captureScreen()` returns `null` |
 | Shake | `expo-sensors` | no shake |
 | System screenshot (screenshot trigger) | `expo-screen-capture` | the trigger never fires |
+| Is the update on Google Play yet | `expo-in-app-updates` (`playUpdates()` plugin) | the manifest decides alone |
 | Review prompt | `expo-store-review` (`storeReview()` plugin) | `moment()` → `unavailable` |
 
 Every optional module is looked up with a `require` written directly in a `try` block, which
@@ -32,7 +33,8 @@ reactNativePlatform({
 ```
 
 A module passed in is used as is, `null` turns that feature off, a key left out is looked up.
-`storeReview(StoreReview)` takes `expo-store-review` the same way.
+`storeReview(StoreReview)` takes `expo-store-review` the same way, and
+`playUpdates(ExpoInAppUpdates)` takes `expo-in-app-updates`.
 
 `expo-application` is optional. Without it the version comes from `expo-constants`, which reads
 the app config baked into the build: keep `version` and `ios.buildNumber` / `android.versionCode`
@@ -208,7 +210,9 @@ function UpdateGate({ children }: { children: React.ReactNode }) {
 
 - `visible` is true at once for `required` / `block` (from the cached manifest too), and for
   anything else only once `settled`: this launch's manifest load finished, so the text is the
-  freshest one. A manifest published later reaches the app on `refresh()`.
+  freshest one. A manifest published later reaches the app on `refresh()`. With `itunesLookup()` or
+  `playUpdates()`, `required` and `recommended` also wait for the store's first answer (at most
+  3 s) before `visible` and `blocking` are true; `block` never waits.
 - For a one-time prompt (an alert), show it once per `promptKey`, not per target: the key changes
   when the rule, the target or the text changes (spec §6.1), so new text for the same version
   prompts again and the same text never does.
@@ -233,6 +237,20 @@ Add `itunesLookup()` so iOS users are never sent to a version the App Store does
 ```ts
 .use(itunesLookup())   // needs the bundle id (expo-application or expoConfig.ios.bundleIdentifier)
 ```
+
+On Android, add `playUpdates()` (needs `expo-in-app-updates`, so not in Expo Go). A recommended or
+required update then shows only once Google Play has an update for this device and account: not
+while the release is in review or before a staged rollout reaches the user.
+
+```ts
+.use(itunesLookup())   // iOS
+.use(playUpdates())    // Android; after itunesLookup(), because the last store source wins
+```
+
+It only asks Play; it never starts Play's own update flow. Play says whether there is an update,
+not its version name, and the Play app caches the answer, so a prompt can come some hours after the
+release is live. When Play cannot tell (a sideloaded or debug build), the manifest decides alone.
+`await ops.updates.check()` asks the store again.
 
 ## Notices
 

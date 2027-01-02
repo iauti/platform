@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "iauti-platform-android"
 
-include(":core", ":cloud", ":android", ":review", ":sentry", ":ui")
+include(":core", ":cloud", ":android", ":review", ":update", ":sentry", ":ui")
